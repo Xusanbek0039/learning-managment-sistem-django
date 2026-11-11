@@ -60,6 +60,32 @@ def _perm(code):
     return BASE_AUTH + [HasAssistantPerm.require(code)]
 
 
+def _can_manage_user(actor, target):
+    """Yordamçi admin öz huquqidan yuqori akkauntni boşqara olmasin.
+
+    - Admin akkauntini (role='admin') faqat adminning özi özgartiradi.
+    - Boşqa yordamçilarni (assistant_admin yoki assistant_role biriktirilgan)
+      faqat admin / super_admin özgartiradi.
+    Aks holda users.edit / users.set_password huquqi bor yordamçi admin
+    email yoki parolini almaştirib, uning akkauntini egallab olişi mumkin edi.
+    """
+    if actor.is_admin:
+        return True
+    if target.is_admin:
+        return False
+    if target.pk != actor.pk and (target.is_assistant_admin or target.assistant_role_id):
+        return actor.is_super_admin
+    return True
+
+
+def _deny_if_cannot_manage(request, target):
+    if not _can_manage_user(request.user, target):
+        from rest_framework.exceptions import PermissionDenied
+        audit.warning('assistant: %s (%s) %s akkauntini özgartirişga urindi — rad etildi',
+                      request.user.username, request.user.pk, target.pk)
+        raise PermissionDenied("Bu foydalanuvçini özgartirişga ruxsatingiz yöq")
+
+
 # ============================================================
 # META: PERMISSIONS / ROLES / LOGS
 # ============================================================
@@ -381,6 +407,7 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
         return [p() for p in _perm('users.view')]
 
     def perform_update(self, serializer):
+        _deny_if_cannot_manage(self.request, serializer.instance)
         u = serializer.save()
         log_action(self.request, 'users.edit', target=u,
                    description=f"Foydalanuvçi tahrirlandi: {u.username}")
@@ -389,6 +416,7 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
         if instance.is_admin:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Adminni öçirib bölmaydi")
+        _deny_if_cannot_manage(self.request, instance)
         log_action(self.request, 'users.delete', target=instance,
                    description=f"Foydalanuvçi öçirildi: {instance.username} ({instance.role})")
         instance.delete()
@@ -398,6 +426,7 @@ class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
 @permission_classes(_perm('users.set_password'))
 def user_set_password(request, pk):
     user = get_object_or_404(CustomUser, pk=pk)
+    _deny_if_cannot_manage(request, user)
     new_password = request.data.get('new_password', '').strip()
     if not new_password or len(new_password) < 6:
         return Response({'error': "Parol kamida 6 belgi bölişi kerak"}, status=400)
@@ -414,6 +443,7 @@ def user_toggle_block(request, pk):
     user = get_object_or_404(CustomUser, pk=pk)
     if user.is_admin:
         return Response({'error': "Admin foydalanuvçini bloklaş mumkin emas"}, status=400)
+    _deny_if_cannot_manage(request, user)
     user.is_blocked = not user.is_blocked
     user.save(update_fields=['is_blocked'])
     log_action(request, 'users.block', target=user,
@@ -432,7 +462,13 @@ def user_assign_role(request, pk):
     if not (request.user.is_admin or request.user.has_assistant_perm('system.roles_manage')):
         return Response({'error': "Ruxsat yöq"}, status=403)
     user = get_object_or_404(CustomUser, pk=pk)
+    _deny_if_cannot_manage(request, user)
     role_code = request.data.get('role_code')
+    # super_admin bölmagan yordamçi özini yoki boşqani super_admin qila olmasin
+    # va öz rolini özgartira olmasin (huquqni oşirib olmaslik uçun).
+    if not request.user.is_super_admin:
+        if role_code == 'super_admin' or user.pk == request.user.pk:
+            return Response({'error': "Ruxsat yöq"}, status=403)
     if role_code:
         try:
             role = AssistantRole.objects.get(code=role_code)

@@ -157,12 +157,34 @@ class AiResultTests(AntiCheatBase):
         self.assertEqual(self.submit(self.chess, 'win', self.SCHOLAR[:-1]).status_code, 403)   # mat yöq
         self.assertEqual(self.submit(self.chess, 'win', 'abc').status_code, 403)
 
+    # Qora (AI) heç qaçon qoça oladigan "1 yurişda mat"ga yöl qöymaydi, lekin oxirida majburiy matga tuşadi
+    # (75 yarim-yuriş; self-play bilan yaratilgan, board_rules bilan tekşirilgan).
+    LONG_WIN = [[6,6,5,6,""],[1,4,3,4,""],[6,0,5,0,""],[0,5,2,3,""],[7,5,6,6,""],[1,2,2,2,""],[6,6,2,2,""],[1,7,3,7,""],[2,2,1,3,""],[0,3,1,3,""],[7,1,5,2,""],[1,3,3,1,""],[5,2,3,1,""],[0,6,2,5,""],[3,1,2,3,""],[0,4,0,5,""],[2,3,0,2,""],[1,0,3,0,""],[5,0,4,0,""],[0,1,2,2,""],[7,0,7,1,""],[2,5,0,6,""],[6,2,4,2,""],[2,2,1,4,""],[0,2,1,4,""],[3,4,4,4,""],[1,4,0,6,""],[0,0,0,3,""],[6,4,5,4,""],[0,3,4,3,""],[5,4,4,3,""],[3,7,4,7,""],[5,6,4,7,""],[0,5,0,4,""],[7,6,6,4,""],[0,7,3,7,""],[7,1,7,0,""],[3,7,3,2,""],[4,3,3,2,""],[0,4,0,3,""],[6,4,5,2,""],[1,5,2,5,""],[0,6,2,5,""],[1,6,2,6,""],[2,5,4,4,""],[0,3,1,4,""],[7,7,7,6,""],[1,4,0,3,""],[7,6,2,6,""],[1,1,3,1,""],[3,2,2,1,""],[0,3,0,2,""],[2,6,5,6,""],[0,2,0,3,""],[4,4,2,5,""],[0,3,1,4,""],[7,4,7,5,""],[1,4,0,3,""],[7,3,5,5,""],[0,3,1,4,""],[5,6,0,6,""],[1,4,1,5,""],[6,7,5,7,""],[1,5,2,4,""],[2,5,3,7,""],[2,4,1,3,""],[5,2,6,4,""],[1,3,2,4,""],[0,6,5,6,""],[2,4,1,4,""],[6,4,4,3,""],[1,4,1,3,""],[5,5,1,5,""],[1,3,2,3,""],[1,5,1,2,""]]
+
     def test_real_win_accepted_with_coins(self):
-        resp = self.submit(self.chess, 'win', self.SCHOLAR)
+        resp = self.submit(self.chess, 'win', self.LONG_WIN)
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertGreater(resp.json()['coins_awarded'], 0)
+        self.assertEqual(resp.json()['coins_awarded'], 50)
         attempt = GameAttempt.objects.get()
         self.assertNotIn('history', attempt.typed_text)
+        self.white.refresh_from_db()
+        self.assertEqual(self.white.coins, 1050)
+
+    def test_scripted_short_mate_gets_no_coins(self):
+        """N2 hujumi: AI yurişlarini ham mijoz yuboradi — bolalar mati bilan 50 coin olinardi."""
+        resp = self.submit(self.chess, 'win', self.SCHOLAR)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()['coins_awarded'], 0)
+        self.white.refresh_from_db()
+        self.assertEqual(self.white.coins, 1000)
+
+    def test_black_blunder_in_long_game_gets_no_coins(self):
+        """Uzun partiya, lekin qora qoça olardi-yu mat-in-1 ga yöl qöydi — haqiqiy AI bunday qilmaydi."""
+        Game.objects.filter(pk=self.chess.pk).update(config=dict(self.chess.config, min_coin_plies=0))
+        self.chess.refresh_from_db()
+        resp = self.submit(self.chess, 'win', self.SCHOLAR)
+        self.assertEqual(resp.json()['coins_awarded'], 0)
+        self.assertIn('AI', resp.json()['coin_reason'])
 
     def test_loss_needs_no_proof(self):
         self.assertEqual(self.submit(self.chess, 'lose').status_code, 200)
@@ -194,7 +216,7 @@ class FastWinTests(AntiCheatBase):
         with patch('games.external_api.time.time', return_value=_t.time() + seconds):
             return self.post(RESULT_URL, {'token': token, 'game': 'shaxmat', 'result': 'win', 'score': 500,
                                           'time_spent': seconds,
-                                          'meta': {'mode': 'ai', 'difficulty': 'hard', 'history': AiResultTests.SCHOLAR}})
+                                          'meta': {'mode': 'ai', 'difficulty': 'hard', 'history': AiResultTests.LONG_WIN}})
 
     def test_ai_win_under_one_minute_is_illegal(self):
         resp = self.ai_win(45)
@@ -244,3 +266,29 @@ class FastWinTests(AntiCheatBase):
         m, resp = self.play_fools_mate(90)
         self.assertEqual((m.status, m.winner), ('ended', 'black'))
         self.assertIsNone(resp.json()['match']['annulled'])
+
+
+class NonceReplayTests(AntiCheatBase):
+    """🛡 N2: bitta launch token bilan natija faqat bir marta qabul qilinadi — kesh boşqa
+    worker'da bölsa ham (LocMem har bir process'da alohida)."""
+    SCHOLAR = AiResultTests.LONG_WIN
+
+    def test_same_token_rejected_even_when_cache_is_empty(self):
+        token = issue_launch_token(self.white, self.chess)
+        body = {'token': token, 'game': self.chess.slug, 'result': 'win', 'score': 1, 'time_spent': 60,
+                'meta': {'mode': 'ai', 'difficulty': 'hard', 'history': self.SCHOLAR}}
+        first = self.post(RESULT_URL, body)
+        self.assertEqual(first.status_code, 200, first.content)
+        coins_after_first = CustomUser.objects.get(pk=self.white.pk).coins
+
+        cache.clear()   # boşqa worker'ga tuşgandek — uning keşida nonce yöq
+        body['meta']['history'] = list(self.SCHOLAR)
+        second = self.post(RESULT_URL, body)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(GameAttempt.objects.count(), 1)
+        self.assertEqual(CustomUser.objects.get(pk=self.white.pk).coins, coins_after_first)
+
+    def test_new_token_still_works(self):
+        resp = self.post(RESULT_URL, {'token': issue_launch_token(self.white, self.chess), 'game': self.chess.slug,
+                                      'result': 'lose', 'score': 0, 'time_spent': 60, 'meta': {'mode': 'ai'}})
+        self.assertEqual(resp.status_code, 200)

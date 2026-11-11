@@ -436,3 +436,46 @@ def replay_checkers(history, start_board):
         if status:
             return (status, len(turns)) if i == len(turns) - 1 else None
     return None, len(turns)
+
+
+# ============================================================
+# AI rejimi: qora (AI) yurişlari haqiqiy AI'nikiga öxşaydimi?
+# ============================================================
+# Mijoz AI'ning yurişlarini ham özi yuboradi, şuning uçun "bolalar mati" kabi
+# tayyor partiyani yuborib coin olinardi. Brauzerdagi AI eng past darajada ham
+# kamida 4 yarim-yuriş çuqurlikda hisoblaydi (shaxmat/app.js AI_LEVELS) — u
+# qoça oladigan holatda heç qaçon "1 yurişda mat"ga yöl qöymaydi.
+
+def _chess_ep_after(m):
+    (fr, _), (tr, tc) = m['from'], m['to']
+    return ((fr + tr) // 2, tc) if m.get('double') else None
+
+
+def _white_mates_in_one(b, ep):
+    """Oq (yurişi navbatda) bitta yuriş bilan mat qöya oladimi?"""
+    for m in chess_moves(b, WHITE, ep):
+        nb = m['board']
+        if in_check(nb, BLACK) and not chess_moves(nb, BLACK, _chess_ep_after(m)):
+            return True
+    return False
+
+
+def chess_black_blunder_ply(history, start_board):
+    """Qora qoça olardi-yu, lekin "1 yurişda mat"ga yöl qöygan birinçi yarim-yuriş
+    indeksini qaytaradi; bunday yuriş bölmasa None. history replay_chess orqali
+    allaqaçon qonuniy deb tasdiqlangan bölişi kerak."""
+    b, color, ep = start_board, WHITE, None
+    for i, step in enumerate(history):
+        frm, to = (step[0], step[1]), (step[2], step[3])
+        promo = step[4] if len(step) > 4 and step[4] in ('q', 'r', 'b', 'n') else 'q'
+        legal = chess_moves(b, color, ep)
+        match = next((m for m in legal if m['from'] == frm and m['to'] == to
+                      and (not m.get('promotion') or m['promo_to'] == promo)), None)
+        if match is None:
+            return i
+        if color == BLACK and _white_mates_in_one(match['board'], _chess_ep_after(match)):
+            if any(not _white_mates_in_one(alt['board'], _chess_ep_after(alt))
+                   for alt in legal if alt is not match):
+                return i
+        b, ep, color = match['board'], _chess_ep_after(match), opponent(color)
+    return None
