@@ -64,6 +64,40 @@
     .btn:hover { transform:rotate(-12deg) scale(1.08); background:#18224a; }
     .btn:active { transform:scale(.9); }
 
+    /* Qidiruv usuli: seriya raqami / şaxsiy hujjat */
+    .modes { display:flex; gap:.3rem; padding:.3rem; margin-bottom:1.2rem; border-radius:999px; background:#f3ecdd; }
+    .mode { flex:1; border:0; cursor:pointer; padding:.6rem .8rem; border-radius:999px; background:transparent; color:var(--ink-2);
+        font:600 .82rem 'Inter',system-ui,sans-serif; display:inline-flex; align-items:center; justify-content:center; gap:.45rem; transition:background .3s, color .3s, box-shadow .3s; }
+    .mode.on { background:var(--navy); color:#fff; box-shadow:0 8px 18px -10px rgba(35,48,92,.9); }
+    .mode:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+    .hint { margin-top:.9rem; font-size:.8rem; color:var(--ink-2); line-height:1.5; }
+    .hint b { font-family:var(--mono); font-weight:700; color:var(--navy); white-space:nowrap; }
+
+    /* ---------- Şaxsning barça sertifikatlari ---------- */
+    .holder { background:var(--paper); border:1px solid var(--line); border-radius:22px; padding:1.6rem 1.8rem; margin-bottom:1.2rem;
+        box-shadow:0 30px 60px -30px rgba(60,40,10,.25); animation: rise .8s var(--smooth) both; }
+    .h-top { display:flex; align-items:center; gap:1rem; }
+    .h-ava { width:54px; height:54px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; font-size:1.4rem; color:#fff;
+        background: radial-gradient(circle at 30% 25%, var(--gold-2), var(--gold) 60%, #8f6516); }
+    .h-who { flex:1; min-width:0; }
+    .h-who small { font:600 .62rem var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--ink-3); }
+    .h-name { font-family:var(--serif); font-weight:800; font-size:clamp(1.25rem,4.4vw,1.8rem); color:var(--navy); line-height:1.15; overflow-wrap:anywhere; }
+    .h-count { text-align:center; padding:.5rem 1rem; border-radius:16px; background:var(--navy); color:#fff; flex-shrink:0; }
+    .h-count b { display:block; font-family:var(--serif); font-size:1.7rem; line-height:1; }
+    .h-count span { font-size:.68rem; opacity:.75; }
+    .h-sum { margin:1rem 0 .4rem; font-size:.85rem; color:var(--ink-2); }
+    .h-sum b { color:var(--ink); }
+    .h-cert { display:flex; align-items:center; gap:.9rem; padding:.9rem .2rem; border-top:1px dashed var(--line); text-decoration:none; color:inherit;
+        opacity:0; animation: rise .6s var(--smooth) forwards; transition:background .25s, padding .25s; border-radius:10px; }
+    .h-cert:hover { background:#faf6ec; padding-left:.7rem; padding-right:.7rem; }
+    .h-num { width:30px; height:30px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; font:700 .78rem var(--mono); color:var(--gold); border:1.5px solid var(--gold); }
+    .h-main { flex:1; min-width:0; }
+    .h-main b { display:block; font-weight:700; overflow-wrap:anywhere; }
+    .h-main small { display:block; margin-top:.15rem; font:500 .74rem var(--mono); color:var(--ink-2); overflow-wrap:anywhere; }
+    .h-cert .status { margin-top:0; flex-shrink:0; white-space:nowrap; }
+    .h-cert > .bi-chevron-right { color:var(--ink-3); flex-shrink:0; }
+    .h-note { margin-top:.2rem; font-size:.78rem; color:var(--ink-3); text-align:center; }
+
     /* ---------- Kutiş: imzo yozilmoqda ---------- */
     .writing { display:none; text-align:center; padding:2.2rem 0 .6rem; }
     .writing.on { display:block; }
@@ -182,7 +216,12 @@
         .meta { grid-template-columns:1fr; gap:.8rem; }
         .kpis { grid-template-columns:1fr 1fr; } .kpi.main { grid-column:1/-1; }
         .sign-row { flex-direction:column-reverse; align-items:center; }
-        .stats-card, .doc-card { padding:1.3rem; }
+        .stats-card, .doc-card, .holder { padding:1.3rem; }
+        .mode { font-size:.76rem; padding:.6rem .4rem; }
+        .h-cert { flex-wrap:wrap; row-gap:.5rem; }
+        .h-main { flex:1 1 calc(100% - 30px - .9rem); }
+        .h-cert .status { margin-left:calc(30px + .9rem); }
+        .h-cert > .bi-chevron-right { display:none; }
     }
     @media (prefers-reduced-motion: reduce) {
         *,*::before,*::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
@@ -197,15 +236,21 @@
         <div class="crest"><i class="bi bi-mortarboard-fill"></i></div>
         <div class="eyebrow">IT Creative Zomin</div>
         <h1><span class="word" style="animation-delay:.15s">Sertifikat</span> <span class="word" style="animation-delay:.28s"><em>haqiqiyligini</em></span> <span class="word" style="animation-delay:.41s">tekşiring</span></h1>
-        <p class="lead">Seriya raqamini kiriting — rasmiy reyestrdan bir zumda tasdiqlaymiz.</p>
+        <p class="lead">Seriya raqami yoki şaxsiy hujjat (pasport, metrika, JŞŞIR) böyiça — rasmiy reyestrdan bir zumda tasdiqlaymiz.</p>
     </header>
 
-    <form class="search" id="form" method="GET" action="{% url 'verify_certificate' %}" autocomplete="off">
-        <label for="cid">Seriya raqami</label>
+    <form class="search" id="form" method="{% if mode == 'doc' %}POST{% else %}GET{% endif %}" action="{% url 'verify_certificate' %}" autocomplete="off">
+        {% csrf_token %}
+        <div class="modes" role="group" aria-label="Qidiruv usuli">
+            <button type="button" class="mode{% if mode != 'doc' %} on{% endif %}" data-mode="id" aria-pressed="{% if mode != 'doc' %}true{% else %}false{% endif %}"><i class="bi bi-upc-scan"></i> Seriya raqami</button>
+            <button type="button" class="mode{% if mode == 'doc' %} on{% endif %}" data-mode="doc" aria-pressed="{% if mode == 'doc' %}true{% else %}false{% endif %}"><i class="bi bi-person-vcard"></i> Şaxsiy hujjat</button>
+        </div>
+        <label for="cid" id="lbl">{% if mode == 'doc' %}Pasport, metrika yoki JŞŞIR{% else %}Seriya raqami{% endif %}</label>
         <div class="field">
-            <div class="under"><input id="cid" type="text" name="id" placeholder="ZMT-PY-26001" value="{{ cert_id }}" required></div>
+            <div class="under"><input id="cid" type="text" name="{% if mode == 'doc' %}doc{% else %}id{% endif %}" maxlength="40" placeholder="{% if mode == 'doc' %}AA1234567{% else %}ZMT-PY-26001{% endif %}" value="{{ query }}" required></div>
             <button class="btn" type="submit" aria-label="Tekşiriş"><i class="bi bi-arrow-right"></i></button>
         </div>
+        <p class="hint" id="hint"{% if mode != 'doc' %} hidden{% endif %}>Pasport: <b>AA1234567</b> · Metrika: <b>I-GZ 1234567</b> · JŞŞIR: <b>14 xonali raqam</b>. Şu şaxsga berilgan barça sertifikatlar çiqadi.</p>
     </form>
 
     <div class="writing" id="writing">
@@ -213,7 +258,31 @@
         <p>Reyestr tekşirilmoqda…</p>
     </div>
 
-    {% if searched and certificate %}
+    {% if mode == 'doc' and holders %}
+    <div class="result" id="holders">
+        {% for h in holders %}
+        <section class="holder">
+            <div class="h-top">
+                <div class="h-ava"><i class="bi bi-person-check-fill"></i></div>
+                <div class="h-who"><small>Hujjat egasi</small><div class="h-name">{{ h.name }}</div></div>
+                <div class="h-count"><b>{{ h.total }}</b><span>ta sertifikat</span></div>
+            </div>
+            <p class="h-sum">Uşbu şaxsga jami <b>{{ h.total }} ta</b> sertifikat berilgan, şundan <b>{{ h.active }} tasi</b> faol.</p>
+            {% for c in h.certificates %}
+            <a class="h-cert" data-tone="{{ c.status }}" style="animation-delay:{% widthratio forloop.counter 1 90 %}ms" href="{% url 'verify_certificate' %}?id={{ c.certificate_id|urlencode }}">
+                <span class="h-num">{{ forloop.counter }}</span>
+                <span class="h-main"><b>{{ c.course_name }}</b>
+                    <small>№ {{ c.certificate_id }} · {{ c.valid_from|date:"d.m.Y" }}{% if c.valid_until %} — {{ c.valid_until|date:"d.m.Y" }}{% else %} · muddatsiz{% endif %}</small></span>
+                <span class="status"><i class="bi bi-circle-fill" style="font-size:.45rem"></i> {{ c.get_status_display }}</span>
+                <i class="bi bi-chevron-right"></i>
+            </a>
+            {% endfor %}
+        </section>
+        {% endfor %}
+        <p class="h-note">Batafsil ma'lumot uçun sertifikat ustiga bosing.</p>
+    </div>
+
+    {% elif searched and certificate %}
     <div class="result" id="result" data-tone="{{ certificate.status }}">
         <article class="paper">
             <svg class="frame" aria-hidden="true"><rect class="d" x="1" y="1" rx="3"/><rect class="b" x="7" y="7" rx="2"/></svg>
@@ -314,9 +383,15 @@
 
     {% elif searched %}
     <div class="nf">
+        {% if blocked %}
+        <div class="ic"><i class="bi bi-hourglass-split"></i></div>
+        <h3>Juda köp uriniş</h3>
+        <p>{{ error }}</p>
+        {% else %}
         <div class="ic"><i class="bi bi-file-earmark-x"></i></div>
         <h3>Sertifikat topilmadi</h3>
         <p>{{ error|default:"Bu seriya raqamiga mos sertifikat reyestrda mavjud emas." }}<br>Raqamni tekşirib, qayta urinib köring.</p>
+        {% endif %}
     </div>
     {% endif %}
 
@@ -339,9 +414,35 @@
 
     /* Yuborişda — imzo animatsiyasi (sahifa yuklangunça) */
     var form = document.getElementById('form');
+    var input = document.getElementById('cid'), lbl = document.getElementById('lbl'), hint = document.getElementById('hint');
+    var token = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    var MODES = {
+        id:  { label: 'Seriya raqami', ph: 'ZMT-PY-26001', method: 'get' },
+        doc: { label: 'Pasport, metrika yoki JŞŞIR', ph: 'AA1234567', method: 'post' }
+    };
+    /* Qidiruv usuli. Hujjat raqami URL'ga tuşmasligi uçun POST; GET'da token yuborilmaydi */
+    function setMode(mode) {
+        var m = MODES[mode];
+        input.name = mode; input.placeholder = m.ph; lbl.textContent = m.label; form.method = m.method;
+        hint.hidden = mode !== 'doc';
+        if (token) token.disabled = mode !== 'doc';
+        form.querySelectorAll('.mode').forEach(function (b) {
+            var on = b.dataset.mode === mode;
+            b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+    setMode(input.name === 'doc' ? 'doc' : 'id');
+    form.querySelectorAll('.mode').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (input.name !== b.dataset.mode) { input.value = ''; setMode(b.dataset.mode); }
+            input.focus();
+        });
+    });
     form.addEventListener('submit', function () {
-        var r = document.getElementById('result') || document.querySelector('.nf');
-        if (r) r.style.display = 'none';
+        /* Seriya rejimida 14 xonali raqam kiritilsa — bu JŞŞIR */
+        if (input.name === 'id' && /^\d{14}$/.test(input.value.replace(/\s+/g, ''))) setMode('doc');
+        ['result', 'holders'].forEach(function (id) { var r = document.getElementById(id); if (r) r.style.display = 'none'; });
+        var nf = document.querySelector('.nf'); if (nf) nf.style.display = 'none';
         document.getElementById('writing').classList.add('on');
     });
 

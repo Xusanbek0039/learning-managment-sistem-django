@@ -199,3 +199,99 @@ class VerifyCertificatePageTests(TestCase):
         resp = self.client.get(reverse('verify_certificate'))
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, 'Sertifikat topilmadi')
+
+
+class VerifyCertificateByDocumentTests(TestCase):
+    """Şaxsiy hujjat (pasport / metrika / JŞŞIR) böyiça sertifikatlarni qidiriş."""
+
+    def setUp(self):
+        cache.clear()
+        cache.set('birthday_check_done', True, 86400)
+        self.url = reverse('verify_certificate')
+        self.py = Profession.objects.create(name='Python Backend', photo='a.jpg', description='d')
+        self.fe = Profession.objects.create(name='Frontend', photo='b.jpg', description='d')
+        self.adult = CustomUser.objects.create_user(
+            username='doc-adult', password='x', phone='+998910000011',
+            first_name='Jasur', last_name='Aliyev', document_type='passport',
+            passport_series='ab', passport_number=' 1234567 ', jshshir='51203056540018')
+        self.child = CustomUser.objects.create_user(
+            username='doc-child', password='x', phone='+998910000012',
+            first_name='Nilufar', last_name='Karimova', document_type='metrka',
+            metrka_series='I-GZ', metrka_number='7654321')
+        self.nocert = CustomUser.objects.create_user(
+            username='doc-nocert', password='x', phone='+998910000013',
+            first_name='Sertifikatsiz', last_name='Odam', document_type='passport',
+            passport_series='AC', passport_number='5555555', jshshir='31203056540019')
+        Certificate.objects.create(student=self.adult, profession=self.py, certificate_id='ZMT-PY-26001',
+                                   file='certificates/x.pdf')
+        Certificate.objects.create(student=self.adult, profession=self.fe, certificate_id='ZMT-FE-26001',
+                                   status='revoked', file='certificates/x.pdf')
+        Certificate.objects.create(student=self.child, profession=self.py, certificate_id='ZMT-PY-26002',
+                                   file='certificates/x.pdf')
+
+    def tearDown(self):
+        cache.clear()
+
+    def search(self, doc):
+        return self.client.post(self.url, {'doc': doc})
+
+    def test_passport_lists_all_certificates(self):
+        resp = self.search('AB1234567')
+        self.assertContains(resp, 'Jasur Aliyev')
+        self.assertContains(resp, 'ZMT-PY-26001')
+        self.assertContains(resp, 'ZMT-FE-26001')
+        self.assertContains(resp, 'Bekor qilingan')
+        self.assertNotContains(resp, 'ZMT-PY-26002')
+        holder = resp.context['holders'][0]
+        self.assertEqual((holder['total'], holder['active']), (2, 1))
+
+    def test_passport_format_is_tolerant(self):
+        for q in ('ab 1234567', 'AB-1234567', ' Ab1234567 '):
+            self.assertContains(self.search(q), 'ZMT-PY-26001', msg_prefix=q)
+
+    def test_jshshir(self):
+        resp = self.search('5120 3056 5400 18')
+        self.assertContains(resp, 'Jasur Aliyev')
+        self.assertEqual(resp.context['holders'][0]['total'], 2)
+
+    def test_birth_certificate(self):
+        for q in ('I-GZ 7654321', 'igz7654321'):
+            resp = self.search(q)
+            self.assertContains(resp, 'Nilufar Karimova', msg_prefix=q)
+            self.assertContains(resp, 'ZMT-PY-26002', msg_prefix=q)
+            self.assertNotContains(resp, 'Jasur Aliyev', msg_prefix=q)
+
+    def test_partial_or_number_only_does_not_match(self):
+        for q in ('1234567', 'AB123456', 'AB12345678', 'AC1234567', '5120305654001', 'AB'):
+            resp = self.search(q)
+            self.assertContains(resp, 'Sertifikat topilmadi', msg_prefix=q)
+            self.assertNotContains(resp, 'Aliyev', msg_prefix=q)
+
+    def test_person_without_certificates_is_not_revealed(self):
+        for q in ('AC5555555', '31203056540019'):
+            resp = self.search(q)
+            self.assertContains(resp, 'Sertifikat topilmadi', msg_prefix=q)
+            self.assertNotContains(resp, 'Sertifikatsiz', msg_prefix=q)
+
+    def test_document_is_not_accepted_via_get(self):
+        resp = self.client.get(self.url, {'doc': 'AB1234567'})
+        self.assertNotContains(resp, 'Aliyev')
+
+    def test_other_personal_data_is_not_shown(self):
+        resp = self.search('AB1234567')
+        self.assertNotContains(resp, '51203056540018')
+        self.assertNotContains(resp, '+998910000011')
+        self.assertNotContains(resp, 'doc-adult')
+
+    def test_rate_limit(self):
+        for _ in range(20):
+            self.assertEqual(self.search('ZZ0000000').status_code, 200)
+        resp = self.search('AB1234567')
+        self.assertEqual(resp.status_code, 429)
+        self.assertContains(resp, 'Juda köp uriniş', status_code=429)
+        self.assertNotContains(resp, 'Aliyev', status_code=429)
+        # Seriya raqami böyiça tekşiriş çeklanmaydi
+        self.assertContains(self.client.get(self.url, {'id': 'ZMT-PY-26001'}), 'Jasur Aliyev')
+
+    def test_serial_lookup_is_case_insensitive(self):
+        self.assertContains(self.client.get(self.url, {'id': 'zmt-py-26001'}), 'Jasur Aliyev')

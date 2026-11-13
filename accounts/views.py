@@ -10434,19 +10434,114 @@ def issue_certificate(request, pk):
     })
 
 
+def _norm_document(value):
+    """Hujjat raqamini solişturiş uçun: faqat lotin harflari va raqamlar, katta harfda."""
+    import re
+    return re.sub(r'[^0-9A-Z]', '', (value or '').upper())
+
+
+def _find_certificate_holders(query):
+    """Şaxsiy hujjat (pasport, metrika yoki JŞŞIR) böyiça sertifikat egalarini topadi.
+
+    Profilda kiritilgan hujjatga TÖLIQ mos kelişi şart (qisman moslik yöq):
+      - 14 xonali raqam          -> JŞŞIR
+      - seriya + raqam (AA1234567, I-GZ 1234567) -> pasport yoki metrika
+    Probel, tire va harf registri e'tiborga olinmaydi. Faqat sertifikati bor
+    şaxslar qaytariladi: [{'name', 'certificates', 'total', 'active'}].
+    """
+    import re
+    q = _norm_document(query)
+    if q.isdigit() and len(q) == 14:
+        users = list(CustomUser.objects.filter(jshshir=q)[:20])
+    else:
+        # Seriya harflari majburiy — faqat raqam bilan qidiriş (tanlab topiş oson) yöq.
+        m = re.fullmatch(r'[A-Z]{1,6}(\d{5,10})', q)
+        if not m:
+            return []
+        digits = m.group(1)
+        candidates = CustomUser.objects.filter(
+            Q(passport_number__icontains=digits) | Q(metrka_number__icontains=digits)
+        )[:200]
+        users = [
+            u for u in candidates
+            if q in (
+                _norm_document(f"{u.passport_series or ''}{u.passport_number or ''}"),
+                _norm_document(u.passport_number),
+                _norm_document(f"{u.metrka_series or ''}{u.metrka_number or ''}"),
+                _norm_document(u.metrka_number),
+            )
+        ]
+    if not users:
+        return []
+
+    by_user = {}
+    certs = (Certificate.objects.filter(student__in=users)
+             .select_related('student', 'profession', 'bundle')
+             .order_by('-valid_from', '-issued_at'))
+    for cert in certs:
+        by_user.setdefault(cert.student_id, []).append(cert)
+
+    holders = []
+    for user in users:
+        user_certs = by_user.get(user.pk)
+        if not user_certs:
+            continue
+        holders.append({
+            'name': user.get_full_name() or user_certs[0].recipient_display,
+            'certificates': user_certs,
+            'total': len(user_certs),
+            'active': sum(1 for c in user_certs if c.status == 'active'),
+        })
+    return holders
+
+
 def verify_certificate(request):
-    """Sertifikatni tekşiriş - login talab qilinmaydi"""
+    """Sertifikatni tekşiriş - login talab qilinmaydi.
+
+    Ikki usul: seriya raqami (GET ?id=) yoki şaxsiy hujjat — pasport, metrika,
+    JŞŞIR (POST doc=). Hujjat raqami URL/loglarga tuşmasligi uçun POST.
+    """
     certificate = None
     searched = False
     error = None
     student_results = None
-    
+
+    doc_query = request.POST.get('doc', '').strip()[:40] if request.method == 'POST' else ''
+    if doc_query:
+        holders, blocked = [], False
+        # Oçiq sahifa — hujjat raqamlarini tanlab topişga qarşi çeklov. IP'ga
+        # "strike" yozilmaydi: sinfxonadagi umumiy IP bloklanib qolmasligi kerak.
+        is_staff_user = request.user.is_authenticated and getattr(request.user, 'is_admin', False)
+        if not is_staff_user and is_rate_limited(f"cert_doc_lookup:ip:{get_client_ip(request)}", 20, 900):
+            blocked = True
+            error = "Juda köp uriniş böldi. Iltimos, 15 daqiqadan söng qayta urinib köring."
+        else:
+            holders = _find_certificate_holders(doc_query)
+            if not holders:
+                error = "Bu hujjat böyiça sertifikat topilmadi. Hujjat öquvçining profilida kiritilgan bölişi kerak."
+        return render(request, 'accounts/verify_certificate.html', {
+            'mode': 'doc',
+            'searched': True,
+            'blocked': blocked,
+            'error': error,
+            'query': doc_query,
+            'holders': holders,
+        }, status=429 if blocked else 200)
+
     cert_id = request.GET.get('id', '').strip()
     if cert_id:
         searched = True
         try:
-            certificate = Certificate.objects.select_related('student', 'profession', 'issued_by').get(certificate_id=cert_id)
-            
+            cert_qs = Certificate.objects.select_related('student', 'profession', 'issued_by')
+            try:
+                certificate = cert_qs.get(certificate_id=cert_id)
+            except Certificate.DoesNotExist:
+                # Registr farqi (zmt-py-26001) — yagona mos kelsa qabul qilinadi
+                matches = list(cert_qs.filter(certificate_id__iexact=cert_id)[:2])
+                if len(matches) != 1:
+                    raise
+                certificate = matches[0]
+
             student = certificate.student
             profession = certificate.profession
 
@@ -10457,6 +10552,7 @@ def verify_certificate(request):
                     'searched': searched,
                     'error': error,
                     'cert_id': cert_id,
+                    'query': cert_id,
                     'student_results': None,
                 })
 
@@ -10522,6 +10618,7 @@ def verify_certificate(request):
         'searched': searched,
         'error': error,
         'cert_id': cert_id,
+        'query': cert_id,
         'student_results': student_results,
     })
 
