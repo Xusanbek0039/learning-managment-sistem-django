@@ -486,6 +486,16 @@ if USE_FILE_CACHE and not USE_REDIS_CACHE:
     PERFORMANCE_CACHE_ALIAS = 'performance'
 
 LANDING_CACHE_SECONDS = max(0, int(os.getenv('LANDING_CACHE_SECONDS', '60')))
+# Yangi yil bezagi (landing + boş sahifa): (oy, kun) dan (oy, kun) gaça, yil almaşişi bilan.
+# NEW_YEAR_ENABLED=False — bezakni darhol öçiradi. Mantiq: accounts/new_year.py
+NEW_YEAR_ENABLED = _env_bool('NEW_YEAR_ENABLED', True)
+NEW_YEAR_START = (11, 13)
+NEW_YEAR_END = (1, 14)
+# Qorbobo sovğasi (mavsumda kuniga bir marta) va 1-yanvar qur'asi. Coin oraliqlari: (eng kam, eng köp).
+NEW_YEAR_GIFT_DAILY = (100, 300)
+NEW_YEAR_GIFT_BIG = (3000, 15000)      # faqat 1-yanvar kuni
+NEW_YEAR_PREMIUM_WINNERS = 5           # 1-yanvarda sovğa oçganlar orasidan
+NEW_YEAR_PREMIUM_DAYS = 90
 # Preserve existing startup behavior until a single external worker is scheduled.
 RUN_INPROCESS_WORKERS = _env_bool('RUN_INPROCESS_WORKERS', True)
 RUN_STARTUP_TEMPLATE_REPAIR = _env_bool('RUN_STARTUP_TEMPLATE_REPAIR', True)

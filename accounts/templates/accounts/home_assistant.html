@@ -31,6 +31,8 @@
     </div>
   </section>
 
+  {% load new_year %}{% new_year_home_card %}
+
   <div class="metrics" style="margin-top:18px" data-stagger>
     {% for c in stat_cards %}
     <div class="metric {% cycle 'm1' 'm3' 'm4' 'm2' %} glass"><i class="bi bi-{{ c.icon }}"></i><strong data-count="{{ c.value }}">{{ c.value }}</strong><span>{{ c.label }}</span></div>

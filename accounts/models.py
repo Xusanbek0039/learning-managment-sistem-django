@@ -4218,3 +4218,45 @@ class CuriosityQuestion(models.Model):
 
     def __str__(self):
         return self.text
+
+
+class NewYearGift(models.Model):
+    """Qorbobo sovğasi: mavsumda kuniga bir marta coin (1-yanvarda katta sovğa). Mantiq: accounts/new_year.py"""
+    KIND_CHOICES = (
+        ('daily', 'Kunlik sovğa'),
+        ('new_year', 'Yangi yil sovğasi'),
+    )
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='new_year_gifts')
+    day = models.DateField(verbose_name="Sovğa kuni")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default='daily')
+    coins = models.PositiveIntegerField(verbose_name="Coin miqdori")
+    # 1-yanvar sovğasini oçganlar orasidagi qur'ada Premium yutgan
+    premium_won = models.BooleanField(default=False, verbose_name="Premium yutdi")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-day', '-created_at']
+        verbose_name = "Yangi yil sovğasi"
+        verbose_name_plural = "Yangi yil sovğalari"
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'day'], name='new_year_gift_once_per_day'),
+        ]
+        indexes = [models.Index(fields=['kind', 'day'])]
+
+    def __str__(self):
+        return f"{self.user} | {self.day} | +{self.coins} coin"
+
+
+class NewYearDraw(models.Model):
+    """Premium qur'asi ötkazilgani belgisi: har yil uçun faqat bir marta."""
+    year = models.PositiveSmallIntegerField(unique=True, verbose_name="Yil")
+    winners = models.PositiveSmallIntegerField(default=0, verbose_name="Ğoliblar soni")
+    drawn_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Yangi yil Premium qur'asi"
+        verbose_name_plural = "Yangi yil Premium qur'alari"
+
+    def __str__(self):
+        return f"{self.year}: {self.winners} ğolib"

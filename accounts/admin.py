@@ -5,7 +5,7 @@ from .models import (
     CustomUser, Profession, CourseEnrollment, Lesson, VideoLesson, VideoProgress,
     Homework, HomeworkSubmission, Test, TestQuestion, TestAnswer, TestResult,
     Certificate, Message, PaymentStatus, LoginAttempt, FinalTestPayment,
-    StudyGroup, CuriosityQuestion, SocialAccount
+    StudyGroup, CuriosityQuestion, SocialAccount, NewYearGift, NewYearDraw
 )
 from teacher.models import TeacherSalary, TeacherAttendance
 
@@ -402,6 +402,22 @@ class SocialAccountAdmin(admin.ModelAdmin):
     search_fields = ['user__username', 'user__first_name', 'user__last_name', 'email', 'name']
     raw_id_fields = ['user']
     readonly_fields = ['uid', 'created_at', 'last_login_at']
+
+
+@admin.register(NewYearGift)
+class NewYearGiftAdmin(admin.ModelAdmin):
+    list_display = ['user', 'day', 'kind', 'coins', 'premium_won', 'created_at']
+    list_filter = ['kind', 'premium_won', 'day']
+    search_fields = ['user__username', 'user__first_name', 'user__last_name']
+    raw_id_fields = ['user']
+    date_hierarchy = 'day'
+    readonly_fields = ['user', 'day', 'kind', 'coins', 'premium_won', 'created_at']
+
+
+@admin.register(NewYearDraw)
+class NewYearDrawAdmin(admin.ModelAdmin):
+    list_display = ['year', 'winners', 'drawn_at']
+    readonly_fields = ['year', 'winners', 'drawn_at']
 
 
 # Admin site customization

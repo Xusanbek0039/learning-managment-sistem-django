@@ -33,6 +33,8 @@
     </div>
   </section>
 
+  {% load new_year %}{% new_year_home_card %}
+
   {% include 'accounts/_streak_freeze.html' with u=user %}
 
   {% include 'accounts/_home_premium_fun.html' %}

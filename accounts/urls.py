@@ -1,5 +1,6 @@
 from django.urls import path, re_path
 from . import views, social_auth, legal_views
+from . import new_year_views
 from . import payment_views
 from . import tezcheck_views
 from . import exam_payments
@@ -20,6 +21,7 @@ from .api import notify_views as notify_api
 urlpatterns = [
     path('', views.home_view, name='home'),
     path('daily-question/answer/', views.daily_question_answer, name='daily_question_answer'),
+    path('new-year/gift/', new_year_views.claim_gift, name='new_year_gift'),
     path('onboarding/done/', views.onboarding_done, name='onboarding_done'),
     path('search/', views.global_search, name='global_search'),
     path('register/', views.register_view, name='register'),

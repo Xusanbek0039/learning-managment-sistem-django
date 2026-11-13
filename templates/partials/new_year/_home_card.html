@@ -1,0 +1,92 @@
+{% if ny %}
+<section class="ny-card" data-ny-root data-ny-phase="{{ ny.phase }}" aria-label="Yangi yil tabrigi">
+  <div class="ny-garland" data-ny-garland aria-hidden="true"></div>
+  <div class="ny-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="ny-l">
+    <span class="ny-kicker"><i class="bi bi-stars"></i> Yangi {{ ny.year }}-yil</span>
+    <h2 class="ny-before">{{ name }}, Yangi yil yaqinlaşmoqda!</h2>
+    <h2 class="ny-after">{{ name }}, Yangi yilingiz muborak!</h2>
+    {% if is_student %}
+    <p class="ny-before">Bu yil qilgan mehnatingiz bilan faxrlansangiz arziydi. Eng yaxşi sovğa — özingizga bergan bilimingiz.</p>
+    <p class="ny-after">Yangi yilda yangi bilimlar, katta ğalabalar va amalga oşgan orzular tilaymiz!</p>
+    {% else %}
+    <p class="ny-before">Bu yil öquvçilarga bergan bilimingiz va mehnatingiz uçun rahmat. Bayram arafasi muborak!</p>
+    <p class="ny-after">Yangi yilda sihat-salomatlik, ilhom va iqtidorli öquvçilar tilaymiz!</p>
+    {% endif %}
+    {% if won_premium %}
+    <div class="ny-prize"><i class="bi bi-gem"></i><span><b>Qur'ada {{ premium_months }} oylik Premium yutdingiz!</b><small>Yangi yil sovğasi akkauntingizga qöşildi.</small></span></div>
+    {% endif %}
+    {% if gift %}
+    <div class="ny-gift" data-ny-gift data-url="{% url 'new_year_gift' %}" data-csrf="{{ csrf_token }}" data-kind="{{ gift.kind }}" data-state="{% if gift.available %}ready{% else %}done{% endif %}">
+      <button type="button" class="ny-gift-btn" data-ny-gift-open>
+        <span class="ny-box ny-box-sm" aria-hidden="true"><i class="ny-lid"></i><i class="ny-body"></i></span>
+        <span class="ny-gift-tx">{% if gift.kind == 'new_year' %}<b>Yangi yil sovğangiz kutmoqda!</b>{% else %}<b>Qorbobo sizga sovğa olib keldi!</b>{% endif %}<small>Oçiş uçun bosing</small></span>
+      </button>
+      <div class="ny-gift-done"><i class="bi bi-gift-fill"></i>
+        <span class="ny-gift-tx"><b>Bugungi sovğa: +<span data-ny-gift-coins>{{ gift.gift.coins|default:0 }}</span> coin</b>
+          {% if gift.kind == 'new_year' %}<small>Siz Premium qur'asida qatnaşyapsiz — ğoliblar ertaga aniqlanadi.</small>{% else %}<small>Ertaga yangi sovğa kutadi.</small>{% endif %}</span>
+      </div>
+    </div>
+    {% if gift.kind != 'new_year' %}
+    <p class="ny-promo ny-before"><i class="bi bi-gift"></i> 1-yanvar kuni kirganlarga {{ big_min }}–{{ big_max }} coin, {{ premium_winners }} kişiga esa {{ premium_months }} oylik Premium!</p>
+    {% endif %}
+    {% endif %}
+    {% if recap and recap.has_any %}
+    <div class="ny-recap" aria-label="Yil yakunlari">
+      <span class="ny-recap-t">{{ recap.year }}-yil yakunlaringiz</span>
+      <div><i class="bi bi-play-circle"></i><b data-ny-count="{{ recap.lessons }}">{{ recap.lessons }}</b><small>dars körildi</small></div>
+      <div><i class="bi bi-coin"></i><b data-ny-count="{{ recap.coins }}">{{ recap.coins }}</b><small>coin yiğildi</small></div>
+      <div><i class="bi bi-award"></i><b data-ny-count="{{ recap.certificates }}">{{ recap.certificates }}</b><small>sertifikat</small></div>
+    </div>
+    {% elif is_student %}
+    <a class="ny-chip ny-start" href="{% url 'professions' %}"><i class="bi bi-rocket-takeoff"></i> Yangi yilni birinçi dars bilan boşlang</a>
+    {% endif %}
+  </div>
+  <div class="ny-r">
+    <div class="ny-before">
+      <small class="ny-cd-t">Yangi yilgaça</small>
+      {% include 'partials/new_year/_countdown.html' %}
+    </div>
+    <div class="ny-after ny-year" aria-hidden="true">{{ ny.year }}</div>
+    <div class="ny-acts">
+      <button type="button" class="ny-chip ny-after" data-ny-fire hidden><i class="bi bi-magic"></i> Salyut otiş</button>
+      <button type="button" class="ny-chip ny-snow" data-ny-snow aria-pressed="true" hidden><i class="bi bi-snow"></i> <span>Qor</span></button>
+    </div>
+  </div>
+</section>
+
+{% if gift %}
+{# Qorbobo oynasi: sovğa hali oçilmagan bölsa sahifaga kirganda özi çiqadi (new_year.js) #}
+<div class="ny-santa" data-ny-santa data-state="ready" data-kind="{{ gift.kind }}" role="dialog" aria-modal="true" aria-labelledby="nySantaTitle" hidden>
+  <div class="ny-santa-card">
+    <button type="button" class="ny-santa-x" data-ny-santa-close aria-label="Yopiş"><i class="bi bi-x-lg"></i></button>
+    <div class="ny-stage" aria-hidden="true">
+      <span class="ny-santa-fig">{% include 'partials/new_year/_santa.html' %}</span>
+      <span class="ny-box"><i class="ny-glow"></i><i class="ny-lid"></i><i class="ny-body"></i>
+        <span class="ny-coins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+    </div>
+    <div class="ny-s-ready">
+      {% if gift.kind == 'new_year' %}
+      <h3 id="nySantaTitle">{{ name }}, Yangi yil sovğangiz!</h3>
+      <p>Bugun bayram — Qorbobo eng katta sovğasini olib keldi. Oçib köring!</p>
+      {% else %}
+      <h3 id="nySantaTitle">{{ name }}, Qorbobodan sovğa!</h3>
+      <p>Bugungi sovğangiz tayyor — içida sizga atalgan coinlar bor.</p>
+      {% endif %}
+      <p class="ny-s-error" data-ny-gift-error hidden>Sovğani oçib bölmadi. Internetni tekşirib, qayta urinib köring.</p>
+      <button type="button" class="ny-santa-go" data-ny-gift-open><i class="bi bi-gift-fill"></i> Sovğani oçiş</button>
+    </div>
+    <div class="ny-s-open">
+      <h3>Tabriklaymiz!</h3>
+      <div class="ny-won">+<b data-ny-gift-coins>{{ gift.gift.coins|default:0 }}</b><span>coin</span></div>
+      {% if gift.kind == 'new_year' %}
+      <p>Yangi yilingiz muborak! Siz {{ premium_winners }} ta {{ premium_months }} oylik Premium qur'asida ham qatnaşyapsiz — ğoliblar ertaga aniqlanadi.</p>
+      {% else %}
+      <p>Coinlar balansingizga qöşildi. Ertaga yana keling — yangi sovğa kutadi!</p>
+      {% endif %}
+      <button type="button" class="ny-santa-go" data-ny-santa-close>Rahmat, Qorbobo!</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endif %}

@@ -1,4 +1,4 @@
-{% load static %}
+{% load static new_year %}{% new_year_season as ny %}
 <!DOCTYPE html>
 <html lang="uz" data-theme="dark">
 <head>
@@ -336,10 +336,11 @@
   <!-- ═════════ HERO ═════════ -->
   <section id="hero"><div class="wrap">
     <div class="hero-in">
-      <span class="tag hero-fade"><span class="d"></span>Yangi oqimga qabul oçiq</span>
+      <span class="tag hero-fade"><span class="d"></span>{% if ny %}Yangi yil — yangi kasb. Qabul oçiq{% else %}Yangi oqimga qabul oçiq{% endif %}</span>
       <h1 id="title"><span class="split">Kelajakka yöl</span><br><span class="split grad">şu yerdan</span><br><span class="split">boşlanadi.</span></h1>
       <p class="lead hero-fade">Video darslar, testlar, uy vazifalari, AI yordamçi, öyinlar va coin tizimi — IT kasbini örganiş uçun hammasi bitta platformada.</p>
       <div class="cta hero-fade"><a class="btn btn-acc mag" href="#ariza">Bepul ariza <i class="bi bi-arrow-right"></i></a><a class="btn mag" href="#yonalishlar"><i class="bi bi-grid"></i> Kurslarni köriş</a></div>
+      {% if ny %}{% include 'partials/new_year/_landing_hero.html' %}{% endif %}
     </div>
     <div class="scroll-hint hero-fade">scroll<i></i></div>
   </div></section>
@@ -869,5 +870,6 @@ document.readyState === 'complete' ? start() : addEventListener('load', start);
 </script>
 <script src="{% static 'js/sale-countdown.js' %}" defer></script>
 {% if success %}<script>addEventListener('load', () => setTimeout(() => document.getElementById('ariza').scrollIntoView(), 1800))</script>{% endif %}
+{% include 'partials/new_year/_festive.html' with page_garland=True %}
 </body>
 </html>

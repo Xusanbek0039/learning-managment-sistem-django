@@ -1,0 +1,15 @@
+{# Landing hero'dagi bayram bloki. ny — {% new_year_season as ny %} #}
+<div class="ny-hero hero-fade" data-ny-root data-ny-phase="{{ ny.phase }}">
+  <div class="ny-before">
+    <span class="ny-kicker"><i class="bi bi-stars"></i> Yangi {{ ny.year }}-yilgaça</span>
+    {% include 'partials/new_year/_countdown.html' %}
+    <p class="ny-note">Yangi yilni yangi kasb bilan kutib oling — birinçi qadamni bugun qöying.</p>
+  </div>
+  <div class="ny-after">
+    <span class="ny-kicker"><i class="bi bi-stars"></i> {{ ny.year }}</span>
+    <strong class="ny-wish">Yangi yilingiz muborak!</strong>
+    <p class="ny-note">Bu yil orzuingizdagi kasbni egallaydigan yil bölsin. Biz yoningizdamiz.</p>
+    <button type="button" class="ny-chip" data-ny-fire hidden><i class="bi bi-magic"></i> Salyut otiş</button>
+  </div>
+  <button type="button" class="ny-chip ny-snow" data-ny-snow aria-pressed="true" hidden><i class="bi bi-snow"></i> <span>Qor</span></button>
+</div>
