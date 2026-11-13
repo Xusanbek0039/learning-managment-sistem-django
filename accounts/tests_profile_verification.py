@@ -113,3 +113,60 @@ class CompleteProfilePageTests(TestCase):
         self.assertContains(response, 'jinsingiz bilan mos emas')
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_profile_completed)
+
+
+class ResetFakeJshshirCommandTests(TestCase):
+    """reset_fake_jshshir: soxta JŞŞIR kiritganlarni profilni qayta töldirişga yuboradi."""
+
+    def make(self, username, jshshir, role='student'):
+        from accounts.models import CustomUser
+        return CustomUser.objects.create_user(
+            username=username, password='x', role=role, phone=f'+99891{abs(hash(username)) % 10**7:07d}',
+            jshshir=jshshir, is_profile_completed=True, is_verified=True)
+
+    def run_command(self, *args):
+        import io
+        from django.core.management import call_command
+        out = io.StringIO()
+        call_command('reset_fake_jshshir', *args, stdout=out)
+        return out.getvalue()
+
+    def test_fake_jshshir_is_rejected_by_form_validation(self):
+        from django import forms as dj_forms
+        with self.assertRaises(dj_forms.ValidationError):
+            parse_jshshir('11111111111111')
+
+    def test_dry_run_changes_nothing(self):
+        fake = self.make('fake1', '11111111111111')
+        out = self.run_command()
+        fake.refresh_from_db()
+        self.assertIn('fake1', out)
+        self.assertEqual(fake.jshshir, '11111111111111')
+        self.assertTrue(fake.is_profile_completed)
+
+    def test_apply_resets_only_fake_students(self):
+        from accounts.models import Message
+        fake = self.make('fake1', '11111111111111')
+        junk = self.make('junk1', '12345678901234')
+        real = self.make('real1', '53001050123456')
+        teacher = self.make('teach1', '11111111111111', role='teacher')
+        self.run_command('--apply')
+        for user in (fake, junk, real, teacher):
+            user.refresh_from_db()
+        for user in (fake, junk):
+            self.assertIsNone(user.jshshir)
+            self.assertFalse(user.is_profile_completed)
+            self.assertFalse(user.is_verified)
+            self.assertEqual(Message.objects.filter(recipient=user).count(), 1)
+        self.assertEqual(real.jshshir, '53001050123456')
+        self.assertTrue(real.is_profile_completed)
+        self.assertEqual(teacher.jshshir, '11111111111111')
+        self.assertFalse(Message.objects.filter(recipient__in=[real, teacher]).exists())
+
+    def test_only_ones_leaves_other_invalid_values(self):
+        fake = self.make('fake1', '11111111111111')
+        junk = self.make('junk1', '12345678901234')
+        self.run_command('--apply', '--only-ones', '--no-message')
+        fake.refresh_from_db(); junk.refresh_from_db()
+        self.assertIsNone(fake.jshshir)
+        self.assertEqual(junk.jshshir, '12345678901234')

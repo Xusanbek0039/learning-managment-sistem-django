@@ -68,6 +68,9 @@ def parse_jshshir(value):
         ) from None
     if birth > datetime.date.today():
         raise forms.ValidationError("JŞŞIR dagi tuğilgan sana kelajakda bölişi mumkin emas.")
+    # Soxta raqamlar: 11111111111111 formal jihatdan "11.11.1811" bölib ötib ketardi.
+    if len(set(value)) == 1 or year < 1900:
+        raise forms.ValidationError("JŞŞIR notöğri kiritilgan. Hujjatingizdagi haqiqiy 14 xonali raqamni kiriting.")
     return {'gender': 'male' if first % 2 else 'female', 'birth_date': birth}
 
 
