@@ -4,7 +4,7 @@ from django import template
 from django.conf import settings
 
 from accounts.models import NewYearGift
-from accounts.new_year import gift_state, run_premium_draw, season, sleigh_image, year_recap
+from accounts.new_year import gift_state, run_premium_draw, santa_portrait, season, sleigh_image, year_recap
 
 register = template.Library()
 logger = logging.getLogger(__name__)
@@ -48,4 +48,5 @@ def new_year_home_card(context):
         'premium_winners': settings.NEW_YEAR_PREMIUM_WINNERS,
         'premium_months': settings.NEW_YEAR_PREMIUM_DAYS // 30,
         'csrf_token': context.get('csrf_token'),
+        'santa_img': santa_portrait(),
     }

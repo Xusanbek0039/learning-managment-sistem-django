@@ -61,7 +61,7 @@
   <div class="ny-santa-card">
     <button type="button" class="ny-santa-x" data-ny-santa-close aria-label="Yopiş"><i class="bi bi-x-lg"></i></button>
     <div class="ny-stage" aria-hidden="true">
-      <span class="ny-santa-fig">{% include 'partials/new_year/_santa.html' %}</span>
+      <span class="ny-santa-fig">{% if santa_img %}<img class="ny-santa-photo" src="{{ santa_img }}" alt="">{% else %}{% include 'partials/new_year/_santa.html' %}{% endif %}</span>
       <span class="ny-box"><i class="ny-glow"></i><i class="ny-lid"></i><i class="ny-body"></i>
         <span class="ny-coins"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
     </div>

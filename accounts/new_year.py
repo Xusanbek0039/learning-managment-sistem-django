@@ -40,13 +40,13 @@ def season():
     }
 
 
-def sleigh_image():
-    """Tayyor çana rasmi URL'i: static/effects/santa-sleigh.(webp|png|gif) qöyilgan bölsa, çizilgan siluet örniga işlatiladi.
+def effect_image(name):
+    """Tayyor rasm URL'i: static/effects/<name>.(webp|png|gif) qöyilgan bölsa — çizilgan rasm örniga işlatiladi.
 
-    Rasm şaffof fonli va öngga qaragan bölişi kerak. Yöq bölsa böş satr.
+    Yöq bölsa böş satr. Natija 10 daqiqa keşlanadi (rasm qöyilgaç şunça vaqtda körinadi).
     """
     cache = get_performance_cache()
-    key = 'new-year-sleigh-image'
+    key = f'new-year-image:{name}'
     url = cache.get(key)
     if url is None:
         from django.contrib.staticfiles import finders
@@ -54,12 +54,21 @@ def sleigh_image():
 
         url = ''
         for ext in ('webp', 'png', 'gif'):
-            name = f'effects/santa-sleigh.{ext}'
-            if finders.find(name):
-                url = static(name)
+            if finders.find(f'effects/{name}.{ext}'):
+                url = static(f'effects/{name}.{ext}')
                 break
         cache.set(key, url, 600)
     return url
+
+
+def sleigh_image():
+    """Uçayotgan çana: şaffof fonli, öngga qaragan rasm (santa-sleigh.*)."""
+    return effect_image('santa-sleigh')
+
+
+def santa_portrait():
+    """Sovğa oynasidagi Qorbobo: şaffof fonli portret (santa-portrait.*)."""
+    return effect_image('santa-portrait')
 
 
 def year_recap(user, year):

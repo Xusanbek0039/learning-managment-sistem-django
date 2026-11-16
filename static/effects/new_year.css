@@ -139,7 +139,10 @@
 .ny-sleigh svg { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
 /* Oy şu'lasi: qorong'i fonda siluet şu yoruğlik ustida körinadi */
 .ny-halo-moon { position: absolute; left: -6%; right: -6%; top: -38%; bottom: -38%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(196, 214, 255, .26), rgba(170, 196, 255, .1) 55%, rgba(170, 196, 255, 0)); }
+  background: radial-gradient(closest-side, rgba(255, 214, 140, .22), rgba(255, 190, 110, .08) 55%, rgba(255, 190, 110, 0)); }
+.ny-sleigh svg { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)) drop-shadow(0 0 6px rgba(255, 220, 160, .25)); }
+.ny-nose-glow { animation: nyNose 1.2s ease-in-out infinite alternate; }
+@keyframes nyNose { from { opacity: .25; } to { opacity: .7; } }
 .ny-sack { fill: #2b1d17; }
 [data-theme="light"] .ny-sack, [data-bs-theme="light"] .ny-sack { fill: #3d2a20; }
 .ny-face { fill: #c79f83; }
@@ -255,10 +258,27 @@
   border: 1px solid rgba(253, 230, 138, .35);
   background: radial-gradient(300px 200px at 50% 0%, rgba(251, 191, 36, .22), transparent 70%), linear-gradient(170deg, #1b1740, #0d1024 70%);
   box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .08);
-  animation: nyPop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+  animation: nyPop .6s cubic-bezier(.34, 1.56, .64, 1) both; overflow: hidden; isolation: isolate; }
 @keyframes nyPop { from { opacity: 0; transform: translateY(26px) scale(.9); } }
-.ny-santa-x { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+/* Bayram muhiti: orqada xira girlyanda çiroqlari (bokeh) va pastda qor uyumi */
+.ny-santa-card::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(22px 22px at 12% 18%, rgba(255, 90, 95, .55), transparent 70%),
+    radial-gradient(16px 16px at 26% 9%, rgba(255, 201, 60, .5), transparent 70%),
+    radial-gradient(26px 26px at 84% 14%, rgba(61, 220, 132, .4), transparent 70%),
+    radial-gradient(18px 18px at 70% 6%, rgba(76, 201, 240, .45), transparent 70%),
+    radial-gradient(20px 20px at 93% 34%, rgba(179, 136, 255, .45), transparent 70%),
+    radial-gradient(14px 14px at 6% 42%, rgba(255, 201, 60, .45), transparent 70%),
+    radial-gradient(260px 160px at 50% 46%, rgba(255, 170, 70, .28), transparent 70%);
+  filter: blur(1.5px); animation: nyBokeh 4s ease-in-out infinite alternate; }
+@keyframes nyBokeh { from { opacity: .65; } to { opacity: 1; } }
+.ny-santa-card::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -34px; height: 70px; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(236, 243, 255, .16), rgba(236, 243, 255, 0)); }
+/* Uçgan coinlar sönganidan keyin ham joyida qoladi — bosişni tösib qölmasin */
+.ny-stage, .ny-stage * { pointer-events: none; }
+.ny-santa-x { position: absolute; top: 14px; right: 14px; z-index: 10; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
   color: #cfcbe6; background: rgba(255, 255, 255, .08); transition: background .2s; }
+.ny-santa-x i { pointer-events: none; }
 .ny-santa-x:hover { background: rgba(255, 255, 255, .18); }
 .ny-santa-x:focus-visible, .ny-santa-go:focus-visible { outline: 2px solid #fde68a; outline-offset: 3px; }
 .ny-stage { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 196px; margin-bottom: 14px; }
@@ -357,3 +377,187 @@
   .ny-santa[data-state="open"] .ny-glow, .ny-santa[data-state="open"] .ny-coins i { animation: none; }
   .ny-santa-svg * { animation: none !important; }
 }
+
+/* ═════════ Qişki manzara: qor uyumi ustidagi bolalar, qor odam, arça (JS yaratadi) ═════════ */
+#nyScene { position: fixed; inset: 0; z-index: 41; pointer-events: none; overflow: hidden; }
+#nyScene * { pointer-events: none; }
+.ny-actor { position: absolute; left: 0; top: 0; will-change: transform; }
+.ny-actor svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 4px rgba(10, 20, 40, .25)); }
+.ny-face-left svg { transform: scaleX(-1); }
+.ny-actor svg * { transform-box: view-box; }
+/* Bola: tinç turganda yengil tebranadi, kiprik qoqadi */
+.ny-kid .k-body { transform-origin: 30px 86px; animation: kIdle 1.8s ease-in-out infinite; }
+@keyframes kIdle { 50% { transform: scale(1.01, .985); } }
+.ny-kid-small .k-body { animation: kHop 1.1s ease-in-out infinite; }
+@keyframes kHop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-7px); } }
+.ny-kid .k-eye { transform-origin: 30px 21.5px; animation: kBlink 3.8s infinite; }
+@keyframes kBlink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+.ny-kid .k-oh { display: none; }
+.ny-kid .k-arm { transform-origin: 36px 40px; }
+.ny-kid .k-arm-b { transform-origin: 24px 40px; }
+.ny-kid .k-head { transform-origin: 30px 31px; }
+.ny-kid .k-scarf { transform-origin: 33px 37px; animation: kScarf 1.4s ease-in-out infinite alternate; }
+@keyframes kScarf { from { transform: rotate(-6deg); } to { transform: rotate(10deg); } }
+.ny-kid .k-pom { transform-origin: 30px 8px; animation: kScarf 1.1s ease-in-out infinite alternate; }
+/* Qor otiş: qöl orqaga, keyin oldinga siltaydi; qor koptok qöldan uçadi */
+.ny-kid.throw .k-arm { animation: kThrow .75s cubic-bezier(.3, .7, .4, 1) forwards; }
+@keyframes kThrow { 0% { transform: rotate(0); } 45% { transform: rotate(125deg); } 62% { transform: rotate(-115deg); } 100% { transform: rotate(-20deg); } }
+.ny-kid.throw .k-ball { animation: kBall .75s steps(1) forwards; }
+@keyframes kBall { 52% { opacity: 1; } 53%, 100% { opacity: 0; } }
+.ny-kid.throw .k-body { animation: kLean .75s ease-in-out; }
+@keyframes kLean { 40% { transform: rotate(-6deg); } 65% { transform: rotate(7deg); } }
+/* Zarba: orqaga silkinadi, oğzi "o" böladi */
+.ny-kid.hit .k-body { animation: kHit .6s ease-out; }
+@keyframes kHit { 20% { transform: rotate(-11deg) translateX(-3px); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-3deg); } }
+.ny-kid.hit .k-smile { display: none; }
+.ny-kid.hit .k-oh { display: inline; }
+/* Qöl silkiş (çana tepadan ötayotganda) */
+.ny-kid.wave .k-arm { animation: kWave .45s ease-in-out infinite alternate; }
+@keyframes kWave { from { transform: rotate(-165deg); } to { transform: rotate(-125deg); } }
+.ny-kid.wave .k-head { transform: rotate(-12deg); }
+/* Xursandçilik: sakraydi, ikki qöli tepada */
+.ny-kid.cheer .k-body { animation: kJump .5s cubic-bezier(.3, .8, .4, 1) infinite; }
+@keyframes kJump { 0%, 100% { transform: translateY(0) scale(1.03, .96); } 45% { transform: translateY(-16px) scale(.98, 1.03); } }
+.ny-kid.cheer .k-arm { animation: kWave .25s ease-in-out infinite alternate; }
+.ny-kid.cheer .k-arm-b { animation: kArmUp .25s ease-in-out infinite alternate; }
+@keyframes kArmUp { from { transform: rotate(150deg); } to { transform: rotate(125deg); } }
+.ny-kid.cheer .k-ball, .ny-kid.wave .k-ball { opacity: 0; }
+/* Qor odam: şarfi hilpiraydi, sovğa tuşganda qöllarini silkitadi */
+.ny-snowman .sm-scarf { transform-origin: 41px 40px; animation: kScarf 1.6s ease-in-out infinite alternate; }
+.ny-snowman .sm-arm-l { transform-origin: 20px 46px; }
+.ny-snowman .sm-arm-r { transform-origin: 50px 46px; }
+.ny-snowman.cheer .sm-arm-l { animation: smArmL .3s ease-in-out infinite alternate; }
+.ny-snowman.cheer .sm-arm-r { animation: smArmR .3s ease-in-out infinite alternate; }
+@keyframes smArmL { to { transform: rotate(28deg); } }
+@keyframes smArmR { to { transform: rotate(-28deg); } }
+/* Arça: çiroqlar navbat bilan yonadi, yulduz nur soçadi */
+.ny-tree .tr-light { animation: trBlink 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.35s); }
+@keyframes trBlink { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.ny-tree .tr-star { transform-origin: 30px 11px; animation: trStar 2.4s ease-in-out infinite; }
+@keyframes trStar { 50% { transform: scale(1.18); } }
+/* Uçayotgan qor koptok, qor çanği, uçqun, yurak */
+.ny-ball { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #e3ebf7 60%, #b9c8e0); box-shadow: 0 2px 4px rgba(20, 40, 80, .3); }
+.ny-puff { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, .8);
+  animation: nyBurst .55s ease-out forwards; }
+.ny-spark { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: radial-gradient(circle, #fff, #ffd76a 50%, rgba(255, 215, 106, 0) 75%);
+  animation: nyBurst .9s ease-out forwards; }
+@keyframes nyBurst { from { transform: translate(0, 0) scale(1.2); opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(.3); opacity: 0; } }
+.ny-heart { position: absolute; font-style: normal; font-size: 18px; line-height: 1; color: #ff4d6d; text-shadow: 0 0 8px rgba(255, 77, 109, .6);
+  opacity: 0; animation: nyHeart 1.8s ease-out forwards; }
+@keyframes nyHeart { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 20% { opacity: 1; transform: translate(0, -10px) scale(1.1); } 100% { opacity: 0; transform: translate(var(--x), -80px) scale(.8); } }
+/* Qorbobo taşlagan sovğa qutilari */
+.ny-gbox { position: absolute; left: 0; top: 0; border-radius: 3px; will-change: transform; transition: opacity .9s;
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, .25), 0 3px 6px rgba(0, 0, 0, .25), 0 0 12px rgba(255, 215, 120, .45); }
+.ny-gbox::before { content: ""; position: absolute; left: 50%; top: -5px; width: 12px; height: 7px; margin-left: -6px; border: 2.5px solid var(--rib); border-bottom: 0; border-radius: 50% 50% 0 0; }
+.ny-gbox-0 { --rib: #ffd34d; background: linear-gradient(90deg, transparent 40%, #ffd34d 40% 60%, transparent 60%), linear-gradient(160deg, #ff4d55, #b3121f); }
+.ny-gbox-1 { --rib: #ff4d55; background: linear-gradient(90deg, transparent 40%, #ff4d55 40% 60%, transparent 60%), linear-gradient(160deg, #3ddc84, #14703f); }
+.ny-gbox-2 { --rib: #fff3b0; background: linear-gradient(90deg, transparent 40%, #fff3b0 40% 60%, transparent 60%), linear-gradient(160deg, #5aa7ff, #1f4fb3); }
+.ny-gbox-3 { --rib: #ff4d55; background: linear-gradient(90deg, transparent 40%, #ff4d55 40% 60%, transparent 60%), linear-gradient(160deg, #ffe08a, #d99a1c); }
+.ny-gbox.ny-gone { opacity: 0; }
+@media print { #nyScene { display: none !important; } }
+
+/* Tayyor Qorbobo portreti (static/effects/santa-portrait.*) qöyilganda */
+.ny-santa-photo { display: block; width: 180px; height: 190px; object-fit: contain; object-position: bottom; transform-origin: 50% 100%;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .5)); animation: sBreath 4.2s ease-in-out infinite; }
+.ny-santa[data-state="opening"] .ny-santa-photo { animation: sLean .5s ease-in-out infinite alternate; }
+.ny-santa[data-state="open"] .ny-santa-photo { animation: sHoHo .3s ease-in-out infinite alternate; }
+@media (max-width: 480px) { .ny-santa-photo { width: 140px; height: 150px; } }
+
+/* Tayyor çana rasmi: yengil tebraniş va iliq şu'la (qorong'i fonda körinib tursin) */
+.ny-sleigh-img img { animation: nyRig 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .35)) drop-shadow(0 0 10px rgba(255, 214, 140, .35)); }
+[data-theme="light"] .ny-sleigh-img img, [data-bs-theme="light"] .ny-sleigh-img img { filter: drop-shadow(0 8px 12px rgba(30, 40, 70, .28)); }
+
+/* ═════════ Jonlantirilgan haqiqiy çana surati ═════════ */
+.ny-sleigh-cut { position: relative; width: 100%; aspect-ratio: 612 / 251;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .35)) drop-shadow(0 0 10px rgba(255, 214, 140, .3)); }
+[data-theme="light"] .ny-sleigh-cut, [data-bs-theme="light"] .ny-sleigh-cut { filter: drop-shadow(0 8px 12px rgba(30, 40, 70, .28)); }
+.ny-cut { position: absolute; top: 0; height: 100%; background-repeat: no-repeat; will-change: transform; }
+/* Buğular: galop — oldinga intilib kötariladi, keyin yerga "tayanadi"; har juft öz kechikişi bilan (old tomondan orqaga to'lqin) */
+.ny-cut-deer { transform-origin: 50% 85%; animation: nyGallopCut .54s cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: var(--d, 0s); }
+@keyframes nyGallopCut {
+  0%, 100% { transform: translateY(2%) rotate(1.6deg); }
+  35% { transform: translateY(-4.5%) rotate(-2.6deg); }
+  65% { transform: translateY(-1%) rotate(.4deg); } }
+/* Çana: buğular tortişiga qarab tebranib boradi */
+.ny-cut-sleigh { transform-origin: 85% 75%; animation: nySleighPull 1.08s ease-in-out infinite; }
+@keyframes nySleighPull { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2.2%) rotate(-1.6deg); } }
+
+/* ═════════ Haqiqiy fotosuratdagi bolalar va qor odam ═════════ */
+.ny-photo img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%;
+  filter: drop-shadow(0 4px 5px rgba(10, 20, 40, .35)); animation: phIdle 2.6s ease-in-out infinite; -webkit-user-drag: none; }
+.ny-photo { --s: 1; }
+.ny-face-l { --s: -1; }
+@keyframes phIdle { 50% { transform: scale(1.012, .99) rotate(calc(var(--s) * .8deg)); } }
+/* Qor otiş: orqaga egilib kuç yiğadi, keyin oldinga siltanadi */
+.ny-photo.throw img { animation: phThrow .75s cubic-bezier(.3, .7, .4, 1); }
+@keyframes phThrow { 0% { transform: none; } 42% { transform: rotate(calc(var(--s) * -10deg)) translateX(calc(var(--s) * -3px)); }
+  62% { transform: rotate(calc(var(--s) * 12deg)) translateX(calc(var(--s) * 4px)) translateY(-3px); } 100% { transform: none; } }
+/* Qor tegdi: silkinadi */
+.ny-photo.hit img { animation: phHit .6s ease-out; }
+@keyframes phHit { 15% { transform: rotate(calc(var(--s) * -9deg)) translateX(calc(var(--s) * -5px)); } 40% { transform: rotate(calc(var(--s) * 5deg)); }
+  65% { transform: rotate(calc(var(--s) * -3deg)); } 100% { transform: none; } }
+/* Çanaga qöl silkiş: u yoq-bu yoqqa çayqaladi, oyoq uçida kötariladi */
+.ny-photo.wave img { animation: phWave .5s ease-in-out infinite alternate; }
+@keyframes phWave { from { transform: rotate(-4deg) translateY(0); } to { transform: rotate(4deg) translateY(-5px); } }
+/* Sovğa tuşdi: sakraydi */
+.ny-photo.cheer img { animation: phJump .52s cubic-bezier(.3, .8, .4, 1) infinite; }
+@keyframes phJump { 0%, 100% { transform: translateY(0) scale(1.04, .95); } 45% { transform: translateY(-22px) scale(.97, 1.04); } }
+.ny-snowman.cheer img { animation: phWobble .45s ease-in-out infinite alternate; }
+@keyframes phWobble { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .ny-cut, .ny-photo img { animation: none !important; } }
+
+/* ═════════ Çana bölaklari: guruhlar (juft buğu / çana) va ular içidagi qismlar ═════════ */
+.ny-cut-group { position: absolute; top: 0; height: 100%; will-change: transform; }
+.ny-cut-group .ny-cut { position: absolute; background-repeat: no-repeat; }
+/* Galop: oyoqlar son böğimidan (bölak tepasi) silkinadi — old oyoqlar oldinga uzatilganda orqa oyoqlar orqaga itaradi */
+.ny-leg-front, .ny-leg-hind { transform-origin: 50% 0; will-change: transform; animation: .54s cubic-bezier(.45, 0, .55, 1) infinite; animation-delay: var(--d, 0s); }
+.ny-leg-front { animation-name: nyLegFront; }
+.ny-leg-hind { animation-name: nyLegHind; }
+@keyframes nyLegFront { 0%, 100% { transform: rotate(14deg); } 35% { transform: rotate(-16deg) scaleY(.96); } 65% { transform: rotate(-4deg); } }
+@keyframes nyLegHind { 0%, 100% { transform: rotate(-12deg) scaleY(.97); } 35% { transform: rotate(13deg); } 65% { transform: rotate(4deg); } }
+/* Buğu boşi bilan böyni çopiş maromida biroz "egiladi" */
+.ny-deer-top { transform-origin: 40% 90%; animation: nyDeerNod .54s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes nyDeerNod { 0%, 100% { transform: rotate(.6deg); } 40% { transform: rotate(-1.4deg); } }
+/* Qorbobo qöl silkiydi: yelkasi (bölakning öng-past burçagi) atrofida */
+.ny-cut-hand { transform-origin: 92% 96%; animation: nySantaWave .7s ease-in-out infinite alternate; }
+@keyframes nySantaWave { from { transform: rotate(-13deg); } to { transform: rotate(9deg); } }
+
+/* ═════════ Foto bolalar: oyoq ostidagi soya, yuriş, qor kuraş ═════════ */
+.ny-photo::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -3px; height: 9px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(20, 35, 70, .45), rgba(20, 35, 70, 0)); }
+.ny-photo.cheer::after { animation: phShadow .52s cubic-bezier(.3, .8, .4, 1) infinite; }
+@keyframes phShadow { 45% { transform: scale(.6); opacity: .5; } }
+.ny-photo.walk:not(.throw):not(.hit) img { animation: phWalk .34s ease-in-out infinite alternate; }
+@keyframes phWalk { from { transform: translateY(0) rotate(-2.5deg); } to { transform: translateY(-4px) rotate(2.5deg); } }
+.ny-photo.scoop img { animation: phScoop .9s ease-in-out; }
+@keyframes phScoop { 0%, 100% { transform: none; } 30% { transform: rotate(calc(var(--s) * 7deg)) scaleY(.94); } 55% { transform: rotate(calc(var(--s) * -4deg)) translateY(-4px); } }
+/* Çana bölaklari harakati kamaytirilganda töxtaydi */
+@media (prefers-reduced-motion: reduce) { .ny-cut-group, .ny-cut-group .ny-cut { animation: none !important; } }
+
+/* Tuzatiş: oyoqlar aylantirilmaydi, qiyşaytiriladi (yuqori qirra joyida qoladi — bölaklar orasida böşliq oçilmaydi),
+   juftlar orasidagi farq kamaytirildi — kesik çiziqlar sezilmaydi */
+.ny-leg-front, .ny-leg-hind { transform-origin: 50% 0; }
+@keyframes nyLegFront { 0%, 100% { transform: skewX(-15deg); } 40% { transform: skewX(13deg) scaleY(.97); } 70% { transform: skewX(2deg); } }
+@keyframes nyLegHind { 0%, 100% { transform: skewX(12deg) scaleY(.97); } 40% { transform: skewX(-14deg); } 70% { transform: skewX(-3deg); } }
+@keyframes nyGallopCut { 0%, 100% { transform: translateY(1.2%); } 38% { transform: translateY(-2.8%); } 68% { transform: translateY(-.4%); } }
+.ny-deer-top { animation-name: nyDeerNodSoft; }
+@keyframes nyDeerNodSoft { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-.8%); } }
+/* Bölaklar alohida soya olmasin — soya butun çanaga bir marta */
+.ny-sleigh-cut { filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .35)); }
+
+/* ═════════ It, tyubing, çetga qoçiş ═════════ */
+/* It çopganda: galop — oldinga-orqaga tebranib sakraydi */
+.ny-dog.run img { animation: dogRun .36s ease-in-out infinite; }
+@keyframes dogRun { 0%, 100% { transform: translateY(0) rotate(2deg) scaleY(.97); } 50% { transform: translateY(-6px) rotate(-4deg) scaleY(1.02); } }
+.ny-dog:not(.run) img { animation: dogPant .5s ease-in-out infinite alternate; }
+@keyframes dogPant { to { transform: scale(1.015, .985); } }
+.ny-dog.cheer img, .ny-dog.cheer::after { animation: none; }
+/* Koptok kelayotganda bola çetga egilib, çönqayib qoçadi */
+.ny-photo.duck img { animation: phDuck .7s cubic-bezier(.3, .8, .4, 1); }
+@keyframes phDuck { 0%, 100% { transform: none; } 30%, 60% { transform: translateX(calc(var(--s) * -10px)) rotate(calc(var(--s) * -14deg)) scaleY(.86); } }
+/* Tyubing: qizça qöllarini kötarib quvonadi */
+.ny-kid-tube img { animation: tubeJoy .6s ease-in-out infinite alternate; }
+@keyframes tubeJoy { to { transform: scale(1.02, .98) rotate(-2deg); } }
+.ny-kid-tube::after { bottom: 2px; }
