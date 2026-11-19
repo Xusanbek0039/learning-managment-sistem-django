@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from . import payments
 from . import promo_views
+from . import coin_audit
 
 app_name = 'coin'
 
@@ -43,4 +44,7 @@ urlpatterns = [
     
     # Admin: Transfers
     path('dashboard/transfers/', views.admin_transfers, name='admin_transfers'),
+
+    # Admin: Coin manbalari (audit)
+    path('dashboard/coin-audit/', coin_audit.admin_coin_audit, name='admin_coin_audit'),
 ]

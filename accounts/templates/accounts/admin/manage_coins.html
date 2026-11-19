@@ -140,6 +140,7 @@
         <h2><i class="bi bi-coin"></i> Coin boşqaruvi</h2>
         <div class="mc-header-sub">Öquvçilarga coin beriş, ayiriş va boşqariş</div>
     </div>
+    <a href="{% url 'coin:admin_coin_audit' %}" class="mc-filter-btn primary" style="text-decoration:none"><i class="bi bi-diagram-3"></i> Coin manbalari va shubhali coinlar</a>
 </div>
 
 <!-- Stats -->
@@ -256,6 +257,9 @@
             <button class="mc-action-btn remove" onclick="openModal('{{ u.pk }}','{{ u.full_name|escapejs }}',{{ u.coins }},'remove')" title="Coin ayiriş">
                 <i class="bi bi-dash-lg"></i>
             </button>
+            <a href="{% url 'coin:admin_coin_audit' %}?view=tx&user={{ u.pk }}" class="mc-action-btn view" title="Coinlarni qayerdan olgan">
+                <i class="bi bi-diagram-3"></i>
+            </a>
             <a href="{% url 'admin_user_view' u.pk %}" class="mc-action-btn view" title="Profilni köriş">
                 <i class="bi bi-person"></i>
             </a>

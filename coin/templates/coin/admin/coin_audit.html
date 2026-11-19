@@ -1,0 +1,450 @@
+{% extends 'accounts/admin/base_admin.html' %}
+
+{% block title %}Coin manbalari — Admin{% endblock %}
+
+{% block admin_content %}
+<style>
+.ca{--ca-card:var(--bs-body-bg,#fff);--ca-bg:var(--bs-tertiary-bg,#f4f5f7);--ca-border:var(--bs-border-color,#e2e5ea);--ca-text:var(--bs-body-color,#1f2937);--ca-muted:var(--bs-secondary-color,#6b7280);--ca-green:#10b981;--ca-red:#ef4444;--ca-amber:#f59e0b;max-width:1350px;margin:0 auto}
+@keyframes caUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.ca-hero{background:linear-gradient(135deg,#0f766e 0%,#0d9488 45%,#14b8a6 100%);border-radius:22px;padding:1.9rem 2.2rem;color:#fff;margin-bottom:1.25rem;position:relative;overflow:hidden;animation:caUp .45s ease}
+.ca-hero::before{content:'';position:absolute;top:-70%;right:-15%;width:380px;height:380px;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 70%)}
+.ca-hero-inner{position:relative;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.ca-hero h1{font-size:1.55rem;font-weight:800;margin:0 0 .3rem;display:flex;gap:.55rem;align-items:center}
+.ca-hero p{margin:0;opacity:.88;font-size:.9rem;max-width:640px}
+.ca-hero-btn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:.5rem .9rem;font-weight:600;font-size:.85rem;text-decoration:none;display:inline-flex;gap:.4rem;align-items:center}
+.ca-hero-btn:hover{background:rgba(255,255,255,.28);color:#fff}
+.ca-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.85rem;margin-bottom:1.25rem}
+.ca-stat{background:var(--ca-card);border:1px solid var(--ca-border);border-radius:16px;padding:1rem 1.1rem;animation:caUp .45s ease both}
+.ca-stat-label{font-size:.75rem;color:var(--ca-muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.ca-stat-val{font-size:1.45rem;font-weight:800;margin-top:.2rem}
+.ca-stat small{display:block;color:var(--ca-muted);font-size:.74rem;margin-top:.15rem}
+.ca-stat.warn{border-color:rgba(239,68,68,.45);background:linear-gradient(0deg,rgba(239,68,68,.06),rgba(239,68,68,.06)),var(--ca-card)}
+.ca-tabs{display:flex;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
+.ca-tab{padding:.6rem 1.1rem;border-radius:12px;border:1px solid var(--ca-border);background:var(--ca-card);color:var(--ca-text);font-weight:600;font-size:.88rem;text-decoration:none;display:inline-flex;gap:.45rem;align-items:center}
+.ca-tab.active{background:#0d9488;border-color:#0d9488;color:#fff}
+.ca-tab .cnt{background:rgba(0,0,0,.08);border-radius:20px;padding:0 .5rem;font-size:.75rem}
+.ca-tab.active .cnt{background:rgba(255,255,255,.25)}
+.ca-panel{background:var(--ca-card);border:1px solid var(--ca-border);border-radius:16px;padding:1.1rem 1.2rem;margin-bottom:1rem}
+.ca-panel h6{font-weight:800;margin:0 0 .75rem;font-size:.92rem;display:flex;gap:.45rem;align-items:center}
+.ca-cats{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:900px){.ca-cats{grid-template-columns:1fr}}
+.ca-bar-row{display:flex;align-items:center;gap:.6rem;padding:.3rem .2rem;border-radius:8px;text-decoration:none;color:var(--ca-text);font-size:.84rem}
+.ca-bar-row:hover{background:var(--ca-bg);color:var(--ca-text)}
+.ca-bar-row .nm{width:190px;flex-shrink:0;display:flex;gap:.4rem;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ca-bar-track{flex:1;height:8px;border-radius:6px;background:var(--ca-bg);overflow:hidden}
+.ca-bar-fill{height:100%;border-radius:6px}
+.ca-bar-row .val{width:120px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.ca-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;align-items:end}
+.ca-filters label{font-size:.74rem;font-weight:700;color:var(--ca-muted);margin-bottom:.25rem;display:block}
+.ca-filters input,.ca-filters select{width:100%;padding:.5rem .65rem;border:1.5px solid var(--ca-border);border-radius:10px;font-size:.85rem;background:var(--ca-bg);color:var(--ca-text)}
+.ca-btn{padding:.52rem .95rem;border-radius:10px;border:1.5px solid #0d9488;background:#0d9488;color:#fff;font-weight:700;font-size:.85rem;display:inline-flex;gap:.35rem;align-items:center;text-decoration:none;cursor:pointer}
+.ca-btn.sec{background:transparent;color:var(--ca-text);border-color:var(--ca-border)}
+.ca-flagchips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.85rem}
+.ca-chip{display:inline-flex;gap:.35rem;align-items:center;padding:.3rem .65rem;border-radius:20px;font-size:.76rem;font-weight:700;text-decoration:none;border:1px solid transparent}
+.ca-chip.high{background:rgba(239,68,68,.12);color:#dc2626;border-color:rgba(239,68,68,.3)}
+.ca-chip.medium{background:rgba(245,158,11,.14);color:#b45309;border-color:rgba(245,158,11,.35)}
+.ca-chip.on{outline:2px solid currentColor}
+.ca-chip.zero{opacity:.45}
+.ca-table-wrap{overflow-x:auto}
+.ca-table{width:100%;border-collapse:separate;border-spacing:0;font-size:.85rem}
+.ca-table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:var(--ca-muted);font-weight:700;padding:.6rem .7rem;border-bottom:1px solid var(--ca-border);text-align:left;white-space:nowrap}
+.ca-table td{padding:.6rem .7rem;border-bottom:1px solid var(--ca-border);vertical-align:middle}
+.ca-table tr.flag-high td{background:rgba(239,68,68,.05)}
+.ca-table tr.flag-medium td{background:rgba(245,158,11,.05)}
+.ca-user{display:flex;gap:.55rem;align-items:center;text-decoration:none;color:var(--ca-text);min-width:170px}
+.ca-user:hover{color:#0d9488}
+.ca-ava{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;background:#ccfbf1;color:#0f766e;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.75rem}
+.ca-user b{display:block;font-size:.84rem;line-height:1.15}
+.ca-user small{color:var(--ca-muted);font-size:.72rem}
+.ca-amt{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ca-amt.in{color:var(--ca-green)}.ca-amt.out{color:var(--ca-red)}
+.ca-cat{display:inline-flex;gap:.3rem;align-items:center;padding:.22rem .55rem;border-radius:8px;font-size:.74rem;font-weight:700;white-space:nowrap;text-decoration:none}
+.ca-reason{max-width:360px;word-break:break-word}
+.ca-reason small{display:block;color:var(--ca-muted);font-size:.72rem;margin-top:.1rem}
+.ca-date{white-space:nowrap;color:var(--ca-muted);font-size:.78rem}
+.ca-diff-pos{color:var(--ca-red);font-weight:800}
+.ca-diff-neg{color:#6366f1;font-weight:800}
+.ca-ok{color:var(--ca-green);font-weight:700}
+.ca-focus{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:.6rem 0 1rem}
+.ca-focus div{background:var(--ca-bg);border-radius:12px;padding:.7rem .85rem}
+.ca-focus span{font-size:.72rem;color:var(--ca-muted);font-weight:700;text-transform:uppercase}
+.ca-focus b{display:block;font-size:1.15rem;margin-top:.15rem}
+.ca-note{font-size:.8rem;color:var(--ca-muted);background:var(--ca-bg);border-radius:10px;padding:.6rem .8rem;margin-top:.6rem}
+.ca-pag{display:flex;justify-content:center;gap:.35rem;flex-wrap:wrap;margin:1.2rem 0 .5rem}
+.ca-pag a,.ca-pag span{min-width:36px;height:36px;padding:0 .6rem;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid var(--ca-border);background:var(--ca-card);color:var(--ca-text);text-decoration:none;font-weight:600;font-size:.85rem}
+.ca-pag .cur{background:#0d9488;border-color:#0d9488;color:#fff}
+.ca-pag .info{border:none;background:none;color:var(--ca-muted)}
+.ca-empty{text-align:center;padding:2.5rem;color:var(--ca-muted)}
+.ca-help summary{cursor:pointer;font-weight:700;font-size:.85rem}
+.ca-help ul{margin:.6rem 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--ca-muted)}
+.ca-help li{margin-bottom:.25rem}
+</style>
+
+<div class="ca">
+
+<!-- Hero -->
+<div class="ca-hero">
+    <div class="ca-hero-inner">
+        <div>
+            <h1><i class="bi bi-diagram-3-fill"></i> Coin manbalari</h1>
+            <p>Har bir foydalanuvçi coinni qayerdan olgani va qayerga sarflagani — butun vaqt böyiça. Bug orqali paydo bölgan bölişi mumkin bölgan shubhali coinlar avtomatik belgilanadi.</p>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <a href="{% url 'admin_manage_coins' %}" class="ca-hero-btn"><i class="bi bi-coin"></i> Coin beriş</a>
+            <a href="?{{ qs }}{% if qs %}&{% endif %}refresh=1" class="ca-hero-btn" title="Tahlil {{ built_at|date:'d.m.Y H:i:s' }} da tuzilgan"><i class="bi bi-arrow-clockwise"></i> Qayta tahlil</a>
+        </div>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="ca-stats">
+    <div class="ca-stat">
+        <div class="ca-stat-label">Jami yozuvlar</div>
+        <div class="ca-stat-val">{{ total_tx }}</div>
+        <small>{% if ledger_start %}{{ ledger_start|date:'d.m.Y' }} dan beri{% else %}jurnal böş{% endif %}</small>
+    </div>
+    <div class="ca-stat">
+        <div class="ca-stat-label">Jami kirim</div>
+        <div class="ca-stat-val" style="color:var(--ca-green)">+{{ total_in }}</div>
+        <small>berilgan / topilgan coin</small>
+    </div>
+    <div class="ca-stat">
+        <div class="ca-stat-label">Jami çiqim</div>
+        <div class="ca-stat-val" style="color:var(--ca-red)">−{{ total_out }}</div>
+        <small>sarflangan / ayirilgan coin</small>
+    </div>
+    <a class="ca-stat {% if flagged_n %}warn{% endif %}" href="?view=tx&susp=any" style="text-decoration:none;color:inherit">
+        <div class="ca-stat-label">Shubhali yozuvlar</div>
+        <div class="ca-stat-val" style="color:var(--ca-red)">{{ flagged_n }}</div>
+        <small>{{ flagged_coins }} coin shubhali kirim</small>
+    </a>
+    <a class="ca-stat {% if discrepancy_users %}warn{% endif %}" href="?view=users&susp=diff" style="text-decoration:none;color:inherit">
+        <div class="ca-stat-label">Balans ≠ jurnal</div>
+        <div class="ca-stat-val" style="color:var(--ca-red)">{{ discrepancy_users }}</div>
+        <small>foydalanuvçi (jurnalsiz coin)</small>
+    </a>
+</div>
+
+<!-- Tabs -->
+<div class="ca-tabs">
+    <a href="?view=tx" class="ca-tab {% if view_type == 'tx' %}active{% endif %}"><i class="bi bi-list-ul"></i> Barça tranzaksiyalar <span class="cnt">{{ total_tx }}</span></a>
+    <a href="?view=users" class="ca-tab {% if view_type == 'users' %}active{% endif %}"><i class="bi bi-people-fill"></i> Foydalanuvçilar kesimida</a>
+    <a href="?view=tx&susp=high" class="ca-tab {% if view_type == 'tx' and susp == 'high' %}active{% endif %}" style="{% if not view_type == 'tx' or susp != 'high' %}color:#dc2626{% endif %}"><i class="bi bi-shield-exclamation"></i> Yuqori xavf</a>
+</div>
+
+{% if view_type == 'tx' %}
+
+{% if focus %}
+<!-- Tanlangan foydalanuvçi -->
+<div class="ca-panel" style="border-color:#0d9488">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+        <a class="ca-user" href="{% url 'admin_user_view' focus.user.pk %}">
+            {% if focus.user.photo %}<img src="{{ focus.user.photo.url }}" class="ca-ava" alt="">{% else %}<div class="ca-ava">{{ focus.user.first_name.0 }}{{ focus.user.last_name.0 }}</div>{% endif %}
+            <span><b>{{ focus.user.full_name|default:focus.user.username }}</b><small>@{{ focus.user.username }} · {{ focus.user.get_role_display }}{% if focus.user.is_finished %} · kursni tugatgan{% endif %}</small></span>
+        </a>
+        <a href="?view=tx" class="ca-btn sec"><i class="bi bi-x-lg"></i> Foydalanuvçi filtrini olib taşlaş</a>
+    </div>
+    <div class="ca-focus">
+        <div><span>Hozirgi balans</span><b>{{ focus.balance }}</b></div>
+        <div><span>Jami kirim</span><b style="color:var(--ca-green)">+{{ focus.in }}</b></div>
+        <div><span>Jami çiqim</span><b style="color:var(--ca-red)">−{{ focus.out }}</b></div>
+        <div><span>Jurnal böyiça qolişi kerak</span><b>{{ focus.net }}</b></div>
+        <div><span>Farq (jurnalsiz)</span><b class="{% if focus.diff > 0 %}ca-diff-pos{% elif focus.diff < 0 %}ca-diff-neg{% else %}ca-ok{% endif %}">{% if focus.diff > 0 %}+{% endif %}{{ focus.diff }}</b></div>
+        <div><span>Shubhali yozuv</span><b style="{% if focus.flag_n %}color:var(--ca-red){% endif %}">{{ focus.flag_n }}{% if focus.flag_coins %} <small style="font-size:.75rem">({{ focus.flag_coins }} coin)</small>{% endif %}</b></div>
+    </div>
+    {% if focus.diff != 0 %}
+    <div class="ca-note" style="color:{% if focus.diff > 0 %}#b91c1c{% else %}#4338ca{% endif %}">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        {% if focus.diff > 0 %}
+        Balansda jurnalda qayd etilmagan <b>{{ focus.diff }}</b> coin bor — ular hiç bir tranzaksiyasiz paydo bölgan (bug, bazani qölda tahrirlaş{% if focus.joined_before_ledger %} yoki jurnal yuritiliş boşlanişidan ({{ ledger_start|date:'d.m.Y' }}) oldingi coinlar — foydalanuvçi undan avval röyxatdan ötgan{% endif %}).
+        {% else %}
+        Balans jurnaldagidan <b>{{ focus.diff_abs }}</b> coin kam — coin jurnalsiz ayirilgan (masalan, bazada qölda).
+        {% endif %}
+    </div>
+    {% endif %}
+    {% if focus.in_cats or focus.out_cats %}
+    <div class="ca-cats" style="margin-top:.9rem">
+        <div>
+            <h6><i class="bi bi-box-arrow-in-down" style="color:var(--ca-green)"></i> Qayerdan olgan</h6>
+            {% for c in focus.in_cats %}
+            <a class="ca-bar-row" href="?view=tx&user={{ focus.user.pk }}&cat={{ c.key }}">
+                <span class="nm"><i class="bi {{ c.icon }}" style="color:{{ c.color }}"></i>{{ c.label }}</span>
+                <span class="ca-bar-track"><span class="ca-bar-fill" style="display:block;width:{{ c.pct|stringformat:'s' }}%;background:{{ c.color }}"></span></span>
+                <span class="val">+{{ c.amount }} <small style="color:var(--ca-muted);font-weight:500">{{ c.pct }}%</small></span>
+            </a>
+            {% empty %}<div class="ca-note">Kirim yöq</div>{% endfor %}
+        </div>
+        <div>
+            <h6><i class="bi bi-box-arrow-up" style="color:var(--ca-red)"></i> Qayerga sarflagan</h6>
+            {% for c in focus.out_cats %}
+            <a class="ca-bar-row" href="?view=tx&user={{ focus.user.pk }}&cat={{ c.key }}">
+                <span class="nm"><i class="bi {{ c.icon }}" style="color:{{ c.color }}"></i>{{ c.label }}</span>
+                <span class="ca-bar-track"><span class="ca-bar-fill" style="display:block;width:{{ c.pct|stringformat:'s' }}%;background:{{ c.color }}"></span></span>
+                <span class="val">−{{ c.amount }} <small style="color:var(--ca-muted);font-weight:500">{{ c.pct }}%</small></span>
+            </a>
+            {% empty %}<div class="ca-note">Çiqim yöq</div>{% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% elif not category and not q and not susp %}
+<!-- Umumiy manbalar -->
+<div class="ca-panel">
+    <div class="ca-cats">
+        <div>
+            <h6><i class="bi bi-box-arrow-in-down" style="color:var(--ca-green)"></i> Coinlar qayerdan kelgan (butun vaqt)</h6>
+            {% for c in in_categories %}
+            <a class="ca-bar-row" href="?view=tx&cat={{ c.key }}">
+                <span class="nm"><i class="bi {{ c.icon }}" style="color:{{ c.color }}"></i>{{ c.label }}</span>
+                <span class="ca-bar-track"><span class="ca-bar-fill" style="display:block;width:{{ c.pct|stringformat:'s' }}%;background:{{ c.color }}"></span></span>
+                <span class="val">+{{ c.amount }} <small style="color:var(--ca-muted);font-weight:500">{{ c.pct }}%</small></span>
+            </a>
+            {% empty %}<div class="ca-note">Ma'lumot yöq</div>{% endfor %}
+        </div>
+        <div>
+            <h6><i class="bi bi-box-arrow-up" style="color:var(--ca-red)"></i> Coinlar qayerga ketgan</h6>
+            {% for c in out_categories %}
+            <a class="ca-bar-row" href="?view=tx&cat={{ c.key }}">
+                <span class="nm"><i class="bi {{ c.icon }}" style="color:{{ c.color }}"></i>{{ c.label }}</span>
+                <span class="ca-bar-track"><span class="ca-bar-fill" style="display:block;width:{{ c.pct|stringformat:'s' }}%;background:{{ c.color }}"></span></span>
+                <span class="val">−{{ c.amount }} <small style="color:var(--ca-muted);font-weight:500">{{ c.pct }}%</small></span>
+            </a>
+            {% empty %}<div class="ca-note">Ma'lumot yöq</div>{% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Filtrlar -->
+<form method="get" class="ca-panel">
+    <input type="hidden" name="view" value="tx">
+    {% if user_id %}<input type="hidden" name="user" value="{{ user_id }}">{% endif %}
+    <div class="ca-filters">
+        <div style="grid-column:span 2">
+            <label><i class="bi bi-search"></i> Foydalanuvçi</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Ism, username, telefon, ID...">
+        </div>
+        <div>
+            <label><i class="bi bi-tags"></i> Manba / kategoriya</label>
+            <select name="cat">
+                <option value="">Barçasi</option>
+                <optgroup label="Kirim">
+                    {% for c in all_in_categories %}<option value="{{ c.key }}" {% if category == c.key %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+                </optgroup>
+                <optgroup label="Çiqim">
+                    {% for c in all_out_categories %}<option value="{{ c.key }}" {% if category == c.key %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+                </optgroup>
+            </select>
+        </div>
+        <div>
+            <label><i class="bi bi-arrow-down-up"></i> Yönaliş</label>
+            <select name="dir">
+                <option value="">Kirim va çiqim</option>
+                <option value="in" {% if direction == 'in' %}selected{% endif %}>Faqat kirim (+)</option>
+                <option value="out" {% if direction == 'out' %}selected{% endif %}>Faqat çiqim (−)</option>
+            </select>
+        </div>
+        <div>
+            <label><i class="bi bi-shield-exclamation"></i> Shubhali</label>
+            <select name="susp">
+                <option value="">Hammasi</option>
+                <option value="any" {% if susp == 'any' %}selected{% endif %}>Faqat shubhali</option>
+                <option value="high" {% if susp == 'high' %}selected{% endif %}>Faqat yuqori xavf</option>
+                {% for f in flag_choices %}<option value="{{ f.key }}" {% if susp == f.key %}selected{% endif %}>{{ f.label }} ({{ f.count }})</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label><i class="bi bi-calendar"></i> Sanadan</label>
+            <input type="date" name="date_from" value="{{ date_from }}">
+        </div>
+        <div>
+            <label><i class="bi bi-calendar-check"></i> Sanagaça</label>
+            <input type="date" name="date_to" value="{{ date_to }}">
+        </div>
+        <div>
+            <label><i class="bi bi-coin"></i> Eng kam miqdor</label>
+            <input type="number" name="min" min="1" value="{{ min_amount }}" placeholder="masalan 100">
+        </div>
+        <div>
+            <label><i class="bi bi-chat-left-text"></i> Sabab matni</label>
+            <input type="text" name="reason" value="{{ reason_q }}" placeholder="masalan: like">
+        </div>
+        <div>
+            <label><i class="bi bi-sort-down"></i> Tartib</label>
+            <select name="sort">
+                <option value="">Yangilari birinçi</option>
+                <option value="old" {% if sort == 'old' %}selected{% endif %}>Eskilari birinçi</option>
+                <option value="amount" {% if sort == 'amount' %}selected{% endif %}>Miqdor: köpdan kamga</option>
+            </select>
+        </div>
+        <div style="display:flex;gap:.4rem">
+            <button type="submit" class="ca-btn"><i class="bi bi-funnel"></i> Filtr</button>
+            <a href="?view=tx" class="ca-btn sec" title="Tozalaş"><i class="bi bi-x-lg"></i></a>
+        </div>
+    </div>
+    <div class="ca-flagchips">
+        {% for f in flag_choices %}
+        <a href="?view=tx&susp={{ f.key }}{% if user_id %}&user={{ user_id }}{% endif %}" class="ca-chip {{ f.level }} {% if susp == f.key %}on{% endif %} {% if not f.count %}zero{% endif %}" title="{{ f.help }}">
+            <i class="bi {% if f.level == 'high' %}bi-exclamation-octagon-fill{% else %}bi-exclamation-triangle-fill{% endif %}"></i> {{ f.label }}: {{ f.count }}
+        </a>
+        {% endfor %}
+    </div>
+</form>
+
+<!-- Tranzaksiyalar -->
+<div class="ca-panel" style="padding:0">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:.9rem 1.1rem;flex-wrap:wrap;gap:.5rem">
+        <h6 style="margin:0"><i class="bi bi-list-ul" style="color:#0d9488"></i> Natija: {{ filtered_count }} ta yozuv</h6>
+        <div style="font-size:.84rem;font-weight:700"><span class="ca-amt in">+{{ filtered_in }}</span> &nbsp; <span class="ca-amt out">−{{ filtered_out }}</span></div>
+    </div>
+    <div class="ca-table-wrap">
+    <table class="ca-table">
+        <thead><tr>
+            <th>Sana</th><th>Foydalanuvçi</th><th>Miqdor</th><th>Manba</th><th>Sabab</th><th>Holat</th>
+        </tr></thead>
+        <tbody>
+        {% for t in rows %}
+        <tr class="{% if t.level %}flag-{{ t.level }}{% endif %}" data-tx="{{ t.id }}">
+            <td class="ca-date">{{ t.created|date:'d.m.Y' }}<br>{{ t.created|date:'H:i:s' }}</td>
+            <td>
+                {% if t.user %}
+                <a class="ca-user" href="?view=tx&user={{ t.user_id }}" title="Faqat şu foydalanuvçining coin manbalari">
+                    {% if t.user.photo %}<img src="{{ t.user.photo.url }}" class="ca-ava" alt="">{% else %}<div class="ca-ava">{{ t.user.first_name.0 }}{{ t.user.last_name.0 }}</div>{% endif %}
+                    <span><b>{{ t.user.full_name|default:t.user.username }}</b><small>@{{ t.user.username }}</small></span>
+                </a>
+                {% else %}<span class="ca-date">#{{ t.user_id }}</span>{% endif %}
+            </td>
+            <td><span class="ca-amt {% if t.action == 'add' %}in{% else %}out{% endif %}">{% if t.action == 'add' %}+{% else %}−{% endif %}{{ t.amount }}</span></td>
+            <td><a class="ca-cat" href="?view=tx&cat={{ t.cat }}{% if user_id %}&user={{ user_id }}{% endif %}" style="background:{{ t.cat_meta.color }}1f;color:{{ t.cat_meta.color }}"><i class="bi {{ t.cat_meta.icon }}"></i> {{ t.cat_meta.label }}</a></td>
+            <td class="ca-reason">{{ t.reason|default:"—" }}{% if t.admin_by %}<small><i class="bi bi-person-badge"></i> Bergan: {{ t.admin_by }}</small>{% endif %}</td>
+            <td>
+                {% for f in t.flag_list %}
+                <span class="ca-chip {{ f.level }}" title="{{ f.help }}" style="margin:.1rem 0">{{ f.label }}</span>
+                {% empty %}<span class="ca-ok" style="font-size:.8rem"><i class="bi bi-check-circle"></i></span>
+                {% endfor %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="ca-empty"><i class="bi bi-inbox" style="font-size:2rem;opacity:.35"></i><div>Hiç narsa topilmadi</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+{% else %}
+
+<!-- Foydalanuvçilar kesimida -->
+<form method="get" class="ca-panel">
+    <input type="hidden" name="view" value="users">
+    <div class="ca-filters">
+        <div style="grid-column:span 2">
+            <label><i class="bi bi-search"></i> Foydalanuvçi</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Ism, username, telefon, ID...">
+        </div>
+        <div>
+            <label><i class="bi bi-shield-exclamation"></i> Körsatiş</label>
+            <select name="susp">
+                <option value="">Hammasi</option>
+                <option value="any" {% if susp == 'any' %}selected{% endif %}>Faqat shubhalilar</option>
+                <option value="high" {% if susp == 'high' %}selected{% endif %}>Yuqori xavfli</option>
+                <option value="diff" {% if susp == 'diff' %}selected{% endif %}>Balans ≠ jurnal</option>
+            </select>
+        </div>
+        <div>
+            <label><i class="bi bi-sort-down"></i> Tartib</label>
+            <select name="sort">
+                <option value="">Eng shubhalilar birinçi</option>
+                <option value="diff" {% if sort == 'diff' %}selected{% endif %}>Farq (jurnalsiz coin)</option>
+                <option value="balance" {% if sort == 'balance' %}selected{% endif %}>Balans</option>
+                <option value="in" {% if sort == 'in' %}selected{% endif %}>Jami kirim</option>
+            </select>
+        </div>
+        <div style="display:flex;gap:.4rem">
+            <button type="submit" class="ca-btn"><i class="bi bi-funnel"></i> Filtr</button>
+            <a href="?view=users" class="ca-btn sec" title="Tozalaş"><i class="bi bi-x-lg"></i></a>
+        </div>
+    </div>
+</form>
+
+<div class="ca-panel" style="padding:0">
+    <div style="padding:.9rem 1.1rem"><h6 style="margin:0"><i class="bi bi-people-fill" style="color:#0d9488"></i> {{ filtered_count }} ta foydalanuvçi</h6></div>
+    <div class="ca-table-wrap">
+    <table class="ca-table">
+        <thead><tr>
+            <th>Foydalanuvçi</th><th>Balans</th><th>Kirim</th><th>Çiqim</th><th title="Balans − (kirim − çiqim)">Farq</th><th>Asosiy manbalar</th><th>Shubhali</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr class="{% if r.flag_high or r.diff > 0 or r.balance < 0 %}flag-high{% elif r.suspicious %}flag-medium{% endif %}">
+            <td>
+                {% if r.user %}
+                <a class="ca-user" href="?view=tx&user={{ r.user_id }}">
+                    {% if r.user.photo %}<img src="{{ r.user.photo.url }}" class="ca-ava" alt="">{% else %}<div class="ca-ava">{{ r.user.first_name.0 }}{{ r.user.last_name.0 }}</div>{% endif %}
+                    <span><b>{{ r.user.full_name|default:r.user.username }}</b><small>@{{ r.user.username }} · {{ r.user.get_role_display }}</small></span>
+                </a>
+                {% else %}#{{ r.user_id }}{% endif %}
+            </td>
+            <td class="ca-amt" style="{% if r.balance < 0 %}color:var(--ca-red){% endif %}">{{ r.balance }}</td>
+            <td class="ca-amt in">+{{ r.in }}</td>
+            <td class="ca-amt out">−{{ r.out }}</td>
+            <td>
+                {% if r.diff > 0 %}<span class="ca-diff-pos" title="Jurnalda qayd etilmagan coin">+{{ r.diff }}</span>
+                {% elif r.diff < 0 %}<span class="ca-diff-neg" title="Jurnalsiz ayirilgan">{{ r.diff }}</span>
+                {% else %}<span class="ca-ok"><i class="bi bi-check-circle"></i> 0</span>{% endif %}
+            </td>
+            <td>
+                {% for c in r.top_in %}
+                <span class="ca-cat" style="background:{{ c.color }}1f;color:{{ c.color }};margin:.1rem 0"><i class="bi {{ c.icon }}"></i> {{ c.label }} {{ c.pct }}%</span>
+                {% empty %}<span class="ca-date">—</span>{% endfor %}
+            </td>
+            <td>
+                {% if r.flag_n %}
+                <a href="?view=tx&user={{ r.user_id }}&susp=any" class="ca-chip {% if r.flag_high %}high{% else %}medium{% endif %}">{{ r.flag_n }} ta · {{ r.flag_coins }} coin</a>
+                {% else %}<span class="ca-ok" style="font-size:.8rem">—</span>{% endif %}
+            </td>
+            <td><a href="?view=tx&user={{ r.user_id }}" class="ca-btn sec" style="padding:.35rem .6rem;font-size:.78rem" title="Batafsil"><i class="bi bi-chevron-right"></i></a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="ca-empty"><i class="bi bi-inbox" style="font-size:2rem;opacity:.35"></i><div>Hiç narsa topilmadi</div></td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<div class="ca-pag">
+    {% if page_obj.has_previous %}
+    <a href="?{{ qs }}&page=1" title="Birinçi"><i class="bi bi-chevron-double-left"></i></a>
+    <a href="?{{ qs }}&page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>
+    {% endif %}
+    {% for num in page_obj.paginator.page_range %}
+        {% if num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            {% if num == page_obj.number %}<span class="cur">{{ num }}</span>{% else %}<a href="?{{ qs }}&page={{ num }}">{{ num }}</a>{% endif %}
+        {% endif %}
+    {% endfor %}
+    <span class="info">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a href="?{{ qs }}&page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>
+    <a href="?{{ qs }}&page={{ page_obj.paginator.num_pages }}" title="Oxirgi"><i class="bi bi-chevron-double-right"></i></a>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Izoh -->
+<details class="ca-panel ca-help">
+    <summary><i class="bi bi-info-circle"></i> Shubhali coinlar qanday aniqlanadi?</summary>
+    <ul>
+        {% for f in flag_choices %}<li><b>{{ f.label }}</b> ({% if f.level == 'high' %}yuqori xavf{% else %}örta{% endif %}) — {{ f.help }}.</li>{% endfor %}
+        <li><b>Balans ≠ jurnal</b> — foydalanuvçining hozirgi balansi barça kirim/çiqim yozuvlari yiğindisiga teng emas. Musbat farq — hiç qanday tranzaksiyasiz paydo bölgan coin (bug yoki bazani qölda tahrirlaş). Jurnal {% if ledger_start %}{{ ledger_start|date:'d.m.Y' }}{% endif %} dan boşlab yuritiladi — undan oldin röyxatdan ötganlarda eski coinlar şu farqqa tuşadi.</li>
+        <li>Parametrlar: dublikat — {{ thresholds.dup }} soniya; juda tez — {{ thresholds.burst_s }} soniyada {{ thresholds.burst_n }}+ kirim; katta miqdor — {{ thresholds.big }}+ coin.</li>
+        <li>Admin bergan coinlar "Coin beriş" sahifasi yuborgan xabar orqali aniqlanadi va kim bergani körsatiladi. Kategoriya sabab matnidan avtomatik aniqlanadi.</li>
+        <li>Belgilangan yozuv — albatta bug degani emas, tekşiriş kerak degani.</li>
+    </ul>
+</details>
+
+</div>
+{% endblock %}

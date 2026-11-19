@@ -584,6 +584,10 @@
                 <div class="nav-icon-wrap"><i class="bi bi-coin"></i></div>
                 <span>Coin beriş</span>
             </a>
+            <a href="{% url 'coin:admin_coin_audit' %}" class="nav-link {% if request.resolver_match.url_name == 'admin_coin_audit' %}active{% endif %}" data-title="Coin manbalari">
+                <div class="nav-icon-wrap"><i class="bi bi-diagram-3"></i></div>
+                <span>Coin manbalari</span>
+            </a>
             <a href="{% url 'coin:admin_transfers' %}" class="nav-link {% if 'transfer' in request.resolver_match.url_name and request.GET.view != 'games' %}active{% endif %}" data-title="Coin ötkazmalar">
                 <div class="nav-icon-wrap"><i class="bi bi-send-fill"></i></div>
                 <span>Coin ötkazmalar</span>
