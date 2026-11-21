@@ -1382,6 +1382,9 @@
                         <a href="{% url 'add_lesson' profession.pk %}?section={{ section.pk }}&type=video" class="btn btn-sm btn-outline-primary rounded-pill">
                             <i class="bi bi-play-circle me-1"></i>Video
                         </a>
+                        <a href="{% url 'bulk_add_videos' profession.pk %}?section={{ section.pk }}" class="btn btn-sm btn-outline-primary rounded-pill">
+                            <i class="bi bi-collection-play me-1"></i>Bir neçta video
+                        </a>
                         <a href="{% url 'add_lesson' profession.pk %}?section={{ section.pk }}&type=homework" class="btn btn-sm btn-outline-warning rounded-pill">
                             <i class="bi bi-pencil me-1"></i>Vazifa
                         </a>
@@ -1504,6 +1507,13 @@
                 {% endif %}
                 {% endfor %}
                 {% endif %}
+                {% if user.is_admin or is_teaching %}{% if sections %}
+                <div class="p-3" style="border-top:1px solid var(--card-border);">
+                    <a href="{% url 'manage_lessons' profession.pk %}#nosection" class="btn btn-sm btn-outline-secondary rounded-pill">
+                        <i class="bi bi-folder-symlink me-1"></i>Bölimga ötkaziş
+                    </a>
+                </div>
+                {% endif %}{% endif %}
             </div>
         </div>
         {% endwith %}

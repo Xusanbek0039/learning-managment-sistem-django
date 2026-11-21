@@ -523,6 +523,76 @@
     .ls-dropdown-menu { min-width: 190px; }
 }
 
+/* ===== BELGILAŞ / ÖTKAZIŞ ===== */
+.ls-check, .ls-selall input {
+    width: 18px; height: 18px; flex-shrink: 0; cursor: pointer; accent-color: var(--ls-blue);
+}
+.ls-selall {
+    width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--ls-sep); background: var(--ls-fon);
+    display: flex; align-items: center; justify-content: center; cursor: pointer; margin: 0;
+}
+.ls-lesson-row.picked { background: rgba(0,122,255,0.07); }
+.ls-icon-btn.move { cursor: pointer; }
+.ls-icon-btn.move:hover { background: var(--ls-indigo); color: #fff; border-color: var(--ls-indigo); }
+.ls-hint {
+    display: flex; align-items: center; gap: 8px; padding: 10px 20px; font-size: 13px; color: var(--ls-text2);
+    background: rgba(88,86,214,0.06); border-bottom: 0.5px solid var(--ls-sep);
+}
+.ls-hint i { color: var(--ls-indigo); }
+
+.ls-quick { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-top: 0.5px solid var(--ls-sep); }
+.ls-quick-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; text-decoration: none; border: 1.5px solid currentColor; transition: all 0.2s;
+}
+.ls-quick-btn:hover { transform: translateY(-1px); }
+.ls-quick-btn.video { color: var(--ls-blue); }
+.ls-quick-btn.video:hover { background: var(--ls-blue); color: #fff; border-color: var(--ls-blue); }
+.ls-quick-btn.homework { color: var(--ls-orange); }
+.ls-quick-btn.homework:hover { background: var(--ls-orange); color: #fff; border-color: var(--ls-orange); }
+.ls-quick-btn.test { color: var(--ls-green); }
+.ls-quick-btn.test:hover { background: var(--ls-green); color: #fff; border-color: var(--ls-green); }
+
+.ls-bulkbar {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1040;
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px;
+    background: var(--ls-karta); border: 1px solid var(--ls-sep); border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.22); animation: lsFadeUp 0.3s both;
+    max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;
+}
+.ls-bulkbar[hidden] { display: none; }
+.ls-bulkbar span { font-size: 14px; color: var(--ls-text); }
+.ls-bulk-clear { background: none; border: none; color: var(--ls-text2); font-weight: 600; font-size: 14px; cursor: pointer; padding: 8px; }
+.ls-bulk-clear:hover { color: var(--ls-red); }
+
+.ls-modal {
+    position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,0.45); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.ls-modal[hidden] { display: none; }
+.ls-modal-card {
+    width: 100%; max-width: 440px; max-height: calc(100vh - 32px); overflow: auto;
+    background: var(--ls-karta); border-radius: 22px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: lsScaleIn 0.25s both;
+}
+.ls-modal-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.ls-modal-head h5 { margin: 0; font-weight: 800; font-size: 18px; color: var(--ls-text); }
+.ls-modal-head p { margin: 4px 0 0; font-size: 13px; color: var(--ls-text2); word-break: break-word; }
+.ls-modal-close { margin-left: auto; background: var(--ls-fon); border: none; width: 34px; height: 34px; border-radius: 10px; color: var(--ls-text2); cursor: pointer; flex-shrink: 0; }
+.ls-modal-list { display: flex; flex-direction: column; gap: 8px; }
+.ls-move-opt {
+    display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px;
+    border: 1.5px solid var(--ls-sep); background: var(--ls-fon); color: var(--ls-text);
+    font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; transition: all 0.2s;
+}
+.ls-move-opt:hover:not(:disabled) { border-color: var(--ls-blue); color: var(--ls-blue); transform: translateX(3px); }
+.ls-move-opt i { color: var(--ls-orange); font-size: 18px; }
+.ls-move-opt span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-move-opt small { color: var(--ls-text2); font-weight: 500; }
+.ls-move-opt.current { opacity: 0.55; cursor: default; }
+.ls-move-opt.current small::after { content: ' · hozir şu yerda'; }
+.ls-modal-new { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--ls-green); text-decoration: none; }
+
 /* ===== EXTRA SMALL ===== */
 @media (max-width: 380px) {
     .ls-wrap { padding: 10px 5px 28px; }
@@ -573,6 +643,10 @@
                             <div class="ls-type-icon video"><i class="bi bi-play-circle-fill"></i></div>
                             Video darslik
                         </a>
+                        <a class="ls-dropdown-item" href="{% url 'bulk_add_videos' profession.pk %}">
+                            <div class="ls-type-icon video"><i class="bi bi-collection-play-fill"></i></div>
+                            Bir neçta video birdan
+                        </a>
                         <a class="ls-dropdown-item" href="{% url 'add_lesson' profession.pk %}?type=homework">
                             <div class="ls-type-icon homework"><i class="bi bi-file-earmark-text-fill"></i></div>
                             Uyga vazifa
@@ -602,7 +676,7 @@
     </div>
 
     {% for section in sections %}
-    <div class="ls-section" style="animation-delay: {{ forloop.counter0 }}50ms;">
+    <div class="ls-section" id="section-{{ section.pk }}" style="animation-delay: {{ forloop.counter0 }}50ms;">
         <div class="ls-section-head" onclick="this.parentElement.classList.toggle('collapsed')">
             <i class="bi bi-chevron-down ls-section-chevron"></i>
             <div class="ls-section-icon"><i class="bi bi-folder-fill"></i></div>
@@ -616,6 +690,11 @@
                 {% endif %}
             </div>
             <div class="ls-section-actions" onclick="event.stopPropagation()">
+                {% if section.lessons.all %}
+                <label class="ls-selall" title="Bölimdagi hamma darslarni belgilaş">
+                    <input type="checkbox" data-selall="sec-{{ section.pk }}" aria-label="Hammasini belgilaş">
+                </label>
+                {% endif %}
                 <a href="{% url 'edit_section' section.pk %}" class="ls-icon-btn edit" title="Tahrirlaş">
                     <i class="bi bi-pencil-fill"></i>
                 </a>
@@ -631,6 +710,7 @@
                 <div class="ls-lesson-row" style="animation-delay: {{ forloop.counter }}00ms;">
                     <div class="ls-lesson-num">{{ forloop.counter }}</div>
                     <div class="ls-lesson-name">
+                        <input type="checkbox" class="ls-check" value="{{ lesson.pk }}" data-group="sec-{{ section.pk }}" data-title="{{ lesson.title }}" aria-label="Belgilaş: {{ lesson.title }}">
                         <div class="ls-type-icon {{ lesson.lesson_type }}">
                             {% if lesson.lesson_type == 'video' %}
                                 <i class="bi bi-play-circle-fill"></i>
@@ -659,6 +739,9 @@
                             <i class="bi bi-book"></i>
                         </a>
                         {% endif %}
+                        <button type="button" class="ls-icon-btn move" title="Boşqa bölimga ötkaziş" data-move="{{ lesson.pk }}" data-current="{{ section.pk }}" data-title="{{ lesson.title }}">
+                            <i class="bi bi-folder-symlink-fill"></i>
+                        </button>
                         <a href="{% url 'edit_lesson' lesson.pk %}" class="ls-icon-btn edit" title="Tahrirlaş">
                             <i class="bi bi-pencil-fill"></i>
                         </a>
@@ -674,21 +757,39 @@
                     Bu bölimda hali darslar yöq
                 </div>
             {% endif %}
+            <div class="ls-quick">
+                <a href="{% url 'add_lesson' profession.pk %}?type=video&section={{ section.pk }}" class="ls-quick-btn video"><i class="bi bi-play-circle"></i> Video</a>
+                <a href="{% url 'bulk_add_videos' profession.pk %}?section={{ section.pk }}" class="ls-quick-btn video"><i class="bi bi-collection-play"></i> Bir neçta video</a>
+                <a href="{% url 'add_lesson' profession.pk %}?type=homework&section={{ section.pk }}" class="ls-quick-btn homework"><i class="bi bi-pencil"></i> Vazifa</a>
+                <a href="{% url 'add_lesson' profession.pk %}?type=test&section={{ section.pk }}" class="ls-quick-btn test"><i class="bi bi-patch-question"></i> Test</a>
+            </div>
         </div>
     </div>
     {% endfor %}
     {% endif %}
 
     <!-- ===== LESSONS WITHOUT SECTION ===== -->
-    <div class="ls-nosection">
+    <div class="ls-nosection" id="nosection">
         <div class="ls-nosection-head">
             <i class="bi bi-collection-fill"></i> Bölimsiz darslar
+            {% if lessons_without_section %}
+            <label class="ls-selall" title="Hammasini belgilaş" style="margin-left:auto;">
+                <input type="checkbox" data-selall="sec-none" aria-label="Hammasini belgilaş">
+            </label>
+            {% endif %}
         </div>
+        {% if lessons_without_section and sections %}
+        <div class="ls-hint">
+            <i class="bi bi-lightbulb-fill"></i>
+            Adaşib bölimsiz qöşilgan darsni <i class="bi bi-folder-symlink-fill"></i> tugmasi bilan kerakli bölimga ötkazing — yoki bir neçtasini belgilab, birdan ötkazing.
+        </div>
+        {% endif %}
         {% if lessons_without_section %}
             {% for lesson in lessons_without_section %}
             <div class="ls-lesson-row" style="animation-delay: {{ forloop.counter }}00ms;">
                 <div class="ls-lesson-num">{{ forloop.counter }}</div>
                 <div class="ls-lesson-name">
+                    <input type="checkbox" class="ls-check" value="{{ lesson.pk }}" data-group="sec-none" data-title="{{ lesson.title }}" aria-label="Belgilaş: {{ lesson.title }}">
                     <div class="ls-type-icon {{ lesson.lesson_type }}">
                         {% if lesson.lesson_type == 'video' %}
                             <i class="bi bi-play-circle-fill"></i>
@@ -717,6 +818,9 @@
                         <i class="bi bi-book"></i>
                     </a>
                     {% endif %}
+                    <button type="button" class="ls-icon-btn move" title="Bölimga ötkaziş" data-move="{{ lesson.pk }}" data-current="none" data-title="{{ lesson.title }}">
+                        <i class="bi bi-folder-symlink-fill"></i>
+                    </button>
                     <a href="{% url 'edit_lesson' lesson.pk %}" class="ls-icon-btn edit" title="Tahrirlaş">
                         <i class="bi bi-pencil-fill"></i>
                     </a>
@@ -736,7 +840,146 @@
     </div>
 </div>
 
+<!-- ===== Belgilanganlar paneli ===== -->
+<div class="ls-bulkbar" id="bulkBar" hidden>
+    <span><b id="bulkCount">0</b> ta dars tanlandi</span>
+    <button type="button" class="ls-btn ls-btn-add" id="bulkMoveBtn"><i class="bi bi-folder-symlink"></i> Bölimga ötkaziş</button>
+    <button type="button" class="ls-bulk-clear" id="bulkClear">Bekor qiliş</button>
+</div>
+
+<!-- ===== Ötkaziş oynasi ===== -->
+<div class="ls-modal" id="moveModal" hidden role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+    <div class="ls-modal-card">
+        <div class="ls-modal-head">
+            <div>
+                <h5 id="moveTitle">Qaysi bölimga ötkazamiz?</h5>
+                <p id="moveSummary"></p>
+            </div>
+            <button type="button" class="ls-modal-close" id="moveClose" aria-label="Yopiş"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="ls-modal-list">
+            {% for s in sections %}
+            <button type="button" class="ls-move-opt" data-target="{{ s.pk }}">
+                <i class="bi bi-folder-fill"></i>
+                <span>{{ s.title }}</span>
+                <small>{{ s.lessons.count }} dars</small>
+            </button>
+            {% endfor %}
+            <button type="button" class="ls-move-opt" data-target="none">
+                <i class="bi bi-collection" style="color:var(--ls-indigo);"></i>
+                <span>Bölimsiz darslar</span>
+                <small></small>
+            </button>
+        </div>
+        <a href="{% url 'add_section' profession.pk %}" class="ls-modal-new"><i class="bi bi-folder-plus"></i> Kerakli bölim yöqmi? Yangi bölim yaratiş</a>
+    </div>
+</div>
+<form id="moveForm" method="POST" action="{% url 'move_lessons' profession.pk %}" hidden>
+    {% csrf_token %}
+    <input type="hidden" name="target_section" id="moveTarget" value="">
+    <div id="moveIds"></div>
+</form>
+
 <script>
+(function () {
+    var bar = document.getElementById('bulkBar');
+    var modal = document.getElementById('moveModal');
+    var pending = [];
+
+    function checks() { return Array.prototype.slice.call(document.querySelectorAll('.ls-check')); }
+    function selected() { return checks().filter(function (c) { return c.checked; }); }
+
+    function refresh() {
+        var picked = selected();
+        document.getElementById('bulkCount').textContent = picked.length;
+        bar.hidden = picked.length === 0;
+        checks().forEach(function (c) {
+            var row = c.closest('.ls-lesson-row');
+            if (row) row.classList.toggle('picked', c.checked);
+        });
+        document.querySelectorAll('[data-selall]').forEach(function (sa) {
+            var group = checks().filter(function (c) { return c.dataset.group === sa.dataset.selall; });
+            var on = group.filter(function (c) { return c.checked; }).length;
+            sa.checked = group.length > 0 && on === group.length;
+            sa.indeterminate = on > 0 && on < group.length;
+        });
+    }
+
+    function openMove(ids, current, label) {
+        pending = ids;
+        document.getElementById('moveSummary').textContent = label;
+        modal.querySelectorAll('.ls-move-opt').forEach(function (opt) {
+            var here = current !== null && opt.dataset.target === current;
+            opt.classList.toggle('current', here);
+            opt.disabled = here;
+        });
+        modal.hidden = false;
+        var first = modal.querySelector('.ls-move-opt:not(:disabled)');
+        if (first) first.focus();
+    }
+    function closeMove() { modal.hidden = true; pending = []; }
+
+    document.addEventListener('change', function (e) {
+        if (e.target.matches('[data-selall]')) {
+            var on = e.target.checked;
+            checks().forEach(function (c) { if (c.dataset.group === e.target.dataset.selall) c.checked = on; });
+        }
+        if (e.target.matches('.ls-check, [data-selall]')) refresh();
+    });
+
+    document.querySelectorAll('[data-move]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            openMove([btn.dataset.move], btn.dataset.current, '«' + btn.dataset.title + '»');
+        });
+    });
+    document.getElementById('bulkMoveBtn').addEventListener('click', function () {
+        var picked = selected();
+        if (!picked.length) return;
+        var groups = picked.map(function (c) { return c.dataset.group; });
+        var same = groups.every(function (g) { return g === groups[0]; });
+        var current = same ? groups[0].replace('sec-', '') : null;
+        var label = picked.length === 1 ? '«' + picked[0].dataset.title + '»' : picked.length + ' ta dars tanlangan';
+        openMove(picked.map(function (c) { return c.value; }), current, label);
+    });
+    document.getElementById('bulkClear').addEventListener('click', function () {
+        checks().forEach(function (c) { c.checked = false; });
+        refresh();
+    });
+
+    modal.querySelectorAll('.ls-move-opt').forEach(function (opt) {
+        opt.addEventListener('click', function () {
+            if (opt.disabled || !pending.length) return;
+            document.getElementById('moveTarget').value = opt.dataset.target;
+            var box = document.getElementById('moveIds');
+            box.innerHTML = '';
+            pending.forEach(function (id) {
+                var inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'lesson_ids';
+                inp.value = id;
+                box.appendChild(inp);
+            });
+            modal.querySelectorAll('.ls-move-opt').forEach(function (o) { o.disabled = true; });
+            opt.innerHTML = '<span class="spinner-border spinner-border-sm"></span><span>Ötkazilmoqda…</span>';
+            document.getElementById('moveForm').submit();
+        });
+    });
+    document.getElementById('moveClose').addEventListener('click', closeMove);
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeMove(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) closeMove(); });
+
+    // Ötkazilgandan söng — öşa bölimni körsatamiz
+    var hashId = location.hash.slice(1);
+    if (hashId) {
+        var target = document.getElementById(hashId);
+        if (target) {
+            target.classList.remove('collapsed');
+            setTimeout(function () { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+        }
+    }
+    refresh();
+})();
+
 document.addEventListener('DOMContentLoaded', function() {
     // Close dropdown on outside click
     document.addEventListener('click', function(e) {

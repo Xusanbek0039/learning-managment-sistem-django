@@ -8518,18 +8518,25 @@ def add_lesson(request, pk):
         )
         return redirect('profession_detail', pk=pk)
 
+    from . import lesson_builder
+
     lesson_type = request.GET.get('type', 'video')
+    if lesson_type not in ('video', 'homework', 'test', 'dictionary', 'speaking'):
+        lesson_type = 'test'   # ilgari ham noma'lum tur test formasini oçardi
     section_id = request.GET.get('section')
     section = None
-    
-    if section_id:
+    questions_initial = []
+
+    if section_id and section_id.isdigit():
         section = get_object_or_404(Section, pk=section_id, profession=profession)
-    
+
     if request.method == 'POST':
         section_id_post = request.POST.get('section')
-        if section_id_post:
+        if section_id_post and section_id_post.isdigit():
             section = get_object_or_404(Section, pk=section_id_post, profession=profession)
-        
+        else:
+            section = None
+
         if lesson_type == 'video':
             form = VideoLessonForm(request.POST)
             if form.is_valid():
@@ -8538,6 +8545,7 @@ def add_lesson(request, pk):
                     section=section,
                     title=form.cleaned_data['title'],
                     lesson_type='video',
+                    order=lesson_builder.next_lesson_order(profession, section),
                     created_by=request.user
                 )
                 vimeo_url = form.cleaned_data.get('vimeo_url') or ''
@@ -8549,11 +8557,8 @@ def add_lesson(request, pk):
                     # 0 = server YouTube/Vimeo'dan özi aniqlaydi.
                     duration=form.cleaned_data.get('duration') or 0,
                 )
-                # AI maqola yaratiş
-                ai_article = _generate_ai_article(lesson.title, profession.name)
-                if ai_article:
-                    lesson.ai_article = ai_article
-                    lesson.save(update_fields=['ai_article'])
+                # AI maqola fonda yaratiladi — saqlaş kutib qolmaydi.
+                lesson_builder.generate_articles_in_background([lesson.pk])
                 # Xabar yuboriş
                 send_course_notification(
                     profession=profession,
@@ -8561,9 +8566,8 @@ def add_lesson(request, pk):
                     content=f"'{profession.name}' kursiga yangi video dars qöşildi:\n\n📚 {lesson.title}\n\nDarsni köriş uçun kursga kiring!",
                     sender=request.user
                 )
-                messages.success(request, "Video darslik qöşildi!")
-                return redirect('profession_detail', pk=pk)
-        
+                return lesson_builder.flow_redirect(request, profession, section, 'video', saved=lesson.pk)
+
         elif lesson_type == 'homework':
             form = HomeworkForm(request.POST)
             if form.is_valid():
@@ -8572,6 +8576,7 @@ def add_lesson(request, pk):
                     section=section,
                     title=form.cleaned_data['title'],
                     lesson_type='homework',
+                    order=lesson_builder.next_lesson_order(profession, section),
                     created_by=request.user
                 )
                 Homework.objects.create(
@@ -8588,46 +8593,63 @@ def add_lesson(request, pk):
                     content=f"'{profession.name}' kursiga yangi uyga vazifa qöşildi:\n\n📚 {lesson.title}\n\nVazifani bajariş uçun kursga kiring!",
                     sender=request.user
                 )
-                messages.success(request, "Uyga vazifa qöşildi!")
-                return redirect('profession_detail', pk=pk)
-        
+                return lesson_builder.flow_redirect(request, profession, section, 'homework', saved=lesson.pk)
+
         elif lesson_type == 'test':
             form = TestForm(request.POST)
+            questions_raw = request.POST.get('questions_json', '')
+            questions_initial = lesson_builder.load_questions_payload(questions_raw)
+            inline_questions, question_errors = lesson_builder.parse_inline_questions(questions_raw)
+            if form.is_valid() and question_errors:
+                for err in question_errors:
+                    form.add_error(None, err)
             if form.is_valid():
-                lesson = Lesson.objects.create(
-                    profession=profession,
-                    section=section,
-                    title=form.cleaned_data['title'],
-                    lesson_type='test',
-                    created_by=request.user
-                )
                 is_final = form.cleaned_data.get('test_type') == 'final'
-                quiz = Quiz.objects.create(
-                    lesson=lesson,
-                    title=form.cleaned_data['title'],
-                    status=Quiz.Status.DRAFT,
-                    created_by=request.user,
-                )
-                QuizSettings.objects.create(
-                    quiz=quiz,
-                    time_limit_minutes=form.cleaned_data['time_limit'],
-                    passing_score=form.cleaned_data['passing_score'],
-                    allow_retry=True,
-                    attempts_allowed=0,
-                    shuffle_questions=form.cleaned_data.get('shuffle_questions', False),
-                    shuffle_answers=form.cleaned_data.get('shuffle_answers', False),
-                    question_count=form.cleaned_data.get('question_count') or 0,
-                    retry_payment_required=is_final,
-                )
+                # Savollar shu sahifada kiritilgan bölsa — test darhol öquvçilarga oçiladi.
+                publish = bool(inline_questions) and request.POST.get('publish_now', '1') != '0'
+                with transaction.atomic():
+                    lesson = Lesson.objects.create(
+                        profession=profession,
+                        section=section,
+                        title=form.cleaned_data['title'],
+                        lesson_type='test',
+                        order=lesson_builder.next_lesson_order(profession, section),
+                        created_by=request.user
+                    )
+                    quiz = Quiz.objects.create(
+                        lesson=lesson,
+                        title=form.cleaned_data['title'],
+                        status=Quiz.Status.PUBLISHED if publish else Quiz.Status.DRAFT,
+                        created_by=request.user,
+                    )
+                    QuizSettings.objects.create(
+                        quiz=quiz,
+                        time_limit_minutes=form.cleaned_data['time_limit'],
+                        passing_score=form.cleaned_data['passing_score'],
+                        allow_retry=True,
+                        attempts_allowed=0,
+                        shuffle_questions=form.cleaned_data.get('shuffle_questions', False),
+                        shuffle_answers=form.cleaned_data.get('shuffle_answers', False),
+                        question_count=form.cleaned_data.get('question_count') or 0,
+                        retry_payment_required=is_final,
+                    )
+                    lesson_builder.attach_inline_questions(quiz, inline_questions, request.user)
                 send_course_notification(
                     profession=profession,
                     title=f"Quiz: {lesson.title}",
                     content=f"'{profession.name}' kursiga yangi quiz qöşildi:\n\n{lesson.title}\n\nQuizni yeçiş uçun kursga kiring!",
                     sender=request.user
                 )
-                messages.success(request, "Quiz qöşildi! Endi savollarni qöşing.")
-                return redirect('quizui:quiz_edit', pk=quiz.pk)
-        
+                if not inline_questions:
+                    messages.warning(
+                        request,
+                        "Test savolsiz saqlandi — qoralama holatida, öquvçilarga körinmaydi. "
+                        "Savollarni «Darslarni boşqariş» sahifasidan qöşişingiz mumkin."
+                    )
+                elif not publish:
+                    messages.info(request, "Test qoralama sifatida saqlandi — öquvçilarga hali körinmaydi.")
+                return lesson_builder.flow_redirect(request, profession, section, 'test', saved=lesson.pk)
+
         elif lesson_type == 'dictionary':
             form = DictionaryForm(request.POST)
             if form.is_valid():
@@ -8636,6 +8658,7 @@ def add_lesson(request, pk):
                     section=section,
                     title=form.cleaned_data['title'],
                     lesson_type='dictionary',
+                    order=lesson_builder.next_lesson_order(profession, section),
                     created_by=request.user
                 )
                 Dictionary.objects.create(
@@ -8680,9 +8703,10 @@ def add_lesson(request, pk):
                 section=section,
                 title=title,
                 lesson_type='speaking',
+                order=lesson_builder.next_lesson_order(profession, section),
                 created_by=request.user,
             )
-            
+
             from accounts.models import SpeakingTask
             SpeakingTask.objects.create(
                 lesson=lesson,
@@ -8701,8 +8725,7 @@ def add_lesson(request, pk):
                 content=f"'{profession.name}' kursiga yangi Speaking vazifa qöşildi:\n\n🎤 {title}\n\nVazifani bajariş uçun kursga kiring!",
                 sender=request.user
             )
-            messages.success(request, f"'{title}' speaking vazifasi yaratildi!")
-            return redirect('profession_detail', pk=pk)
+            return lesson_builder.flow_redirect(request, profession, section, 'speaking', saved=lesson.pk)
     else:
         if lesson_type == 'video':
             form = VideoLessonForm()
@@ -8714,15 +8737,21 @@ def add_lesson(request, pk):
             form = None
         else:
             form = TestForm()
-    
+
     sections = profession.sections.filter(is_active=True)
-    
+    ai_allowed = not (request.user.is_teacher and not request.user.is_admin
+                      and not getattr(request.user, 'ai_access_enabled', True))
+
     return render(request, 'accounts/manage/add_lesson.html', {
         'profession': profession,
         'lesson_type': lesson_type,
         'form': form,
         'section': section,
         'sections': sections,
+        'flow_prompt': lesson_builder.flow_prompt(request, profession, section, lesson_type)
+                       if request.method == 'GET' else None,
+        'questions_initial': questions_initial,
+        'ai_allowed': ai_allowed,
     })
 
 
@@ -12307,11 +12336,14 @@ def add_section(request, pk):
             section = form.save(commit=False)
             section.profession = profession
             section.save()
-            messages.success(request, "Bölim muvaffaqiyatli qöşildi!")
-            return redirect('manage_lessons', pk=pk)
+            # Darhol söraymiz: "Şu bölimga video qöşasizmi?"
+            from .lesson_builder import flow_redirect
+            return flow_redirect(request, profession, section, 'section')
     else:
-        form = SectionForm()
-    
+        # Yangi bölim odatda oxiriga qöşiladi — tartib raqamini oldindan töldiramiz.
+        last_order = profession.sections.aggregate(m=Max('order'))['m']
+        form = SectionForm(initial={'order': (last_order or 0) + 1})
+
     return render(request, 'accounts/manage/add_section.html', {
         'profession': profession,
         'form': form,

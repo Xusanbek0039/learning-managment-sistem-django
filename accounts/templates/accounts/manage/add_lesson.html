@@ -411,11 +411,145 @@
 }
 .al-info-card i { font-size: 1.1rem; flex-shrink: 0; }
 
+/* ── Ketma-ket qöşiş: qadamlar va "keyingi qadam" oynasi ── */
+:root { --al-solid: #ffffff; }
+[data-bs-theme="dark"] { --al-solid: #1c1c1e; }
+.fl-steps { display: flex; align-items: flex-start; justify-content: center; gap: 0.2rem; }
+.fl-step {
+    display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+    font-size: 0.7rem; font-weight: 700; color: var(--al-secondary); min-width: 48px;
+}
+.fl-dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--al-border); background: var(--al-bg);
+    display: flex; align-items: center; justify-content: center; font-size: 0.75rem;
+}
+.fl-step.done { color: #34c759; }
+.fl-step.done .fl-dot { background: #34c759; border-color: #34c759; color: #fff; }
+.fl-step.current { color: var(--al-accent); }
+.fl-step.current .fl-dot { border-color: var(--al-accent); color: var(--al-accent); box-shadow: 0 0 0 4px var(--al-accent-light); }
+.fl-line { width: 22px; height: 2px; border-radius: 2px; background: var(--al-border); margin-top: 13px; }
+.fl-line.done { background: #34c759; }
+.al-flowbar { padding: 0.85rem 1rem 0.6rem; border-bottom: 1px solid var(--al-border); }
+
+.fl-overlay {
+    position: fixed; inset: 0; z-index: 2000;
+    background: rgba(0,0,0,0.45); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; padding: 1rem;
+    animation: flFade 0.25s ease;
+}
+.fl-overlay.closing { animation: flFadeOut 0.2s ease forwards; }
+@keyframes flFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes flFadeOut { to { opacity: 0; } }
+@keyframes flPop { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.fl-modal {
+    width: 100%; max-width: 440px; max-height: calc(100vh - 2rem); overflow: auto;
+    background: var(--al-solid); border-radius: 24px; padding: 1.75rem 1.5rem 1.25rem;
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    animation: flPop 0.35s cubic-bezier(0.2,0.9,0.3,1.2);
+}
+.fl-check {
+    width: 62px; height: 62px; border-radius: 50%; margin: 0 auto 0.75rem;
+    background: linear-gradient(135deg, #34c759, #30d158); color: #fff; font-size: 2rem;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(52,199,89,0.35);
+}
+.fl-headline { font-size: 0.88rem; color: var(--al-secondary); font-weight: 600; margin-bottom: 1rem; word-break: break-word; }
+.fl-modal .fl-steps { margin-bottom: 1.1rem; }
+.fl-question { font-size: 1.2rem; font-weight: 800; color: var(--al-text); margin: 0 0 0.3rem; }
+.fl-sub { font-size: 0.8rem; color: var(--al-secondary); margin-bottom: 0.5rem; }
+.fl-yes {
+    display: flex; width: 100%; align-items: center; justify-content: center; gap: 0.5rem;
+    margin-top: 0.75rem; padding: 0.85rem 1rem; border-radius: 14px; border: none;
+    background: var(--al-accent); color: #fff; font-weight: 700; font-size: 0.95rem;
+    text-decoration: none; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.15); transition: all 0.2s;
+}
+.fl-yes:hover { color: #fff; transform: translateY(-1px); filter: brightness(1.05); }
+.fl-alts { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.6rem; }
+.fl-alt {
+    display: flex; align-items: center; gap: 0.6rem; width: 100%;
+    padding: 0.65rem 0.9rem; border-radius: 12px; border: 1.5px solid var(--al-border);
+    background: var(--al-bg); color: var(--al-text); font-weight: 600; font-size: 0.85rem;
+    text-decoration: none; cursor: pointer; text-align: left; transition: all 0.2s;
+}
+.fl-alt:hover { border-color: var(--al-accent); color: var(--al-accent); }
+.fl-alt i { color: var(--al-accent); }
+.fl-finish { display: inline-block; margin-top: 0.9rem; font-size: 0.82rem; color: var(--al-secondary); text-decoration: none; font-weight: 600; }
+.fl-finish:hover { color: #ff3b30; }
+
+/* ── Test savollarini şu sahifada qöşiş ── */
+.qb-count { margin-left: auto; background: var(--al-accent); color: #fff; border-radius: 20px; padding: 0.1rem 0.6rem; font-size: 0.75rem; letter-spacing: 0; }
+.qb-tools { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.qb-tool {
+    display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1rem;
+    border-radius: 12px; border: 1.5px solid var(--al-border); background: var(--al-bg);
+    color: var(--al-text); font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+}
+.qb-tool:hover, .qb-tool.open { border-color: var(--al-accent); color: var(--al-accent); }
+.qb-tool-ai { background: linear-gradient(135deg, #8b5cf6, #3b82f6); color: #fff; border-color: transparent; }
+.qb-tool-ai:hover, .qb-tool-ai.open { color: #fff; border-color: transparent; filter: brightness(1.08); }
+.qb-panel { padding: 1rem; border-radius: 16px; border: 1.5px dashed var(--al-accent); background: var(--al-accent-light); margin-bottom: 1rem; }
+.qb-panel[hidden] { display: none; }
+.qb-panel textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
+.qb-panel .form-control, .qb-panel .form-select, .qb-card .form-control {
+    border-radius: 12px; border: 1.5px solid var(--al-border); background: var(--al-input-bg); color: var(--al-text);
+}
+.qb-panel .form-control:focus, .qb-card .form-control:focus { border-color: var(--al-accent); box-shadow: 0 0 0 3px var(--al-accent-light); }
+.qb-panel-actions { margin-top: 0.75rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.qb-ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
+.qb-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 0.75rem; }
+.qb-card {
+    border: 1.5px solid var(--al-border); border-radius: 16px; padding: 1rem;
+    background: var(--al-card); animation: alSlideUp 0.3s ease;
+}
+.qb-card.qb-invalid { border-color: #ff3b30; box-shadow: 0 0 0 3px rgba(255,59,48,0.12); }
+.qb-card-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.qb-num {
+    min-width: 28px; height: 28px; border-radius: 8px; padding: 0 0.4rem;
+    background: var(--al-accent); color: #fff; font-weight: 700; font-size: 0.8rem;
+    display: flex; align-items: center; justify-content: center;
+}
+.qb-card-title { flex: 1; font-weight: 700; font-size: 0.82rem; color: var(--al-secondary); }
+.qb-icon-btn {
+    width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; border: 1px solid var(--al-border);
+    background: transparent; color: var(--al-secondary); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s;
+}
+.qb-icon-btn:hover { color: #ff3b30; border-color: #ff3b30; }
+.qb-icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.qb-text { width: 100%; min-height: 64px; resize: vertical; }
+.qb-opts { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.6rem; }
+.qb-opt { display: flex; align-items: center; gap: 0.5rem; }
+.qb-opt .form-control { flex: 1; }
+.qb-letter {
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%;
+    border: 2px solid var(--al-border); background: var(--al-bg);
+    font-weight: 700; color: var(--al-secondary); cursor: pointer; transition: all 0.2s;
+}
+.qb-letter:hover { border-color: #34c759; color: #34c759; }
+.qb-opt.correct .qb-letter { background: #34c759; border-color: #34c759; color: #fff; }
+.qb-opt.correct .form-control { border-color: rgba(52,199,89,0.6); }
+.qb-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.qb-link { background: none; border: none; padding: 0.25rem 0; color: var(--al-accent); font-weight: 600; font-size: 0.82rem; cursor: pointer; }
+.qb-multi { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: var(--al-secondary); cursor: pointer; margin: 0; }
+.qb-error { font-size: 0.78rem; color: #ff3b30; margin-top: 0.5rem; }
+.qb-empty { text-align: center; padding: 1.5rem; border-radius: 14px; border: 2px dashed var(--al-border); color: var(--al-secondary); font-size: 0.85rem; margin-bottom: 0.75rem; }
+.qb-empty i { display: block; font-size: 1.5rem; margin-bottom: 0.4rem; }
+.qb-add-bottom {
+    width: 100%; padding: 0.75rem; margin-bottom: 1rem; border-radius: 14px;
+    border: 2px dashed var(--al-accent); background: transparent; color: var(--al-accent);
+    font-weight: 700; cursor: pointer; transition: background 0.2s;
+}
+.qb-add-bottom:hover { background: var(--al-accent-light); }
+
 @media (max-width: 640px) {
     .al-page { padding: 1rem 0.75rem 2rem; }
     .al-body { padding: 1.25rem; }
     .al-actions { flex-direction: column; }
     .al-btn { width: 100%; justify-content: center; }
+    .qb-ai-grid { grid-template-columns: 1fr; }
+    .fl-step { min-width: 40px; }
+    .fl-line { width: 12px; }
 }
 </style>
 {% endblock %}
@@ -448,8 +582,22 @@
                 {% elif lesson_type == 'speaking' %}Speaking
                 {% else %}Test{% endif %} qöşiş
             </h3>
-            <p>{{ profession.name }}</p>
+            <p>{{ profession.name }}{% if section %} · {{ section.title }}{% endif %}</p>
         </div>
+
+        {% if flow_prompt %}
+        <div class="al-flowbar">
+            <div class="fl-steps">
+                {% for s in flow_prompt.steps %}
+                <div class="fl-step {{ s.state }}">
+                    <span class="fl-dot">{% if s.state == 'done' %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+                    <span>{{ s.label }}</span>
+                </div>
+                {% if not forloop.last %}<div class="fl-line {{ s.state }}"></div>{% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
         <div class="al-body">
             <form method="POST" id="lessonForm">
@@ -822,6 +970,104 @@
                     <input type="number" name="question_count" class="form-control form-control-sm" value="0" min="0" placeholder="0 = barça savollar" style="border-radius: 10px; max-width: 200px;">
                     <small style="color: var(--al-secondary, #86868b); font-size: 0.75rem;">0 qoldirsangiz barça savollar olinadi. Masalan: 50 ta savoldan 20 tasini tanlaş</small>
                 </div>
+
+                <!-- ── Savollar: şu sahifaning özida ── -->
+                <div class="al-section" style="margin-top: 1.75rem;">
+                    <i class="bi bi-list-check"></i> Savollar
+                    <span class="qb-count" id="qbCount">0</span>
+                </div>
+
+                <div class="al-info-card">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                    <span>Savollarni şu yerning özida qöşing — alohida panelga ötiş şart emas. Töğri javob harfini (A, B, C…) bosib belgilang.</span>
+                </div>
+
+                <div class="qb-tools">
+                    <button type="button" class="qb-tool" onclick="qbAddQuestion(true)">
+                        <i class="bi bi-plus-lg"></i> Savol qöşiş
+                    </button>
+                    <button type="button" class="qb-tool" data-panel="qbPastePanel" onclick="qbTogglePanel(this)">
+                        <i class="bi bi-clipboard-plus"></i> Matndan tez kiritiş
+                    </button>
+                    {% if ai_allowed %}
+                    <button type="button" class="qb-tool qb-tool-ai" data-panel="qbAiPanel" onclick="qbTogglePanel(this)">
+                        <i class="bi bi-robot"></i> AI bilan yaratiş
+                    </button>
+                    {% endif %}
+                </div>
+
+                <div class="qb-panel" id="qbPastePanel" hidden>
+                    <label class="al-label" for="qbPasteText">Tayyor savollarni nusxalab joylang</label>
+                    <textarea id="qbPasteText" class="form-control" rows="9" placeholder="1. Python qaysi yili yaratilgan?
+A) 1989
+*B) 1991
+C) 2000
+
+2. Qaysi biri röyxat (list)?
+A) (1, 2)
+B) {1, 2}
+C) [1, 2]
+Javob: C"></textarea>
+                    <div class="al-hint">
+                        Har bir savol raqam bilan (<b>1.</b> yoki <b>1)</b>), variantlar <b>A)</b> <b>B)</b> <b>C)</b> bilan boşlansin.
+                        Töğri javob oldiga <b>*</b> qöying yoki savol ostiga <b>Javob: B</b> deb yozing.
+                    </div>
+                    <div class="qb-panel-actions">
+                        <button type="button" class="al-btn al-btn-primary" onclick="qbImportPaste()">
+                            <i class="bi bi-magic"></i> Savollarga aylantiriş
+                        </button>
+                    </div>
+                </div>
+
+                {% if ai_allowed %}
+                <div class="qb-panel" id="qbAiPanel" hidden>
+                    <div class="qb-ai-grid">
+                        <div>
+                            <label class="al-label" for="qbAiCount">Savollar soni</label>
+                            <input type="number" id="qbAiCount" class="form-control" value="10" min="1" max="30">
+                        </div>
+                        <div>
+                            <label class="al-label" for="qbAiDifficulty">Qiyinlik</label>
+                            <select id="qbAiDifficulty" class="form-select">
+                                <option value="easy">Oson</option>
+                                <option value="medium" selected>Örta</option>
+                                <option value="hard">Qiyin</option>
+                            </select>
+                        </div>
+                    </div>
+                    <label class="al-label" for="qbAiTopic">Mavzu (ixtiyoriy)</label>
+                    <input type="text" id="qbAiTopic" class="form-control" placeholder="Böş qoldirsangiz — kurs, bölim va test nomidan olinadi">
+                    <div class="qb-panel-actions">
+                        <button type="button" class="al-btn al-btn-primary" id="qbAiBtn" onclick="qbGenerateAI()" style="background: linear-gradient(135deg, #8b5cf6, #3b82f6);">
+                            <i class="bi bi-robot"></i> Savollarni yaratiş
+                        </button>
+                    </div>
+                    <div class="al-hint">AI yaratgan savollar pastdagi röyxatga qöşiladi — saqlaşdan oldin tekşirib, tahrirlaşingiz mumkin.</div>
+                </div>
+                {% endif %}
+
+                <div class="qb-list" id="qbList"></div>
+                <div class="qb-empty" id="qbEmpty">
+                    <i class="bi bi-ui-checks"></i>
+                    Hali savol yöq. «Savol qöşiş» tugmasini bosing yoki tayyor savollarni matndan joylang.
+                </div>
+                <button type="button" class="qb-add-bottom" id="qbAddBottom" onclick="qbAddQuestion(true)" hidden>
+                    <i class="bi bi-plus-circle me-1"></i> Yana savol qöşiş
+                </button>
+
+                <div class="al-toggle active" id="qbPublishToggle" onclick="qbTogglePublish()">
+                    <div class="al-toggle-icon" style="background: rgba(52,199,89,0.12); color: #34c759;">
+                        <i class="bi bi-broadcast"></i>
+                    </div>
+                    <div class="al-toggle-info">
+                        <div class="al-toggle-name">Saqlangaç darhol e'lon qiliş</div>
+                        <div class="al-toggle-desc">Öquvçilar testni darhol yeça oladi. Öçirsangiz — qoralama böladi.</div>
+                    </div>
+                    <div class="al-switch on" id="qbPublishSwitch"></div>
+                </div>
+                <input type="hidden" name="publish_now" id="publishNow" value="1">
+                <input type="hidden" name="questions_json" id="questionsJson" value="">
+                {{ questions_initial|json_script:"qbInitial" }}
                 {% endif %}
 
                 <div class="al-actions">
@@ -837,6 +1083,64 @@
     </div>
 </div>
 
+{% if flow_prompt %}
+<!-- Keyingi qadam: "Şu bölimga ... qöşasizmi?" -->
+<div class="fl-overlay" id="flowModal" role="dialog" aria-modal="true" aria-labelledby="flowQuestion">
+    <div class="fl-modal">
+        <div class="fl-check"><i class="bi bi-check-lg"></i></div>
+        <div class="fl-headline">{{ flow_prompt.headline }}</div>
+        <div class="fl-steps">
+            {% for s in flow_prompt.steps %}
+            <div class="fl-step {{ s.state }}">
+                <span class="fl-dot">{% if s.state == 'done' %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+                <span>{{ s.label }}</span>
+            </div>
+            {% if not forloop.last %}<div class="fl-line {{ s.state }}"></div>{% endif %}
+            {% endfor %}
+        </div>
+        <h4 class="fl-question" id="flowQuestion">{{ flow_prompt.question }}</h4>
+        {% if flow_prompt.section_title %}
+        <div class="fl-sub"><i class="bi bi-folder2-open me-1"></i>{{ flow_prompt.section_title }}</div>
+        {% endif %}
+
+        {% if flow_prompt.yes_href %}
+        <a href="{{ flow_prompt.yes_href }}" class="fl-yes"><i class="bi bi-check2-circle"></i> {{ flow_prompt.yes_label }}</a>
+        {% else %}
+        <button type="button" class="fl-yes" onclick="closeFlowModal()" autofocus><i class="bi bi-check2-circle"></i> {{ flow_prompt.yes_label }}</button>
+        {% endif %}
+
+        <div class="fl-alts">
+            {% for a in flow_prompt.alts %}
+            {% if a.href %}
+            <a href="{{ a.href }}" class="fl-alt"><i class="bi {{ a.icon }}"></i> {{ a.label }}</a>
+            {% else %}
+            <button type="button" class="fl-alt" onclick="closeFlowModal()"><i class="bi {{ a.icon }}"></i> {{ a.label }}</button>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <a href="{{ flow_prompt.finish_href }}" class="fl-finish">Yöq, hozirça yetarli — tugatiş</a>
+    </div>
+</div>
+<script>
+function closeFlowModal() {
+    var m = document.getElementById('flowModal');
+    if (!m || m.classList.contains('closing')) return;
+    m.classList.add('closing');
+    setTimeout(function () {
+        m.remove();
+        var t = document.querySelector('#lessonForm input[name="title"]');
+        if (t) t.focus();
+    }, 200);
+}
+(function () {
+    var m = document.getElementById('flowModal');
+    m.addEventListener('click', function (e) { if (e.target === m) closeFlowModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFlowModal(); });
+})();
+</script>
+{% endif %}
+
 <script>
 function selectSection(el, pk) {
     document.querySelectorAll('.al-section-card, .al-section-none').forEach(c => c.classList.remove('active'));
@@ -846,10 +1150,15 @@ function selectSection(el, pk) {
 
 // Double-submit prevention
 (function() {
-    const form = document.querySelector('form');
+    const form = document.getElementById('lessonForm');
     let submitted = false;
     form.addEventListener('submit', function(e) {
         if (submitted) {
+            e.preventDefault();
+            return false;
+        }
+        // Sahifaga xos tekşiruv (masalan, test savollari) — xato bölsa yuborilmaydi.
+        if (typeof window.alBeforeSubmit === 'function' && window.alBeforeSubmit(e) === false) {
             e.preventDefault();
             return false;
         }
@@ -904,6 +1213,390 @@ function toggleSwitch(toggle, name) {
         input.checked = true;
     }
 }
+
+/* ══ Savollar konstruktori — test şu sahifaning özida töldiriladi ══ */
+(function () {
+    var LETTERS = 'ABCDEFGHIJ';
+    var MAX_OPTIONS = 10;
+    var list = document.getElementById('qbList');
+    var emptyBox = document.getElementById('qbEmpty');
+    var addBottom = document.getElementById('qbAddBottom');
+    var countBadge = document.getElementById('qbCount');
+    var qs = [];
+
+    function blankQuestion() {
+        return { text: '', explanation: '', multi: false,
+                 options: [0, 1, 2, 3].map(function () { return { text: '', is_correct: false }; }) };
+    }
+    function normalise(q) {
+        var opts = (q.options || []).map(function (o) {
+            return { text: String((o && o.text) || ''), is_correct: !!(o && o.is_correct) };
+        });
+        while (opts.length < 2) opts.push({ text: '', is_correct: false });
+        var nCorrect = opts.filter(function (o) { return o.is_correct; }).length;
+        return { text: String(q.text || ''), explanation: String(q.explanation || ''),
+                 multi: nCorrect > 1, options: opts.slice(0, MAX_OPTIONS) };
+    }
+    function isBlank(q) {
+        return !q.text.trim() && q.options.every(function (o) { return !o.text.trim(); });
+    }
+    function problems(q) {
+        var errs = [];
+        var filled = q.options.filter(function (o) { return o.text.trim(); });
+        if (!q.text.trim()) errs.push('savol matni böş');
+        if (filled.length < 2) errs.push('kamida 2 ta variant kerak');
+        if (!filled.some(function (o) { return o.is_correct; })) errs.push('töğri javob belgilanmagan');
+        var seen = {};
+        filled.forEach(function (o) {
+            var k = o.text.trim().toLowerCase();
+            if (seen[k]) errs.push('takror variant: «' + o.text.trim() + '»');
+            seen[k] = true;
+        });
+        return errs;
+    }
+
+    function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+    }
+    function iconBtn(icon, title, onClick) {
+        var b = el('button', 'qb-icon-btn');
+        b.type = 'button';
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.innerHTML = '<i class="bi ' + icon + '"></i>';
+        b.addEventListener('click', onClick);
+        return b;
+    }
+
+    function updateMeta() {
+        var filled = qs.filter(function (q) { return !isBlank(q); }).length;
+        countBadge.textContent = filled;
+        emptyBox.hidden = qs.length > 0;
+        addBottom.hidden = qs.length === 0;
+    }
+
+    function renderCard(q, i) {
+        var card = el('div', 'qb-card');
+        card.dataset.idx = i;
+
+        var head = el('div', 'qb-card-head');
+        head.appendChild(el('span', 'qb-num', String(i + 1)));
+        head.appendChild(el('span', 'qb-card-title', q.multi ? 'Savol · bir neçta töğri javob' : 'Savol'));
+        var up = iconBtn('bi-arrow-up', 'Yuqoriga', function () { move(i, -1); });
+        up.disabled = i === 0;
+        var down = iconBtn('bi-arrow-down', 'Pastga', function () { move(i, 1); });
+        down.disabled = i === qs.length - 1;
+        head.appendChild(up);
+        head.appendChild(down);
+        head.appendChild(iconBtn('bi-trash', "Savolni öçiriş", function () {
+            if (!isBlank(q) && !confirm("Bu savol öçirilsinmi?")) return;
+            qs.splice(i, 1);
+            render();
+        }));
+        card.appendChild(head);
+
+        var text = el('textarea', 'form-control qb-text');
+        text.rows = 2;
+        text.placeholder = 'Savol matnini yozing…';
+        text.value = q.text;
+        text.addEventListener('input', function () { q.text = text.value; markValid(card); updateMeta(); });
+        card.appendChild(text);
+
+        var opts = el('div', 'qb-opts');
+        q.options.forEach(function (o, j) {
+            var row = el('div', 'qb-opt' + (o.is_correct ? ' correct' : ''));
+            var letter = el('button', 'qb-letter', LETTERS[j]);
+            letter.type = 'button';
+            letter.title = "Töğri javob deb belgilaş";
+            letter.addEventListener('click', function () {
+                if (q.multi) {
+                    o.is_correct = !o.is_correct;
+                } else {
+                    q.options.forEach(function (x) { x.is_correct = false; });
+                    o.is_correct = true;
+                }
+                render();
+            });
+            var input = el('input', 'form-control');
+            input.type = 'text';
+            input.placeholder = LETTERS[j] + ' varianti';
+            input.value = o.text;
+            input.addEventListener('input', function () { o.text = input.value; markValid(card); updateMeta(); });
+            input.addEventListener('keydown', function (e) {
+                // Enter — keyingi variantga ötadi (oxirgisida yangi variant qöşadi)
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                var next = row.nextElementSibling && row.nextElementSibling.querySelector('input');
+                if (next) { next.focus(); return; }
+                if (q.options.length < MAX_OPTIONS) {
+                    q.options.push({ text: '', is_correct: false });
+                    render();
+                    focusOption(i, q.options.length - 1);
+                }
+            });
+            row.appendChild(letter);
+            row.appendChild(input);
+            var rm = iconBtn('bi-x-lg', "Variantni öçiriş", function () {
+                q.options.splice(j, 1);
+                render();
+            });
+            rm.disabled = q.options.length <= 2;
+            row.appendChild(rm);
+            opts.appendChild(row);
+        });
+        card.appendChild(opts);
+
+        var foot = el('div', 'qb-card-foot');
+        var addOpt = el('button', 'qb-link');
+        addOpt.type = 'button';
+        addOpt.innerHTML = '<i class="bi bi-plus-lg"></i> Variant qöşiş';
+        addOpt.disabled = q.options.length >= MAX_OPTIONS;
+        addOpt.addEventListener('click', function () {
+            q.options.push({ text: '', is_correct: false });
+            render();
+            focusOption(i, q.options.length - 1);
+        });
+        foot.appendChild(addOpt);
+
+        var multi = el('label', 'qb-multi');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = q.multi;
+        cb.addEventListener('change', function () {
+            q.multi = cb.checked;
+            if (!q.multi) {   // bitta javobga qaytganda faqat birinçi belgilangani qoladi
+                var first = true;
+                q.options.forEach(function (x) { if (x.is_correct) { x.is_correct = first; first = false; } });
+            }
+            render();
+        });
+        multi.appendChild(cb);
+        multi.appendChild(document.createTextNode(' Bir neçta töğri javob'));
+        foot.appendChild(multi);
+        card.appendChild(foot);
+
+        if (q._showErrors) {
+            var errs = problems(q);
+            if (errs.length) {
+                card.classList.add('qb-invalid');
+                card.appendChild(el('div', 'qb-error', '⚠ ' + errs.join(', ')));
+            }
+        }
+        return card;
+    }
+
+    function markValid(card) {
+        var q = qs[+card.dataset.idx];
+        if (q && q._showErrors && !problems(q).length) {
+            card.classList.remove('qb-invalid');
+            var e = card.querySelector('.qb-error');
+            if (e) e.remove();
+        }
+    }
+    function render() {
+        list.innerHTML = '';
+        qs.forEach(function (q, i) { list.appendChild(renderCard(q, i)); });
+        updateMeta();
+    }
+    function move(i, delta) {
+        var j = i + delta;
+        if (j < 0 || j >= qs.length) return;
+        var tmp = qs[i]; qs[i] = qs[j]; qs[j] = tmp;
+        render();
+    }
+    function focusOption(qi, oi) {
+        var card = list.children[qi];
+        var inputs = card ? card.querySelectorAll('.qb-opt input') : [];
+        if (inputs[oi]) inputs[oi].focus();
+    }
+    function dropTrailingBlank() {
+        while (qs.length && isBlank(qs[qs.length - 1])) qs.pop();
+    }
+    function appendQuestions(items) {
+        dropTrailingBlank();
+        items.forEach(function (q) { qs.push(normalise(q)); });
+        render();
+        var first = list.children[qs.length - items.length];
+        if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    window.qbAddQuestion = function (focus) {
+        qs.push(blankQuestion());
+        render();
+        if (focus) {
+            var card = list.lastElementChild;
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.querySelector('textarea').focus({ preventScroll: true });
+        }
+    };
+
+    window.qbTogglePanel = function (btn) {
+        var panel = document.getElementById(btn.dataset.panel);
+        var open = panel.hidden;
+        document.querySelectorAll('.qb-panel').forEach(function (p) { p.hidden = true; });
+        document.querySelectorAll('.qb-tool[data-panel]').forEach(function (b) { b.classList.remove('open'); });
+        panel.hidden = !open;
+        btn.classList.toggle('open', open);
+        if (open) {
+            var f = panel.querySelector('textarea, input');
+            if (f) f.focus();
+        }
+    };
+
+    window.qbTogglePublish = function () {
+        var sw = document.getElementById('qbPublishSwitch');
+        var on = !sw.classList.contains('on');
+        sw.classList.toggle('on', on);
+        document.getElementById('qbPublishToggle').classList.toggle('active', on);
+        document.getElementById('publishNow').value = on ? '1' : '0';
+    };
+
+    /* ── Matndan tez kiritiş ──
+       1. Savol matni          (yoki "1) ..." , raqamsiz ham böladi)
+       A) variant              (*A) yoki A) ... * — töğri javob)
+       Javob: B                (ixtiyoriy) */
+    var OPT_RE = /^([*+✓✔])?\s*([A-Ja-j])\s*[\)\.\]:]\s*(.+?)\s*([*+✓✔])?$/;
+    var NUM_RE = /^\d+\s*[\.\)]\s*(.+)$/;
+    var ANS_RE = /^(?:javob|answer|correct|töğri\s*javob|to['‘’ʻ`]?g['‘’ʻ`]?ri\s*javob)\s*[:\-–—]\s*([A-Ja-j](?:[\s,;]+[A-Ja-j])*)\s*\.?$/i;
+
+    function parsePaste(text) {
+        var out = [], cur = null;
+        function push() {
+            if (cur && (cur.text.trim() || cur.options.length)) out.push(cur);
+            cur = null;
+        }
+        text.replace(/\r/g, '').split('\n').forEach(function (raw) {
+            var line = raw.trim();
+            if (!line) { if (cur && cur.options.length) push(); return; }
+            var m = line.match(ANS_RE);
+            if (m && cur) {
+                var letters = m[1].toUpperCase().split(/[\s,;]+/);
+                cur.options.forEach(function (o, idx) { o.is_correct = letters.indexOf(LETTERS[idx]) !== -1; });
+                return;
+            }
+            m = line.match(OPT_RE);
+            if (m && cur) {
+                cur.options.push({ text: m[3].trim(), is_correct: !!(m[1] || m[4]) });
+                return;
+            }
+            m = line.match(NUM_RE);
+            if (m) { push(); cur = { text: m[1].trim(), options: [] }; return; }
+            if (!cur || cur.options.length) { push(); cur = { text: line, options: [] }; }
+            else { cur.text += '\n' + line; }
+        });
+        push();
+        return out;
+    }
+
+    window.qbImportPaste = function () {
+        var box = document.getElementById('qbPasteText');
+        var parsed = parsePaste(box.value);
+        if (!parsed.length) {
+            alert("Matndan savol topilmadi. Namunadagi formatga qarang.");
+            return;
+        }
+        appendQuestions(parsed);
+        var bad = parsed.filter(function (q) { return problems(normalise(q)).length; }).length;
+        box.value = '';
+        document.getElementById('qbPastePanel').hidden = true;
+        document.querySelectorAll('.qb-tool[data-panel]').forEach(function (b) { b.classList.remove('open'); });
+        if (bad) {
+            qs.forEach(function (q) { if (problems(q).length && !isBlank(q)) q._showErrors = true; });
+            render();
+            alert(parsed.length + " ta savol qöşildi. " + bad + " tasida töğri javob yoki variant yetişmaydi — qizil bilan belgilandi.");
+        }
+    };
+
+    /* ── AI bilan yaratiş (savollar faqat röyxatga qöşiladi, saqlanmaydi) ── */
+    window.qbGenerateAI = async function () {
+        var btn = document.getElementById('qbAiBtn');
+        if (!btn || btn.disabled) return;
+        var sectionCard = document.querySelector('.al-section-card.active .al-section-card-name');
+        var title = (document.querySelector('#lessonForm input[name="title"]') || {}).value || '';
+        var topic = document.getElementById('qbAiTopic').value.trim();
+        if (!topic) {
+            topic = ['{{ profession.name|escapejs }}', sectionCard ? sectionCard.textContent.trim() : '', title.trim()]
+                .filter(Boolean).join(' — ');
+        }
+        var count = Math.max(1, Math.min(30, parseInt(document.getElementById('qbAiCount').value, 10) || 10));
+        var original = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> AI savollar yaratmoqda…';
+        try {
+            var resp = await fetch('/api/v1/quiz/questions/ai-preview/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({
+                    topic: topic, count: count,
+                    difficulty: document.getElementById('qbAiDifficulty').value,
+                    options_per_question: 4, question_type: 'single_choice'
+                })
+            });
+            var data = {};
+            try { data = await resp.json(); } catch (e) { /* JSON emas */ }
+            if (!resp.ok) {
+                var msg = data.detail || (data.errors || []).join(' ') || (data.topic || []).join(' ');
+                throw new Error(msg || ('Server xatosi (' + resp.status + ')'));
+            }
+            var items = (data.questions || []).map(function (q) {
+                return { text: q.text, explanation: q.explanation, options: q.options };
+            });
+            if (!items.length) throw new Error("AI böş natija qaytardi. Qayta urinib köring.");
+            appendQuestions(items);
+            btn.innerHTML = '<i class="bi bi-check-circle"></i> ' + items.length + ' ta savol qöşildi';
+            setTimeout(function () { btn.innerHTML = original; btn.disabled = false; }, 2500);
+            return;
+        } catch (err) {
+            alert('❌ ' + (err && err.message ? err.message : 'AI xatolik'));
+        }
+        btn.innerHTML = original;
+        btn.disabled = false;
+    };
+
+    // Saqlaşdan oldin: tekşiriş va JSON'ga yiğiş
+    window.alBeforeSubmit = function () {
+        var filled = qs.filter(function (q) { return !isBlank(q); });
+        var invalid = [];
+        filled.forEach(function (q) {
+            q._showErrors = true;
+            if (problems(q).length) invalid.push(q);
+        });
+        if (invalid.length) {
+            render();
+            var firstBad = list.querySelector('.qb-invalid');
+            if (firstBad) firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            alert(invalid.length + " ta savolda xato bor — qizil bilan belgilangan joylarni tuzating.");
+            return false;
+        }
+        if (!filled.length && !confirm("Hali birorta savol qöşilmadi.\nTestni savolsiz (qoralama) saqlaysizmi?")) {
+            return false;
+        }
+        document.getElementById('questionsJson').value = JSON.stringify(filled.map(function (q) {
+            return {
+                text: q.text.trim(),
+                explanation: q.explanation,
+                options: q.options
+                    .filter(function (o) { return o.text.trim(); })
+                    .map(function (o) { return { text: o.text.trim(), is_correct: o.is_correct }; })
+            };
+        }));
+        return true;
+    };
+
+    // Xato bilan qaytgan formada kiritilgan savollar yöqolmasin
+    var initial = [];
+    try { initial = JSON.parse(document.getElementById('qbInitial').textContent) || []; } catch (e) { initial = []; }
+    if (initial.length) {
+        initial.forEach(function (q) { var n = normalise(q); n._showErrors = true; qs.push(n); });
+        render();
+    } else {
+        qbAddQuestion(false);
+    }
+})();
 </script>
 {% endif %}
 
@@ -932,9 +1625,10 @@ function toggleSwitch(toggle, name) {
         quill.root.innerHTML = existingContent;
     }
 
-    document.querySelector('form').onsubmit = function() {
+    // Sahifada boşqa forma (masalan, email tasdiqlaş) bölişi mumkin — aniq formani olamiz.
+    document.getElementById('lessonForm').addEventListener('submit', function() {
         document.getElementById('descriptionField').value = quill.root.innerHTML;
-    };
+    });
 
     function generateAIHomework() {
         var sectionId = document.getElementById('sectionInput').value;

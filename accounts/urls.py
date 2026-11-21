@@ -9,6 +9,7 @@ from . import public_courses
 from . import password_recovery
 from . import email_verification
 from . import exam_admin
+from . import lesson_builder
 from . import app_releases
 from . import desktop_auth
 from . import certificate_designs
@@ -66,6 +67,9 @@ urlpatterns = [
     path('professions/<int:pk>/manage/', views.manage_lessons, name='manage_lessons'),
     path('professions/<int:pk>/add-lesson/', views.add_lesson, name='add_lesson'),
     path('professions/<int:pk>/add-section/', views.add_section, name='add_section'),
+    path('professions/<int:pk>/add-videos/', lesson_builder.bulk_add_videos, name='bulk_add_videos'),
+    path('professions/<int:pk>/move-lessons/', lesson_builder.move_lessons, name='move_lessons'),
+    path('lessons/video-titles/', lesson_builder.video_titles_lookup, name='video_titles_lookup'),
     path('section/<int:pk>/edit/', views.edit_section, name='edit_section'),
     path('section/<int:pk>/delete/', views.delete_section, name='delete_section'),
     

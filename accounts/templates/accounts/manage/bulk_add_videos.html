@@ -1,0 +1,411 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Bir neçta video qöşiş - LMS{% endblock %}
+
+{% block extra_css %}
+<style>
+:root {
+    --bv-card: rgba(255,255,255,0.85);
+    --bv-solid: #ffffff;
+    --bv-border: rgba(0,0,0,0.07);
+    --bv-text: #1d1d1f;
+    --bv-secondary: #86868b;
+    --bv-accent: #007aff;
+    --bv-accent-light: rgba(0,122,255,0.08);
+    --bv-bg: #f2f2f7;
+    --bv-input-bg: #f2f2f7;
+    --bv-shadow: 0 8px 30px rgba(0,0,0,0.08);
+}
+[data-bs-theme="dark"] {
+    --bv-card: rgba(28,28,30,0.85);
+    --bv-solid: #1c1c1e;
+    --bv-border: rgba(255,255,255,0.08);
+    --bv-text: #f5f5f7;
+    --bv-secondary: #98989d;
+    --bv-accent-light: rgba(0,122,255,0.18);
+    --bv-bg: rgba(0,0,0,0.3);
+    --bv-input-bg: rgba(255,255,255,0.06);
+    --bv-shadow: 0 8px 30px rgba(0,0,0,0.3);
+}
+.bv-page { max-width: 900px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.bv-back {
+    display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem;
+    padding: 0.6rem 1.25rem; border-radius: 14px; background: var(--bv-card);
+    border: 1px solid var(--bv-border); color: var(--bv-accent);
+    text-decoration: none; font-weight: 600; font-size: 0.9rem; transition: all 0.25s;
+}
+.bv-back:hover { transform: translateX(-4px); color: var(--bv-accent); box-shadow: var(--bv-shadow); }
+.bv-card {
+    background: var(--bv-card); backdrop-filter: blur(20px);
+    border: 1px solid var(--bv-border); border-radius: 24px; overflow: hidden; box-shadow: var(--bv-shadow);
+}
+.bv-header { background: linear-gradient(135deg, #007aff, #5856d6); padding: 1.75rem; text-align: center; color: #fff; }
+.bv-header-icon {
+    width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 0.75rem;
+    background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 1.8rem;
+}
+.bv-header h3 { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.bv-header p { margin: 0.25rem 0 0; opacity: 0.85; font-size: 0.85rem; }
+.bv-body { padding: 1.5rem 1.75rem 1.75rem; }
+.bv-label {
+    display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem; padding-bottom: 0.5rem;
+    font-size: 0.8rem; font-weight: 700; color: var(--bv-secondary); text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--bv-border);
+}
+.bv-label i { color: var(--bv-accent); font-size: 1rem; }
+.bv-block { margin-bottom: 1.5rem; }
+.bv-hint { font-size: 0.78rem; color: var(--bv-secondary); margin-top: 0.35rem; }
+.bv-errors {
+    display: flex; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 14px; margin-bottom: 1.25rem;
+    background: rgba(255,59,48,0.08); color: #ff3b30; font-size: 0.85rem;
+}
+.bv-errors ul { margin: 0; padding-left: 1rem; }
+
+.bv-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.bv-chip {
+    display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.95rem;
+    border-radius: 12px; border: 2px solid var(--bv-border); background: var(--bv-bg);
+    color: var(--bv-text); font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+}
+.bv-chip:hover { border-color: var(--bv-accent); }
+.bv-chip.active { border-color: var(--bv-accent); background: var(--bv-accent-light); color: var(--bv-accent); }
+
+.bv-page .form-control {
+    border-radius: 12px; border: 1.5px solid var(--bv-border); background: var(--bv-input-bg); color: var(--bv-text);
+}
+.bv-page .form-control:focus { border-color: var(--bv-accent); box-shadow: 0 0 0 3px var(--bv-accent-light); }
+.bv-paste textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
+
+.bv-tools { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.bv-tool {
+    display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 12px;
+    border: 1.5px solid var(--bv-border); background: var(--bv-bg); color: var(--bv-text);
+    font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+}
+.bv-tool:hover { border-color: var(--bv-accent); color: var(--bv-accent); }
+.bv-tool:disabled { opacity: 0.6; cursor: wait; }
+
+.bv-rows { display: flex; flex-direction: column; gap: 0.5rem; }
+.bv-row { display: grid; grid-template-columns: 34px 1fr 1.2fr 36px; gap: 0.5rem; align-items: center; }
+.bv-num {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--bv-accent-light); color: var(--bv-accent);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem;
+}
+.bv-url-wrap { position: relative; }
+.bv-url-wrap .form-control { padding-right: 2.2rem; }
+.bv-kind { position: absolute; right: 0.7rem; top: 50%; transform: translateY(-50%); font-size: 1rem; pointer-events: none; }
+.bv-kind.youtube { color: #ff0000; }
+.bv-kind.vimeo { color: #1ab7ea; }
+.bv-kind.bad { color: #ff3b30; }
+.bv-rm {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--bv-border);
+    background: transparent; color: var(--bv-secondary); cursor: pointer;
+}
+.bv-rm:hover { color: #ff3b30; border-color: #ff3b30; }
+.bv-add-row {
+    width: 100%; margin-top: 0.6rem; padding: 0.7rem; border-radius: 14px;
+    border: 2px dashed var(--bv-accent); background: transparent; color: var(--bv-accent); font-weight: 700; cursor: pointer;
+}
+.bv-add-row:hover { background: var(--bv-accent-light); }
+
+.bv-info {
+    display: flex; gap: 0.6rem; align-items: center; padding: 0.8rem 1rem; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(52,199,89,0.08), rgba(139,92,246,0.08)); font-size: 0.82rem; color: var(--bv-text);
+}
+.bv-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--bv-border); }
+.bv-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1.5rem;
+    border-radius: 14px; border: none; font-weight: 700; font-size: 0.92rem; cursor: pointer; text-decoration: none; transition: all 0.2s;
+}
+.bv-btn-primary { flex: 1; background: var(--bv-accent); color: #fff; box-shadow: 0 4px 14px rgba(0,122,255,0.3); }
+.bv-btn-primary:hover { color: #fff; transform: translateY(-2px); }
+.bv-btn-ghost { background: transparent; color: var(--bv-secondary); }
+.bv-btn-ghost:hover { color: var(--bv-accent); }
+
+@media (max-width: 640px) {
+    .bv-body { padding: 1.25rem; }
+    .bv-row { grid-template-columns: 1fr 36px; }
+    .bv-num { display: none; }
+    .bv-row .bv-title { grid-column: 1 / 2; }
+    .bv-row .bv-url-wrap { grid-column: 1 / 2; }
+    .bv-row .bv-rm { grid-row: 1; grid-column: 2; }
+    .bv-row { padding-bottom: 0.6rem; border-bottom: 1px solid var(--bv-border); }
+    .bv-actions { flex-direction: column; }
+    .bv-btn { width: 100%; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bv-page">
+    <a href="{% url 'manage_lessons' profession.pk %}" class="bv-back"><i class="bi bi-arrow-left"></i> Orqaga</a>
+
+    <div class="bv-card">
+        <div class="bv-header">
+            <div class="bv-header-icon"><i class="bi bi-collection-play-fill"></i></div>
+            <h3>Bir neçta videoni birdan qöşiş</h3>
+            <p>{{ profession.name }}</p>
+        </div>
+
+        <div class="bv-body">
+            <form method="POST" id="bulkForm">
+                {% csrf_token %}
+
+                {% if errors %}
+                <div class="bv-errors">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+                </div>
+                {% endif %}
+
+                <div class="bv-block">
+                    <div class="bv-label"><i class="bi bi-folder2-open"></i> Qaysi bölimga?</div>
+                    <input type="hidden" name="section" id="sectionInput" value="{% if section %}{{ section.pk }}{% endif %}">
+                    <div class="bv-chips">
+                        <button type="button" class="bv-chip {% if not section %}active{% endif %}" data-pk="">
+                            <i class="bi bi-dash-circle"></i> Bölimsiz
+                        </button>
+                        {% for s in sections %}
+                        <button type="button" class="bv-chip {% if section and section.pk == s.pk %}active{% endif %}" data-pk="{{ s.pk }}">
+                            <i class="bi bi-folder2"></i> {{ s.title }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                    {% if not sections %}
+                    <div class="bv-hint">Hali bölim yöq. <a href="{% url 'add_section' profession.pk %}">Bölim qöşiş</a></div>
+                    {% endif %}
+                </div>
+
+                <div class="bv-block bv-paste">
+                    <div class="bv-label"><i class="bi bi-clipboard-plus"></i> Tez joylaş (ixtiyoriy)</div>
+                    <textarea id="pasteBox" class="form-control" rows="5" placeholder="1-dars: Kiriş | https://youtu.be/abc123
+2-dars: Özgaruvçilar | https://youtu.be/def456
+https://vimeo.com/123456789"></textarea>
+                    <div class="bv-hint">
+                        Har qatorga bitta video: <b>Dars nomi | havola</b> yoki faqat havola. Nomsiz havolalar uçun nomni YouTube/Vimeo'dan olib beramiz.
+                    </div>
+                    <div class="bv-tools">
+                        <button type="button" class="bv-tool" id="pasteBtn"><i class="bi bi-magic"></i> Qatorlarga aylantiriş</button>
+                    </div>
+                </div>
+
+                <div class="bv-block">
+                    <div class="bv-label">
+                        <i class="bi bi-list-ol"></i> Videolar
+                        <span style="margin-left:auto;text-transform:none;letter-spacing:0;" id="rowCount"></span>
+                    </div>
+                    <div class="bv-rows" id="rows">
+                        {% for row in rows %}
+                        <div class="bv-row">
+                            <span class="bv-num">{{ forloop.counter }}</span>
+                            <input type="text" name="title" class="form-control bv-title" maxlength="300" placeholder="Dars nomi" value="{{ row.title }}">
+                            <div class="bv-url-wrap">
+                                <input type="text" inputmode="url" name="url" class="form-control bv-url" placeholder="https://www.youtube.com/watch?v=… yoki https://vimeo.com/…" value="{{ row.url }}">
+                                <i class="bi bv-kind"></i>
+                            </div>
+                            <button type="button" class="bv-rm" title="Qatorni öçiriş" aria-label="Qatorni öçiriş"><i class="bi bi-x-lg"></i></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="button" class="bv-add-row" id="addRow"><i class="bi bi-plus-circle me-1"></i> Qator qöşiş</button>
+                    <div class="bv-tools">
+                        <button type="button" class="bv-tool" id="titlesBtn"><i class="bi bi-cloud-download"></i> Böş nomlarni videodan oliş</button>
+                    </div>
+                    {% if remaining is not None %}
+                    <div class="bv-hint">Mavzu limiti böyiça yana {{ remaining }} ta dars qöşiş mumkin.</div>
+                    {% endif %}
+                </div>
+
+                <div class="bv-info">
+                    <i class="bi bi-stars" style="color:#8b5cf6;font-size:1.1rem;"></i>
+                    <span>Davomiylik avtomatik aniqlanadi, AI maqolalar fonda yaratiladi. Saqlangandan söng şu bölimga uyga vazifa qöşiş taklif qilinadi.</span>
+                </div>
+
+                <div class="bv-actions">
+                    <button type="submit" class="bv-btn bv-btn-primary" id="submitBtn"><i class="bi bi-check-lg"></i> <span id="submitLabel">Saqlaş</span></button>
+                    <a href="{% url 'manage_lessons' profession.pk %}" class="bv-btn bv-btn-ghost">Bekor qiliş</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var MAX_ROWS = {{ max_rows|default:50 }};
+    var rowsBox = document.getElementById('rows');
+    var form = document.getElementById('bulkForm');
+
+    // Bölim tanlaş
+    document.querySelectorAll('.bv-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            document.querySelectorAll('.bv-chip').forEach(function (c) { c.classList.remove('active'); });
+            chip.classList.add('active');
+            document.getElementById('sectionInput').value = chip.dataset.pk;
+        });
+    });
+
+    function kindOf(url) {
+        try {
+            var h = new URL(url).hostname.toLowerCase();
+            if (h === 'vimeo.com' || h.endsWith('.vimeo.com')) return 'vimeo';
+            if (h === 'youtu.be' || h === 'youtube.com' || h.endsWith('.youtube.com')) return 'youtube';
+        } catch (e) { /* havola emas */ }
+        return '';
+    }
+    function rows() { return Array.prototype.slice.call(rowsBox.querySelectorAll('.bv-row')); }
+    function refresh() {
+        var filled = 0;
+        rows().forEach(function (row, i) {
+            row.querySelector('.bv-num').textContent = i + 1;
+            var url = row.querySelector('.bv-url').value.trim();
+            var icon = row.querySelector('.bv-kind');
+            var k = url ? kindOf(url) : '';
+            icon.className = 'bi bv-kind ' + (k === 'youtube' ? 'bi-youtube youtube' : k === 'vimeo' ? 'bi-vimeo vimeo' : url ? 'bi-exclamation-circle-fill bad' : '');
+            if (url || row.querySelector('.bv-title').value.trim()) filled++;
+        });
+        document.getElementById('rowCount').textContent = filled ? filled + ' ta' : '';
+        document.getElementById('submitLabel').textContent = filled > 1 ? filled + ' ta videoni saqlaş' : 'Saqlaş';
+        document.getElementById('addRow').hidden = rows().length >= MAX_ROWS;
+    }
+    function bindRow(row) {
+        row.querySelector('.bv-rm').addEventListener('click', function () {
+            if (rows().length > 1) row.remove();
+            else { row.querySelector('.bv-title').value = ''; row.querySelector('.bv-url').value = ''; }
+            refresh();
+        });
+        row.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', refresh); });
+        row.querySelector('.bv-url').addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();   // Enter — keyingi qatorga ötiş (formani yubormaydi)
+            var next = row.nextElementSibling || addRow();
+            if (next) next.querySelector('.bv-title').focus();
+        });
+        row.querySelector('.bv-title').addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            row.querySelector('.bv-url').focus();
+        });
+    }
+    function addRow(title, url) {
+        if (rows().length >= MAX_ROWS) return null;
+        var tpl = rows()[0].cloneNode(true);
+        tpl.querySelector('.bv-title').value = title || '';
+        tpl.querySelector('.bv-url').value = url || '';
+        rowsBox.appendChild(tpl);
+        bindRow(tpl);
+        refresh();
+        return tpl;
+    }
+    rows().forEach(bindRow);
+    document.getElementById('addRow').addEventListener('click', function () {
+        var r = addRow();
+        if (r) r.querySelector('.bv-title').focus();
+    });
+
+    // Tez joylaş: "Nom | havola", "Nom - havola", "havola Nom" yoki faqat havola
+    var URL_RE = /(https?:\/\/\S+)/i;
+    document.getElementById('pasteBtn').addEventListener('click', function () {
+        var box = document.getElementById('pasteBox');
+        var parsed = [];
+        box.value.replace(/\r/g, '').split('\n').forEach(function (line) {
+            line = line.trim();
+            if (!line) return;
+            var m = line.match(URL_RE);
+            var url = m ? m[1].replace(/[),.;]+$/, '') : '';
+            var title = (m ? line.replace(m[1], '') : line).replace(/^[\s|\-–—:;,\t]+|[\s|\-–—:;,\t]+$/g, '').trim();
+            parsed.push({ title: title, url: url });
+        });
+        if (!parsed.length) { alert("Joylaş uçun matn kiriting."); return; }
+        // Böş qatorlarni avval töldiramiz, keyin yangisini qöşamiz
+        var empties = rows().filter(function (r) {
+            return !r.querySelector('.bv-title').value.trim() && !r.querySelector('.bv-url').value.trim();
+        });
+        var skipped = 0;
+        parsed.forEach(function (p) {
+            var r = empties.shift();
+            if (r) {
+                r.querySelector('.bv-title').value = p.title;
+                r.querySelector('.bv-url').value = p.url;
+            } else if (!addRow(p.title, p.url)) {
+                skipped++;
+            }
+        });
+        box.value = '';
+        refresh();
+        if (skipped) alert(skipped + " ta qator sığmadi — bir martada köpi bilan " + MAX_ROWS + " ta.");
+        if (parsed.some(function (p) { return p.url && !p.title; })) fetchTitles();
+    });
+
+    // Böş nomlarni YouTube/Vimeo'dan olish
+    var titlesBtn = document.getElementById('titlesBtn');
+    async function fetchTitles() {
+        var targets = rows().filter(function (r) {
+            return !r.querySelector('.bv-title').value.trim() && kindOf(r.querySelector('.bv-url').value.trim());
+        });
+        if (!targets.length) return;
+        var original = titlesBtn.innerHTML;
+        titlesBtn.disabled = true;
+        titlesBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Nomlar olinmoqda…';
+        try {
+            var resp = await fetch("{% url 'video_titles_lookup' %}", {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ urls: targets.map(function (r) { return r.querySelector('.bv-url').value.trim(); }) })
+            });
+            var data = resp.ok ? await resp.json() : {};
+            var titles = data.titles || {};
+            var missing = 0;
+            targets.forEach(function (r) {
+                var t = titles[r.querySelector('.bv-url').value.trim()];
+                if (t && !r.querySelector('.bv-title').value.trim()) r.querySelector('.bv-title').value = t;
+                else if (!t) missing++;
+            });
+            refresh();
+            if (missing) alert(missing + " ta video nomini olib bölmadi — qölda yozing.");
+        } catch (e) {
+            alert("Nomlarni olişda xatolik. Qölda yozing.");
+        }
+        titlesBtn.innerHTML = original;
+        titlesBtn.disabled = false;
+    }
+    titlesBtn.addEventListener('click', function () {
+        var any = rows().some(function (r) {
+            return !r.querySelector('.bv-title').value.trim() && kindOf(r.querySelector('.bv-url').value.trim());
+        });
+        if (!any) { alert("Nomi böş va havolasi bor qator yöq."); return; }
+        fetchTitles();
+    });
+
+    // Yuboriş: böş qatorlar hisobga olinmaydi; yarim töldirilganlar tekşiriladi
+    var submitted = false;
+    form.addEventListener('submit', function (e) {
+        if (submitted) { e.preventDefault(); return; }
+        var problems = [];
+        var filled = 0;
+        rows().forEach(function (r, i) {
+            var t = r.querySelector('.bv-title').value.trim();
+            var u = r.querySelector('.bv-url').value.trim();
+            if (!t && !u) return;
+            filled++;
+            if (!t) problems.push((i + 1) + "-qator: nom yöq");
+            if (!u) problems.push((i + 1) + "-qator: havola yöq");
+            else if (!kindOf(u)) problems.push((i + 1) + "-qator: YouTube yoki Vimeo havolasi emas");
+        });
+        if (!filled) problems.push("Kamida bitta video kiriting");
+        if (problems.length) {
+            e.preventDefault();
+            alert(problems.join('\n'));
+            return;
+        }
+        submitted = true;
+        var btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saqlanmoqda...';
+    });
+
+    refresh();
+})();
+</script>
+{% endblock %}
