@@ -398,24 +398,41 @@ def check_birthdays():
             pass
         return 0
 
+    from html import escape
+
     emojis = ['🎂', '🎉', '🎊', '🥳', '🎈', '🎁', '🌟', '✨', '💐', '🎇']
 
     tabriklar = [
-        "Tuğilgan kuningiz muborak bölsin! Soğlik, baxt va omad tilaymiz! 🎂✨",
-        "Tuğilgan kuningiz bilan! Hayotingiz doimo şodlik va muvaffaqiyatlarga töla bölsin! 🎉🌟",
-        "Tavallud ayyyomingiz muborak! Kelajakda yanada buyuk yutuqlarga erişişingizni tilaymiz! 🥳💫",
-        "Tuğilgan kuningiz muborak! Har bir kuningiz quvonç va ilhomga töla bölsin! 🎊🎈",
-        "Bayramingiz muborak! Bilim oliş yölida yanada katta muvaffaqiyatlar tilaymiz! 🎁🌟",
+        "Tuğilgan kuningiz muborak bölsin! Sizga mustahkam soğliq, çeksiz baxt "
+        "va har bir işingizda omad tilaymiz! 🎂✨",
+        "Hayotingiz doimo şodlik, iliqlik va yangi muvaffaqiyatlarga töla bölsin! "
+        "Orzularingiz albatta röyobga çiqsin! 🎉🌟",
+        "Tavallud ayyomingiz muborak! Bilim oliş yölida yanada baland çöqqilarni "
+        "zabt etişingizni tilaymiz! 🥳💫",
+        "Har bir kuningiz quvonç va ilhomga töla bölsin! Yangi yoşingiz sizga "
+        "faqat ezgulik va omad olib kelsin! 🎊🎈",
+        "Sizga bitmas-tuganmas ilhom, mustahkam iroda va porloq kelajak tilaymiz! "
+        "Eng katta orzularingiz uşalsin! 🎁🌟",
+        "Yangi yoşingiz yangi bilimlar, yangi döstlar va unutilmas yutuqlar bilan "
+        "tölsin! Doimo şunday quvnoq va izlanuvçan böling! 💐🚀",
+        "Kodlaringiz doimo xatosiz işlasin, loyihalaringiz esa hammani hayratda "
+        "qoldirsin! Tuğilgan kuningiz muborak! 💻🎂",
     ]
 
     count = 0
     for user in birthday_users:
         tabrik = random.choice(tabriklar)
-        yosh = ''
+        full_name = escape(user.full_name or user.username or '')
+        first_name = escape(user.first_name or '') or full_name
+
+        age = 0
         if user.birth_date:
             age = today.year - user.birth_date.year
-            if age > 0:
-                yosh = f"\n🎗 <b>{age} yoşga töldingiz!</b>"
+        # Har bir auditoriya uçun yoş qatori alohida: şaxsiy xabarda "siz",
+        # guruhda "u", adminlarga esa qisqa ma'lumot.
+        yosh_user = f"\n🎗 Bugun siz <b>{age} yoşga</b> töldingiz!" if age > 0 else ''
+        yosh_group = f"\n🎗 Bugun <b>{age} yoşga</b> töldi!" if age > 0 else ''
+        yosh_admin = f"\n🎗 Yoşi: {age}" if age > 0 else ''
 
         emoji_line = ' '.join(random.sample(emojis, 5))
 
@@ -423,10 +440,10 @@ def check_birthdays():
         user_text = (
             f"{emoji_line}\n\n"
             f"🎂 <b>Tuğilgan kuningiz muborak!</b>\n\n"
-            f"Hurmatli <b>{user.full_name}</b>!{yosh}\n\n"
-            f"🌸 {tabrik}\n\n"
+            f"Aziz <b>{full_name}</b>!{yosh_user}\n\n"
+            f"💐 {tabrik}\n\n"
             f"{emoji_line}\n\n"
-            f"💜 <i>IT Creative Academy jamoasi</i>"
+            f"💜 <i>Hurmat bilan, IT Creative Academy jamoasi</i>"
         )
         if user.telegram_id:
             notify_user(user.telegram_id, user_text)
@@ -434,9 +451,9 @@ def check_birthdays():
         # Adminlarga xabar
         admin_text = (
             f"🎂 <b>Bugun tuğilgan kun!</b>\n\n"
-            f"👤 <b>{user.full_name}</b>"
-            f" (@{user.username})\n"
-            f"📋 Rol: {user.get_role_display()}{yosh}\n\n"
+            f"👤 <b>{full_name}</b>"
+            f" (@{escape(user.username or '')})\n"
+            f"📋 Rol: {user.get_role_display()}{yosh_admin}\n\n"
             f"🎉 Tabrik xabari yuborildi!"
         )
         notify_admins(admin_text)
@@ -444,14 +461,14 @@ def check_birthdays():
         # Guruhga çiroyli tabrik
         group_text = (
             f"{emoji_line}\n\n"
-            f"🎂🎂🎂 <b>TUGA'LGAN KUN!</b> 🎂🎂🎂\n\n"
-            f"Bugun bizning a'zo\n"
-            f"🌟 <b>{user.full_name}</b> 🌟\n"
-            f"tuğilgan kunini nişonlamoqda!{yosh}\n\n"
-            f"🌸 {tabrik}\n\n"
+            f"🎂 <b>TUĞILGAN KUN MUBORAK!</b> 🎂\n\n"
+            f"Bugun jamoamizning qadrli a'zosi\n"
+            f"🌟 <b>{full_name}</b> 🌟\n"
+            f"tuğilgan kunini nişonlamoqda!{yosh_group}\n\n"
+            f"💐 Aziz {first_name}! {tabrik}\n\n"
+            f"🥳 Keling, barçamiz birgalikda tabriklaymiz!\n\n"
             f"{emoji_line}\n\n"
-            f"💜 <b>IT Creative Academy</b> jamoasi nomidan\n"
-            f"tabriklaymiz! 🥳🎊"
+            f"💜 <b>IT Creative Academy</b> jamoasi"
         )
         notify_group(group_text)
 

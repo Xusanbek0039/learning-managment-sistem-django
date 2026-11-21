@@ -11997,13 +11997,9 @@ def admin_user_block(request, pk):
     user.is_blocked = not user.is_blocked
     user.save(update_fields=['is_blocked'])
     
+    # Bloklaş / blokdan çiqariş umumiy guruhga e'lon qilinmaydi —
+    # xabar faqat foydalanuvçining öziga boradi.
     if user.is_blocked:
-        notify_group(
-            f"🚫 <b>Foydalanuvçi bloklandi!</b>\n\n"
-            f"👤 {user.full_name}\n"
-            f"📋 Role: {user.get_role_display()}\n"
-            f"🔒 Admin <b>{request.user.full_name}</b> tomonidan bloklandi."
-        )
         if user.telegram_id:
             notify_user(
                 user.telegram_id,
@@ -12014,12 +12010,6 @@ def admin_user_block(request, pk):
                 f"📞 Qöşimça ma'lumot uçun adminstratsiya bilan boğlaning."
             )
     else:
-        notify_group(
-            f"✅ <b>Foydalanuvçi blokdan çiqarildi!</b>\n\n"
-            f"👤 {user.full_name}\n"
-            f"📋 Role: {user.get_role_display()}\n"
-            f"🔓 Admin <b>{request.user.full_name}</b> tomonidan blokdan çiqarildi."
-        )
         if user.telegram_id:
             notify_user(
                 user.telegram_id,

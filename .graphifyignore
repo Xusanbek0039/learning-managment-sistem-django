@@ -1,0 +1,10 @@
+# graphify: build/vendor outputs — grafga kerak emas
+staticfiles/
+static/home/assets/
+*.min.js
+*.min.css
+*.map
+backup/
+__pycache__/
+.venv/
+graphify-out/
