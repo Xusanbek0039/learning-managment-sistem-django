@@ -8,7 +8,7 @@ from django.utils import timezone
 from accounts.models import CustomUser, UserSession
 
 from .forms import CommentForm
-from .models import Post, PostComment
+from .models import CommentLike, Post, PostComment, PostLike
 
 
 class CommentFormTests(TestCase):
@@ -83,3 +83,71 @@ class PostDetailCommentTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(PostComment.objects.exists())
         self.assertContains(response, "kamida ikki tuşunarli söz", html=False)
+
+
+@override_settings(PORTFOLIO_API_KEY='test-portfolio-key')
+class PostEngagementApiTests(TestCase):
+    def setUp(self):
+        self.author = CustomUser.objects.create_user(
+            username='teacher', password='test-password', phone='+998900000011',
+            first_name='Husan', last_name='Suyunov', role='teacher',
+        )
+        self.alice = CustomUser.objects.create_user(
+            username='alice', password='test-password', phone='+998900000012',
+            first_name='Ali', last_name='Valiyev', role='student',
+            photo='profiles/ali.jpg',
+        )
+        self.bob = CustomUser.objects.create_user(
+            username='bob', password='test-password', phone='+998900000013',
+            first_name='Zohida', last_name='Boriboyeva', role='student',
+        )
+        self.post = Post.objects.create(title='Test post', content='Matn', author=self.author)
+        PostLike.objects.create(post=self.post, user=self.alice)
+        PostLike.objects.create(post=self.post, user=self.bob)
+        self.comment = PostComment.objects.create(post=self.post, user=self.bob, content='Juda zo\'r post')
+        CommentLike.objects.create(comment=self.comment, user=self.alice)
+        self.url = reverse('blog_post_engagement', args=[self.post.token])
+
+    def get(self, url=None, key='test-portfolio-key'):
+        headers = {'HTTP_X_API_KEY': key} if key is not None else {}
+        return self.client.get(url or self.url, **headers)
+
+    def test_requires_api_key(self):
+        self.assertEqual(self.get(key=None).status_code, 401)
+        self.assertEqual(self.get(key='wrong').status_code, 401)
+        self.assertEqual(self.get(key='kalit-ş').status_code, 401)
+
+    @override_settings(PORTFOLIO_API_KEY='')
+    def test_closed_when_key_not_configured(self):
+        self.assertEqual(self.get(key='').status_code, 401)
+
+    def test_unpublished_or_missing_post_is_404(self):
+        self.post.is_published = False
+        self.post.save(update_fields=['is_published'])
+        self.assertEqual(self.get().status_code, 404)
+        self.assertEqual(self.get(reverse('blog_post_engagement', args=['nope'])).status_code, 404)
+
+    def test_returns_likers_and_comments_without_private_fields(self):
+        response = self.get()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        data = response.json()
+        self.assertEqual(data['likes_count'], 2)
+        self.assertEqual(
+            [p['name'] for p in data['likers']], ['Zohida Boriboyeva', 'Ali Valiyev'],
+        )
+        ali = data['likers'][1]
+        self.assertEqual(ali['initials'], 'AV')
+        self.assertTrue(ali['photo'].endswith('/media/profiles/ali.jpg'))
+        self.assertIsNone(data['likers'][0]['photo'])
+
+        self.assertEqual(data['comments_count'], 1)
+        comment = data['comments'][0]
+        self.assertEqual(comment['text'], "Juda zo'r post")
+        self.assertEqual(comment['author']['name'], 'Zohida Boriboyeva')
+        self.assertEqual(comment['likes'], 1)
+
+        body = response.content.decode()
+        for private in ('+99890', 'alice', 'bob', 'password'):
+            self.assertNotIn(private, body)

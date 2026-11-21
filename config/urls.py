@@ -4,6 +4,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.urls import re_path
 
+from blog.api import post_engagement
+
 from . import pwa
 from .views import robots_txt, security_txt, sitemap_xml, serve_media
 
@@ -19,6 +21,9 @@ urlpatterns = [
     path('sw.js', pwa.service_worker, name='pwa_service_worker'),
     path('.well-known/assetlinks.json', pwa.assetlinks, name='assetlinks'),
     path('api/v1/', include('api.urls')),
+    # husanbek-coder.uz portfolio: post like/izohlari (X-API-Key bilan)
+    path('api/public/blog/posts/<str:token>/engagement/', post_engagement,
+         name='blog_post_engagement'),
     path('quiz/', include('quiz.page_urls')),
     path('video-quiz/', include('video_quiz.urls')),
     path('kurslarim/', include('kurslarim.urls')),

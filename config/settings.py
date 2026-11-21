@@ -62,6 +62,9 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 # Video davomiyligini SERVER tomonda aniqlaş uçun (anti-cheat asosi). Böş
 # bölsa zaxira manbalar sinaladi; ular ham işlamasa admin qölda kiritadi.
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "")
+# husanbek-coder.uz portfolio bloglarga like/izohlarni şu kalit bilan oladi
+# (X-API-Key sarlavhasi). Böş bölsa API yopiq. blog/api.py
+PORTFOLIO_API_KEY = os.getenv("PORTFOLIO_API_KEY", "").strip()
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
