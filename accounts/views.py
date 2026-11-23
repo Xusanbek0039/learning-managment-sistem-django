@@ -11384,25 +11384,29 @@ def admin_add_student_to_course(request, profession_pk):
 
 @login_required
 def admin_users(request):
+    """Admin: Foydalanuvçilar röyxati — tezkor tablar, filtrlar, saralaş,
+    ommaviy amallar va AI boşqaruvçi (filtr mantiqi: users_admin.py)."""
     if not request.user.is_admin:
         return redirect('home')
-    
-    search_query = request.GET.get('q', '').strip()
-    role_filter = request.GET.get('role', '')
-    profession_filter = request.GET.get('profession', '')
-    status_filter = request.GET.get('status', '')
-    group_filter = request.GET.get('group', '')
-    payment_filter = request.GET.get('payment', '')
-    dob_filter = request.GET.get('dob', '')
-    sort_by = request.GET.get('sort', '')
 
     from django.db.models import Exists, OuterRef, Prefetch
     from .models import StudyGroup, StudentBalance
+    from . import users_admin as ua
+    from .users_ai import ai_available as _users_ai_available
+
+    params = request.GET
+    sort_by = params.get('sort', '') if params.get('sort', '') in ua.SORT_LABELS else ''
+    try:
+        per_page = int(params.get('per_page') or 25)
+    except ValueError:
+        per_page = 25
+    if per_page not in ua.PER_PAGE_CHOICES:
+        per_page = 25
 
     users = CustomUser.objects.only(
-        'id', 'username', 'first_name', 'last_name', 'phone', 'photo',
+        'id', 'username', 'first_name', 'last_name', 'phone', 'photo', 'email',
         'role', 'is_blocked', 'is_finished', 'is_premium', 'last_activity', 'date_joined',
-        'is_superuser', 'student_id', 'birth_date', 'gender',
+        'is_superuser', 'student_id', 'birth_date', 'gender', 'telegram_id', 'profession_id',
     ).prefetch_related(
         # Röyxatda har bir öquvçining guruh(lar)ini körsatiş uçun
         Prefetch('study_groups', queryset=StudyGroup.objects.only('id', 'name', 'color'))
@@ -11412,96 +11416,173 @@ def admin_users(request):
             StudentBalance.objects.filter(user_id=OuterRef('pk'), is_contract=True)
         )
     )
+    users = ua.apply_sort(ua.filter_users(users, params), sort_by)
 
-    if search_query:
-        users = users.filter(
-            Q(first_name__icontains=search_query) |
-            Q(last_name__icontains=search_query) |
-            Q(username__icontains=search_query) |
-            Q(phone__icontains=search_query) |
-            Q(student_id__icontains=search_query)
-        )
+    paginator = Paginator(users, per_page)
+    page_obj = paginator.get_page(params.get('page'))
+    total_count = paginator.count
 
-    if role_filter:
-        users = users.filter(role=role_filter)
-    if profession_filter:
-        users = users.filter(profession_id=profession_filter)
-    if status_filter == 'blocked':
-        users = users.filter(is_blocked=True)
-    elif status_filter == 'active':
-        users = users.filter(is_blocked=False)
-    if group_filter == 'none':
-        # Heç qanday guruhga biriktirilmagan öquvçilar
-        users = users.filter(role='student', study_groups__isnull=True)
-    elif group_filter:
-        # Guruh a'zolari (öquvçilar) böyiça filtrlaş — StudyGroup.students M2M
-        users = users.filter(study_groups__id=group_filter).distinct()
-    if payment_filter == 'contract':
-        users = users.filter(has_contract=True)
-    elif payment_filter == 'balance':
-        users = users.filter(role='student', has_contract=False)
-    if dob_filter == 'missing':
-        users = users.filter(birth_date__isnull=True)
-    elif dob_filter == 'has':
-        users = users.filter(birth_date__isnull=False)
+    professions = Profession.objects.only('id', 'name').order_by('name')
+    groups = list(StudyGroup.objects.select_related('profession').only(
+        'id', 'name', 'color', 'profession__name'
+    ).order_by('profession__name', 'name'))
 
-    if sort_by == 'name':
-        users = users.order_by('first_name', 'last_name')
-    elif sort_by == 'name_desc':
-        users = users.order_by('-first_name', '-last_name')
-    elif sort_by == 'newest':
-        users = users.order_by('-date_joined')
-    elif sort_by == 'oldest':
-        users = users.order_by('date_joined')
-    elif sort_by == 'activity':
-        users = users.order_by('-last_activity')
-    else:
-        users = users.order_by('-date_joined')
-    
-    total_count = users.count()
-    user_stats = CustomUser.objects.aggregate(
-        students_count=Count('id', filter=Q(role='student')),
-        teachers_count=Count('id', filter=Q(role='teacher')),
-        blocked_count=Count('id', filter=Q(is_blocked=True)),
-        contract_count=Count('id', filter=Q(student_balance__is_contract=True)),
-        dob_missing_count=Count('id', filter=Q(role='student', birth_date__isnull=True)),
-    )
-    professions = Profession.objects.only('id', 'name')
-    groups = StudyGroup.objects.select_related('profession').only(
-        'id', 'name', 'profession__name'
-    ).order_by('profession__name', 'name')
+    counts = ua.segment_counts()
 
-    paginator = Paginator(users, 25)
-    page = request.GET.get('page')
-    users = paginator.get_page(page)
+    def g(key):
+        return (params.get(key) or '').strip()
 
-    active_filters = sum([
-        bool(role_filter),
-        bool(profession_filter),
-        bool(status_filter),
-        bool(group_filter),
-        bool(payment_filter),
-        bool(dob_filter),
-    ])
+    # Rol tablari (bitta tanlanadi)
+    role_tabs = []
+    for key, label, icon, count in (
+        ('', "Barçasi", 'bi-people-fill', counts['all']),
+        ('student', "Öquvçilar", 'bi-mortarboard-fill', counts['students']),
+        ('teacher', "Öqituvçilar", 'bi-person-workspace', counts['teachers']),
+        ('staff', "Xodimlar", 'bi-shield-fill-check', counts['staff']),
+    ):
+        role_tabs.append({
+            'label': label, 'icon': icon, 'count': count,
+            'active': g('role') == key or (key == 'staff' and g('role') in ('admin', 'assistant_admin')),
+            'url': '?' + ua.query_string(params, role=key or None),
+        })
 
-    from .users_ai import ai_available as _users_ai_available
+    # Aqlli tezkor filtrlar (yoqiş/öçiriş)
+    smart = []
+    for param, value, label, icon, tone, count in (
+        ('flag', 'online', "Onlayn", 'bi-broadcast', 'green', counts['online']),
+        ('flag', 'new', "Yangi (7 kun)", 'bi-stars', 'blue', counts['new']),
+        ('status', 'blocked', "Bloklangan", 'bi-shield-lock-fill', 'red', counts['blocked']),
+        ('flag', 'inactive', "Faol emas 30+ kun", 'bi-moon-stars-fill', 'slate', counts['inactive']),
+        ('group', 'none', "Guruhsiz", 'bi-person-dash-fill', 'amber', counts['no_group']),
+        ('payment', 'contract', "Şartnoma", 'bi-file-earmark-text-fill', 'amber', counts['contract']),
+        ('dob', 'missing', "Tuğilgan sana yöq", 'bi-calendar-x-fill', 'red', counts['dob_missing']),
+        ('flag', 'finished', "Tugatgan", 'bi-mortarboard', 'green', counts['finished']),
+        ('flag', 'premium', "Premium", 'bi-patch-check-fill', 'violet', counts['premium']),
+    ):
+        active = g(param) == value
+        smart.append({
+            'label': label, 'icon': icon, 'tone': tone, 'count': count, 'active': active,
+            'url': '?' + ua.query_string(params, **{param: None if active else value}),
+        })
+
+    groups_by_id = {str(x.id): x.name for x in groups}
+    professions_by_id = {str(p.id): p.name for p in professions}
+    active_chips = [
+        {'label': label, 'url': '?' + ua.query_string(params, **{key: None})}
+        for key, label in ua.describe_filters(params, groups_by_id, professions_by_id)
+    ]
+    active_filters = sum(1 for key in ('role', 'profession', 'status', 'group', 'payment', 'dob', 'flag') if g(key))
+
+    sort_links = {
+        key: '?' + ua.query_string(params, sort=key)
+        for key in ('name', 'name_desc', 'activity', 'activity_asc', 'newest', 'oldest', 'sid')
+    }
 
     return render(request, 'accounts/admin/users.html', {
-        'users': users,
+        'users': page_obj,
+        'page_obj': page_obj,
         'professions': professions,
         'groups': groups,
-        'search_query': search_query,
-        'role_filter': role_filter,
-        'profession_filter': profession_filter,
-        'status_filter': status_filter,
-        'group_filter': group_filter,
-        'payment_filter': payment_filter,
-        'dob_filter': dob_filter,
+        'search_query': g('q'),
+        'role_filter': g('role'),
+        'profession_filter': g('profession'),
+        'status_filter': g('status'),
+        'group_filter': g('group'),
+        'payment_filter': g('payment'),
+        'dob_filter': g('dob'),
+        'flag_filter': g('flag'),
         'sort_by': sort_by,
+        'sort_labels': ua.SORT_LABELS,
+        'sort_links': sort_links,
+        'per_page': per_page,
+        'per_page_choices': ua.PER_PAGE_CHOICES,
         'total_count': total_count,
+        'counts': counts,
+        'role_tabs': role_tabs,
+        'smart_filters': smart,
+        'active_chips': active_chips,
         'active_filters': active_filters,
+        'has_any_filter': bool(active_chips),
+        'current_qs': ua.query_string(params),
+        'filter_qs': ua.query_string(params, drop=('page', 'sort', 'per_page')),
+        'bulk_actions': ua.BULK_ACTIONS,
         'ai_available': _users_ai_available(),
-        **user_stats,
+        # Eski kalitlar (boşqa şablonlar/testlar uçun)
+        'students_count': counts['students'],
+        'teachers_count': counts['teachers'],
+        'blocked_count': counts['blocked'],
+        'contract_count': counts['contract'],
+        'dob_missing_count': counts['dob_missing'],
+    })
+
+
+@login_required
+@require_POST
+def admin_users_bulk(request):
+    """Admin: tanlangan (yoki filtrga mos BARÇA) foydalanuvçilar ustida
+    ommaviy amal. Javob JSON: {'ok', 'message', 'done', 'skipped'}.
+
+    POST: action, ids="1,2,3" YOKI all_matching=1 + filtr parametrlari,
+          group (add_group/remove_group uçun), notify=0|1, preview=1 (faqat sanaş).
+    """
+    if not request.user.is_admin:
+        return JsonResponse({'ok': False, 'message': "Ruxsat yöq."}, status=403)
+
+    from .models import StudyGroup
+    from . import users_admin as ua
+
+    action = (request.POST.get('action') or '').strip()
+    if action not in ua.BULK_ACTIONS:
+        return JsonResponse({'ok': False, 'message': "Noma'lum amal."}, status=400)
+
+    if request.POST.get('all_matching') == '1':
+        qs = ua.filter_users(CustomUser.objects.all(), request.POST)
+        ids = list(qs.values_list('pk', flat=True)[:ua.BULK_LIMIT])
+    else:
+        ids = ua.parse_ids(request.POST.get('ids'))
+    if not ids:
+        return JsonResponse({'ok': False, 'message': "Heç kim tanlanmagan."}, status=400)
+
+    group = None
+    if action in ('add_group', 'remove_group'):
+        gid = (request.POST.get('group') or '').strip()
+        group = StudyGroup.objects.filter(pk=int(gid)).first() if gid.isdigit() else None
+        if group is None:
+            return JsonResponse({'ok': False, 'message': "Guruhni tanlang."}, status=400)
+
+    if request.POST.get('preview') == '1':
+        info = ua.preview_bulk(action, ids, group)
+        return JsonResponse({'ok': True, 'count': info['count'], 'selected': len(ids),
+                             'samples': info['samples']})
+
+    with transaction.atomic():
+        result = ua.run_bulk(action, ids, group=group, notify=request.POST.get('notify', '1') == '1')
+
+    label = ua.BULK_ACTIONS[action]
+    if group is not None:
+        label = f"{label}: {group.name}"
+    if result['done']:
+        message = f"✅ {label} — {result['done']} ta foydalanuvçi."
+        if result['skipped']:
+            message += f" {result['skipped']} tasi ötkazib yuborildi (allaqaçon şu holatda yoki amalga mos emas)."
+    else:
+        message = f"ℹ️ {label}: özgariş yöq — tanlanganlar allaqaçon şu holatda yoki amalga mos emas."
+    return JsonResponse({'ok': True, 'message': message, **result})
+
+
+@login_required
+def admin_user_quick(request, pk):
+    """Admin: foydalanuvçi tez körish paneli (drawer) — HTML parça."""
+    if not request.user.is_admin:
+        return HttpResponse(status=403)
+    from .models import StudentBalance
+    u = get_object_or_404(CustomUser.objects.select_related('profession'), pk=pk)
+    groups = list(u.study_groups.select_related('teacher', 'profession').all()[:8])
+    balance = StudentBalance.objects.filter(user_id=u.pk).first()
+    return render(request, 'accounts/admin/includes/user_quick.html', {
+        'u': u,
+        'groups': groups,
+        'balance': balance,
     })
 
 
@@ -11551,6 +11632,10 @@ def admin_export_students(request):
         'id', 'name', 'profession__name'
     ).order_by('profession__name', 'name')
     selected_group = (request.GET.get('group', '') or request.POST.get('group', '')).strip()
+    # Foydalanuvçilar sahifasida checkbox bilan belgilanganlar (?ids=1,2,3)
+    from .users_admin import parse_ids
+    selected_ids = parse_ids(request.GET.get('ids') or request.POST.get('ids') or '')
+    ids_ctx = {'selected_ids_csv': ','.join(map(str, selected_ids)), 'selected_ids_count': len(selected_ids)}
 
     if request.method == 'POST':
         selected_fields = request.POST.getlist('fields')
@@ -11560,6 +11645,7 @@ def admin_export_students(request):
                 'export_fields': EXPORT_FIELDS,
                 'groups': groups,
                 'selected_group': selected_group,
+                **ids_ctx,
             })
 
         # Filter: only valid fields
@@ -11568,18 +11654,21 @@ def admin_export_students(request):
             messages.error(request, "Notöğri maydonlar tanlandi!")
             return redirect('admin_export_students')
 
-        return _generate_students_excel(valid_fields, EXPORT_FIELDS, group_id=selected_group or None)
+        return _generate_students_excel(valid_fields, EXPORT_FIELDS, group_id=selected_group or None,
+                                        user_ids=selected_ids or None)
 
     return render(request, 'accounts/admin/export_students.html', {
         'export_fields': EXPORT_FIELDS,
         'groups': groups,
         'selected_group': selected_group,
+        **ids_ctx,
     })
 
 
-def _generate_students_excel(selected_fields, field_labels, group_id=None):
+def _generate_students_excel(selected_fields, field_labels, group_id=None, user_ids=None):
     """Tanlangan maydonlar asosida Excel fayl yaratiş.
 
+    ``user_ids`` berilsa — aynan şu foydalanuvçilar (rolidan qat'i nazar);
     ``group_id`` berilsa — faqat öşa guruh (StudyGroup) a'zolari eksport
     qilinadi; aks holda barça öquvçilar."""
     import openpyxl
@@ -11588,8 +11677,11 @@ def _generate_students_excel(selected_fields, field_labels, group_id=None):
     from django.http import HttpResponse
 
     # Query students
-    students = CustomUser.objects.filter(role='student').select_related('profession').order_by('first_name', 'last_name')
-    if group_id:
+    if user_ids:
+        students = CustomUser.objects.filter(pk__in=user_ids).select_related('profession').order_by('first_name', 'last_name')
+    else:
+        students = CustomUser.objects.filter(role='student').select_related('profession').order_by('first_name', 'last_name')
+    if group_id and not user_ids:
         students = students.filter(study_groups__id=group_id).distinct()
     
     wb = openpyxl.Workbook()
@@ -17964,11 +18056,27 @@ def admin_users_ai(request):
     AJAX endpoint (POST).
 
     OpenAI kaliti bölsa function-calling agent işlaydi, bölmasa offline
-    qoidaviy yordamçi. Javob: {'answer', 'links', 'mode', 'tools_used', 'ok'}."""
+    qoidaviy yordamçi. Javob: {'answer', 'links', 'mode', 'tools_used',
+    'pending', 'refresh', 'ok'}.
+
+    POST: question, history (JSON), selected="1,2,3" (sahifada belgilanganlar),
+          page_qs (sahifadagi joriy filtrlar querystring'i).
+          confirm_token (+ notify) — AI tayyorlagan ommaviy amalni tasdiqlaş."""
     if not request.user.is_admin:
         return JsonResponse({'ok': False, 'answer': "Ruxsat yöq.", 'links': []}, status=403)
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'answer': "Faqat POST sörovi qabul qilinadi.", 'links': []}, status=405)
+
+    confirm_token = (request.POST.get('confirm_token') or '').strip()
+    if confirm_token:
+        from .users_ai import execute_pending
+        try:
+            result = execute_pending(confirm_token, request.user,
+                                     notify=request.POST.get('notify', '1') == '1')
+        except Exception as e:
+            return JsonResponse({'ok': False, 'answer': "⚠️ " + safe_error(e, 'admin_users_ai_confirm'),
+                                 'links': []}, status=500)
+        return JsonResponse(result)
 
     question = (request.POST.get('question') or '').strip()[:600]
     if len(question) < 3:
@@ -17993,9 +18101,23 @@ def admin_users_ai(request):
         }, status=429)
     cache.set(rl_key, used + 1, 3600)
 
+    from django.http import QueryDict
     from .users_ai import analyze_users
+    from . import users_admin as ua
+    page_qd = QueryDict((request.POST.get('page_qs') or '')[:2000])
+    page_params = {k: page_qd.get(k) for k in page_qd.keys() if k in ua.FILTER_KEYS}
+    selected_ids = request.POST.get('selected') or ''
+    if request.POST.get('all_matching') == '1':
+        # "Filtrga mos barçasi" tanlangan — IDlarni server özi hisoblaydi
+        selected_ids = list(ua.filter_users(CustomUser.objects.all(), page_params)
+                            .values_list('pk', flat=True)[:ua.BULK_LIMIT])
     try:
-        result = analyze_users(question, history)
+        result = analyze_users(
+            question, history,
+            admin=request.user,
+            selected_ids=selected_ids,
+            page_params=page_params,
+        )
     except Exception as e:
         return JsonResponse({
             'ok': False,

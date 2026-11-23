@@ -1,0 +1,118 @@
+{# Admin › Foydalanuvçilar — tez körish paneli (drawer) içidagi HTML parça. #}
+<div class="uq" data-user-id="{{ u.pk }}">
+    <div class="uq-hero">
+        <div class="uq-ava-wrap">
+            {% if u.photo %}
+            <img src="{{ u.photo.url }}" class="uq-ava" alt="">
+            {% else %}
+            <div class="uq-ava uq-ava-ph">{{ u.get_initials|default:"?" }}</div>
+            {% endif %}
+            {% if u.is_online %}<span class="uq-online" title="Hozir onlayn"></span>{% endif %}
+        </div>
+        <div class="uq-hero-main">
+            <div class="uq-name">
+                {{ u.full_name|default:u.username }}
+                {% if u.is_premium %}<i class="bi bi-patch-check-fill uq-prem" title="Premium"></i>{% endif %}
+            </div>
+            <div class="uq-sub">
+                <span>@{{ u.username }}</span>
+                {% if u.student_id %}<span class="au-sid">#{{ u.student_id }}</span>{% endif %}
+            </div>
+            <div class="uq-badges">
+                <span class="au-role {% if u.role == 'admin' %}r-admin{% elif u.role == 'assistant_admin' %}r-assistant{% elif u.role == 'teacher' %}r-teacher{% else %}r-student{% endif %}">{{ u.get_role_display }}</span>
+                {% if u.is_blocked %}
+                <span class="au-pill p-red"><i class="bi bi-shield-lock-fill"></i>Bloklangan</span>
+                {% else %}
+                <span class="au-pill p-green"><i class="bi bi-check-circle-fill"></i>Faol</span>
+                {% endif %}
+                {% if u.is_finished %}<span class="au-pill p-green"><i class="bi bi-mortarboard-fill"></i>Tugatgan</span>{% endif %}
+                {% if u.is_online %}<span class="au-pill p-green"><i class="bi bi-broadcast"></i>Onlayn</span>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="uq-actions">
+        <a href="{% url 'admin_user_view' u.pk %}" class="uq-btn"><i class="bi bi-person-lines-fill"></i>Profil</a>
+        <a href="{% url 'admin_user_edit' u.pk %}" class="uq-btn"><i class="bi bi-pencil-square"></i>Tahrirlaş</a>
+        {% if u.role == 'student' %}
+        <a href="{% url 'user_statistics' u.pk %}" class="uq-btn"><i class="bi bi-bar-chart-line"></i>Statistika</a>
+        {% endif %}
+        <a href="{% url 'admin_user_devices' u.pk %}" class="uq-btn"><i class="bi bi-phone"></i>Qurilmalar</a>
+        {% if u.role != 'admin' %}
+        <button type="button" class="uq-btn {% if u.is_blocked %}uq-btn-green{% else %}uq-btn-red{% endif %} js-quick-bulk"
+                data-action="{% if u.is_blocked %}unblock{% else %}block{% endif %}" data-id="{{ u.pk }}"
+                data-label="{% if u.is_blocked %}blokdan çiqarilsinmi{% else %}bloklansinmi{% endif %}">
+            <i class="bi bi-{% if u.is_blocked %}unlock{% else %}lock{% endif %}"></i>{% if u.is_blocked %}Blokdan çiqariş{% else %}Bloklaş{% endif %}
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="uq-section">
+        <div class="uq-title"><i class="bi bi-person-vcard"></i>Aloqa</div>
+        <dl class="uq-dl">
+            <dt>Telefon</dt>
+            <dd>{% if u.phone %}<span class="uq-copy" data-copy="{{ u.phone }}" title="Nusxa oliş">{{ u.phone }} <i class="bi bi-copy"></i></span>{% else %}—{% endif %}</dd>
+            {% if u.parent_phone %}
+            <dt>Ota-ona tel.</dt>
+            <dd><span class="uq-copy" data-copy="{{ u.parent_phone }}" title="Nusxa oliş">{{ u.parent_phone }} <i class="bi bi-copy"></i></span></dd>
+            {% endif %}
+            <dt>Email</dt><dd>{{ u.email|default:"—" }}</dd>
+            <dt>Telegram</dt>
+            <dd>{% if u.telegram_username %}@{{ u.telegram_username }}{% elif u.telegram_id %}<i class="bi bi-telegram"></i> ulangan{% else %}<span class="uq-muted">ulanmagan</span>{% endif %}</dd>
+        </dl>
+    </div>
+
+    <div class="uq-section">
+        <div class="uq-title"><i class="bi bi-info-circle"></i>Şaxsiy ma'lumot</div>
+        <dl class="uq-dl">
+            <dt>Tuğilgan sana</dt>
+            <dd>{% if u.birth_date %}{{ u.birth_date|date:"d.m.Y" }}{% if u.age is not None %} · {{ u.age }} yoş{% endif %}{% else %}<span class="uq-warn">kiritilmagan</span>{% endif %}</dd>
+            <dt>Jinsi</dt><dd>{{ u.get_gender_display|default:"—" }}</dd>
+            {% if u.address %}<dt>Manzil</dt><dd>{{ u.address }}</dd>{% endif %}
+            <dt>Profil</dt><dd>{% if u.is_profile_completed %}<span class="uq-ok">töldirilgan</span>{% else %}<span class="uq-warn">töliq emas</span>{% endif %}</dd>
+        </dl>
+    </div>
+
+    <div class="uq-section">
+        <div class="uq-title"><i class="bi bi-mortarboard"></i>Öqiş</div>
+        <dl class="uq-dl">
+            <dt>Yönaliş</dt><dd>{{ u.profession.name|default:"—" }}</dd>
+            <dt>Guruhlar</dt>
+            <dd>
+                {% for g in groups %}
+                {% with c=g.color|default:'#6366f1' %}
+                <span class="au-group-badge" style="background:{{ c }}1a;color:{{ c }};border:1px solid {{ c }}45;">
+                    <i class="bi bi-people-fill"></i>{{ g.name }}{% if g.teacher %} · {{ g.teacher.full_name }}{% endif %}
+                </span>
+                {% endwith %}
+                {% empty %}
+                <span class="uq-muted">{% if u.role == 'student' %}guruhsiz{% else %}—{% endif %}</span>
+                {% endfor %}
+            </dd>
+            <dt>Coin / Streak</dt><dd>🪙 {{ u.coins }} · 🔥 {{ u.streak_days }} kun</dd>
+        </dl>
+    </div>
+
+    {% if balance %}
+    <div class="uq-section">
+        <div class="uq-title"><i class="bi bi-wallet2"></i>Tölov</div>
+        <dl class="uq-dl">
+            {% if balance.is_contract %}
+            <dt>Turi</dt><dd><span class="au-contract-badge"><i class="bi bi-file-earmark-text-fill"></i>Şartnoma{% if balance.contract_name %}: {{ balance.contract_name }}{% endif %}</span></dd>
+            {% else %}
+            <dt>Balans</dt><dd><b>{{ balance.formatted }}</b></dd>
+            <dt>Keyingi tölov</dt><dd>{{ balance.next_payment_date|date:"d.m.Y"|default:"—" }}</dd>
+            {% endif %}
+        </dl>
+    </div>
+    {% endif %}
+
+    <div class="uq-section">
+        <div class="uq-title"><i class="bi bi-clock-history"></i>Faollik</div>
+        <dl class="uq-dl">
+            <dt>Qöşilgan</dt><dd>{{ u.date_joined|date:"d.m.Y H:i" }}</dd>
+            <dt>Oxirgi faollik</dt><dd>{% if u.last_activity %}{{ u.last_activity|date:"d.m.Y H:i" }} <span class="uq-muted">({{ u.last_activity|timesince }} oldin)</span>{% else %}<span class="uq-muted">heç qaçon</span>{% endif %}</dd>
+            <dt>Jami onlayn</dt><dd>{{ u.total_online_time }} daqiqa</dd>
+        </dl>
+    </div>
+</div>

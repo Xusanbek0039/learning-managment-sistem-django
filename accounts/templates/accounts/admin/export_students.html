@@ -103,8 +103,19 @@
 
     <form method="post">
         {% csrf_token %}
+        {% if selected_ids_count %}
+        <input type="hidden" name="ids" value="{{ selected_ids_csv }}">
+        <div class="alert alert-info d-flex align-items-center gap-2 mb-3" style="border-radius: 12px;">
+            <i class="bi bi-check2-square fs-5"></i>
+            <div>
+                <b>{{ selected_ids_count }} ta belgilangan foydalanuvçi</b> eksport qilinadi
+                (Foydalanuvçilar sahifasida tanlanganlar).
+                <a href="{% url 'admin_export_students' %}" class="ms-1">Barçasini eksport qiliş</a>
+            </div>
+        </div>
+        {% endif %}
 
-        <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;">
+        <div class="card border-0 shadow-sm mb-3" style="border-radius: 12px;{% if selected_ids_count %} display:none;{% endif %}">
             <div class="card-body p-4">
                 <h5 class="mb-3"><i class="bi bi-people-fill me-2"></i> Guruh böyiça (ixtiyoriy)</h5>
                 <select name="group" class="form-select" style="max-width: 460px;">

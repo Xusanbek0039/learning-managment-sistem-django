@@ -4,1018 +4,687 @@
 
 {% block admin_content %}
 <style>
-/* ==== Scoped styles: .au-page ==== */
-.au-page {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 1.25rem 1rem 3rem;
-    --au-primary: #6366f1;
-    --au-primary-dark: #4f46e5;
-    --au-success: #10b981;
-    --au-warning: #f59e0b;
-    --au-danger: #ef4444;
-    --au-info: #0ea5e9;
-    --au-border: var(--border-color, #e5e7eb);
-    --au-card: var(--card-bg, #ffffff);
-    --au-bg: var(--bg-color, #f8fafc);
-    --au-text: var(--text-color, #111827);
-    --au-muted: var(--bs-secondary-color, #6b7280);
+/* ==== Admin › Foydalanuvçilar ==== */
+/* Özgaruvçilar :root da — modal/drawer'lar .au-page dan taşqarida joylaşgan */
+:root {
+    --au-primary: #6366f1; --au-primary-2: #4f46e5;
+    --au-green: #10b981; --au-red: #ef4444; --au-amber: #f59e0b; --au-blue: #0ea5e9; --au-violet: #8b5cf6; --au-slate: #64748b;
+    --au-card: #ffffff; --au-text: #111827; --au-muted: #6b7280;
+    --au-border: #e6e8f0; --au-soft: #f6f7fb; --au-hover: #f8f9ff;
+    --au-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.05);
+}
+[data-bs-theme="dark"] {
+    --au-card: #1a1a2e; --au-text: #f1f5f9; --au-muted: #9ca3af;
+    --au-border: #2d2d44; --au-soft: #222238; --au-hover: #24243c;
+    --au-shadow: 0 4px 18px rgba(0,0,0,.35);
+}
+.au-page { max-width: 1280px; margin: 0 auto; padding: 1.1rem 1rem 2rem; color: var(--au-text); }
+.au-page *:focus-visible { outline: 2px solid var(--au-primary); outline-offset: 2px; }
+.au-page kbd {
+    font-size: .66rem; padding: .05rem .35rem; border-radius: 5px; font-family: inherit; font-weight: 700;
+    background: rgba(255,255,255,.22); color: inherit; border: 1px solid rgba(255,255,255,.3); box-shadow: none;
 }
 
-/* ===== Hero Header ===== */
-.au-hero {
-    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
-    border-radius: 20px;
-    padding: 1.5rem 1.75rem;
-    color: #fff;
-    margin-bottom: 1.25rem;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 8px 30px rgba(99,102,241,0.25);
-}
-.au-hero::before {
-    content: ""; position: absolute; inset: 0;
-    background: radial-gradient(circle at 90% 20%, rgba(255,255,255,0.15), transparent 40%);
-    pointer-events: none;
-}
-.au-hero-top {
-    display: flex; justify-content: space-between; align-items: flex-start;
-    gap: 1rem; flex-wrap: wrap; position: relative;
-}
-.au-hero-title {
-    font-size: 1.65rem; font-weight: 800; margin: 0;
-    display: flex; align-items: center; gap: 0.65rem;
-}
-.au-hero-title i {
-    background: rgba(255,255,255,0.2);
-    width: 42px; height: 42px; border-radius: 12px;
-    display: inline-flex; align-items: center; justify-content: center;
-    backdrop-filter: blur(10px);
-}
-.au-hero-sub {
-    margin: 0.35rem 0 0; opacity: 0.9; font-size: 0.92rem;
-}
-
-/* Action menu */
-.au-actions-menu { position: relative; }
-.au-actions-btn {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    padding: 0.6rem 1.1rem; border-radius: 12px;
-    background: rgba(255,255,255,0.2);
-    backdrop-filter: blur(10px);
-    color: #fff; font-weight: 700; font-size: 0.9rem;
-    border: 1px solid rgba(255,255,255,0.25);
-    cursor: pointer; transition: all 0.2s;
-}
-.au-actions-btn:hover { background: rgba(255,255,255,0.3); color: #fff; }
-.au-actions-dropdown {
-    position: absolute; right: 0; top: calc(100% + 8px);
-    background: var(--au-card); color: var(--au-text);
-    border: 1px solid var(--au-border); border-radius: 14px;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.15);
-    min-width: 260px; padding: 0.4rem;
-    display: none; z-index: 20;
-}
-.au-actions-dropdown.au-open { display: block; }
-.au-actions-dropdown a {
-    display: flex; align-items: center; gap: 0.7rem;
-    padding: 0.7rem 0.85rem; border-radius: 10px;
-    color: var(--au-text); text-decoration: none;
-    font-size: 0.88rem; font-weight: 600;
-    transition: background 0.15s;
-}
-.au-actions-dropdown a:hover { background: var(--au-bg); }
-.au-actions-dropdown a i {
-    width: 32px; height: 32px; border-radius: 9px;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 0.95rem; flex-shrink: 0;
-}
-.au-actions-dropdown a .ai-excel { background: rgba(16,185,129,0.12); color: #059669; }
-.au-actions-dropdown a .ai-teacher { background: rgba(99,102,241,0.12); color: #4f46e5; }
-.au-actions-dropdown a .ai-assist { background: rgba(245,158,11,0.12); color: #d97706; }
-.au-actions-dropdown a .ai-panel { background: rgba(139,92,246,0.12); color: #7c3aed; }
-
-/* ===== Stats Grid ===== */
-.au-stats {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-    gap: 0.75rem; margin-top: 1.25rem; position: relative;
-}
-.au-stat {
-    background: rgba(255,255,255,0.14);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 14px;
-    padding: 0.85rem 1rem;
-    display: flex; align-items: center; gap: 0.75rem;
-}
-.au-stat-icon {
-    width: 40px; height: 40px; border-radius: 11px;
-    background: rgba(255,255,255,0.22);
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 1.1rem;
-}
-.au-stat-val { font-size: 1.35rem; font-weight: 800; line-height: 1; }
-.au-stat-lbl { font-size: 0.75rem; opacity: 0.85; margin-top: 0.2rem; }
-
-/* ===== Toolbar (search + filter) ===== */
-.au-toolbar {
-    background: var(--au-card);
-    border: 1px solid var(--au-border);
-    border-radius: 16px;
-    padding: 1rem;
-    margin-bottom: 1rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-}
-.au-toolbar-row {
-    display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;
-}
-
-.au-search {
-    flex: 1; min-width: 240px; position: relative;
-}
-.au-search .au-search-icon {
-    position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%);
-    color: var(--au-muted); font-size: 1rem; pointer-events: none;
-}
-.au-search-input {
-    width: 100%; padding: 0.65rem 2.5rem 0.65rem 2.5rem;
-    border: 1.5px solid var(--au-border); border-radius: 11px;
-    background: var(--au-bg); color: var(--au-text);
-    font-size: 0.92rem; transition: all 0.2s;
-}
-.au-search-input:focus {
-    outline: none; border-color: var(--au-primary);
-    background: var(--au-card);
-    box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
-}
-.au-search-clear {
-    position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
-    background: none; border: none; color: var(--au-muted);
-    cursor: pointer; font-size: 1.05rem; padding: 0.15rem; display: none;
-}
-.au-search-clear.au-show { display: block; }
-
-.au-tbtn {
-    display: inline-flex; align-items: center; gap: 0.4rem;
-    padding: 0.6rem 0.95rem; border-radius: 11px; font-size: 0.85rem; font-weight: 600;
-    border: 1.5px solid var(--au-border); background: var(--au-card);
-    color: var(--au-text); cursor: pointer; transition: all 0.2s;
-    white-space: nowrap;
-}
-.au-tbtn:hover { border-color: var(--au-primary); color: var(--au-primary); }
-.au-tbtn.au-active {
-    border-color: var(--au-primary); color: #fff;
-    background: linear-gradient(135deg, var(--au-primary), var(--au-primary-dark));
-}
-.au-tbtn.au-active .au-filter-count { background: rgba(255,255,255,0.28); color: #fff; }
-.au-filter-count {
-    background: var(--au-primary); color: #fff; font-size: 0.65rem; font-weight: 700;
-    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-    display: inline-flex; align-items: center; justify-content: center;
-}
-
-.au-sort-select {
-    padding: 0.6rem 0.85rem; border-radius: 11px; font-size: 0.85rem; font-weight: 600;
-    border: 1.5px solid var(--au-border); background: var(--au-card);
-    color: var(--au-text); cursor: pointer; min-width: 160px;
-}
-.au-sort-select:focus { outline: none; border-color: var(--au-primary); box-shadow: none; }
-
-/* View toggle */
-.au-view-toggle {
-    display: inline-flex; border: 1.5px solid var(--au-border);
-    border-radius: 11px; overflow: hidden; background: var(--au-card);
-}
-.au-view-toggle button {
-    padding: 0.55rem 0.8rem; background: none; border: none;
-    color: var(--au-muted); cursor: pointer; font-size: 0.9rem;
-    transition: all 0.15s;
-}
-.au-view-toggle button.is-active {
-    background: linear-gradient(135deg, var(--au-primary), var(--au-primary-dark));
-    color: #fff;
-}
-
-/* Filter panel */
-.au-filter-panel {
-    border-top: 1px dashed var(--au-border);
-    padding-top: 1rem; margin-top: 0.85rem;
-    display: none;
-}
-.au-filter-panel.au-show { display: block; }
-.au-filter-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem;
-}
-.au-filter-group label {
-    display: block; font-size: 0.72rem; font-weight: 700;
-    color: var(--au-muted);
-    text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 0.35rem;
-}
-.au-filter-select {
-    width: 100%; padding: 0.55rem 0.75rem; border-radius: 10px;
-    border: 1.5px solid var(--au-border); background: var(--au-bg);
-    color: var(--au-text); font-size: 0.875rem;
-}
-.au-filter-select:focus { outline: none; border-color: var(--au-primary); box-shadow: none; }
-.au-filter-actions {
-    display: flex; gap: 0.6rem; margin-top: 0.9rem; justify-content: flex-end;
-}
-.au-btn-apply {
-    padding: 0.55rem 1.25rem; border-radius: 10px; font-weight: 700;
-    font-size: 0.85rem; border: none; cursor: pointer;
-    background: linear-gradient(135deg, var(--au-primary), var(--au-primary-dark)); color: #fff;
-    transition: all 0.2s;
-    display: inline-flex; align-items: center; gap: 0.35rem;
-}
-.au-btn-apply:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(99,102,241,0.35); }
-.au-btn-reset {
-    padding: 0.55rem 1.25rem; border-radius: 10px; font-weight: 600;
-    font-size: 0.85rem; border: 1.5px solid var(--au-border); cursor: pointer;
-    background: var(--au-card); color: var(--au-text);
-    text-decoration: none;
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    transition: all 0.2s;
-}
-.au-btn-reset:hover { background: var(--au-bg); }
-
-/* Chips */
-.au-chips {
-    display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.85rem;
-    align-items: center;
-}
-.au-chips-label {
-    font-size: 0.78rem; font-weight: 600; color: var(--au-muted);
-    margin-right: 0.15rem;
-}
-.au-chip {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    padding: 0.3rem 0.75rem; border-radius: 999px;
-    font-size: 0.76rem; font-weight: 600;
-    background: rgba(99,102,241,0.08); color: var(--au-primary);
-    border: 1px solid rgba(99,102,241,0.18);
-}
-[data-bs-theme="dark"] .au-chip { background: rgba(99,102,241,0.18); color: #a5b4fc; }
-.au-chip-x {
-    background: none; border: none; color: inherit; cursor: pointer;
-    font-size: 0.95rem; padding: 0; line-height: 1; opacity: 0.55;
-    text-decoration: none; margin-left: 0.1rem;
-}
-.au-chip-x:hover { opacity: 1; }
-
-/* ===== User List ===== */
-.au-list { display: flex; flex-direction: column; gap: 0.55rem; }
-.au-list.au-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 0.85rem;
-}
-
-.au-row {
-    display: grid;
-    grid-template-columns: 2.2fr 1fr 1.3fr 0.95fr 1fr 1.1fr;
-    align-items: center; gap: 1rem;
-    padding: 0.85rem 1.1rem;
-    border: 1px solid var(--au-border); border-radius: 14px;
-    background: var(--au-card);
-    transition: all 0.2s;
-    position: relative;
-}
-.au-row::before {
-    content: ""; position: absolute; left: 0; top: 15%; bottom: 15%;
-    width: 3px; border-radius: 3px; background: transparent;
-    transition: background 0.2s;
-}
-.au-row:hover {
-    border-color: rgba(99,102,241,0.35);
-    box-shadow: 0 6px 24px rgba(0,0,0,0.06);
-    transform: translateY(-1px);
-}
-.au-row:hover::before { background: var(--au-primary); }
-[data-bs-theme="dark"] .au-row:hover { box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
-
-/* Grid card mode */
-.au-list.au-grid .au-row {
-    grid-template-columns: 1fr;
-    padding: 1.1rem;
-    gap: 0.75rem;
-}
-.au-list.au-grid .au-desktop { display: none !important; }
-.au-list.au-grid .au-card-mode { display: flex !important; }
-.au-card-mode { display: none; flex-direction: column; gap: 0.8rem; }
-
-/* User identity */
-.au-identity { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.au-avatar-wrap { position: relative; flex-shrink: 0; }
-.au-avatar {
-    width: 42px; height: 42px; border-radius: 12px; object-fit: cover;
-    border: 2px solid var(--au-card);
-    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-}
-.au-avatar-ph {
-    width: 42px; height: 42px; border-radius: 12px;
+/* ── Sarlavha ── */
+.au-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.au-head-l { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.au-head-ic {
+    width: 48px; height: 48px; border-radius: 14px; flex: 0 0 48px; color: #fff; font-size: 1.35rem;
     display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 0.9rem; color: #fff;
-    background: linear-gradient(135deg, #6366f1, #8b5cf6);
-    box-shadow: 0 2px 6px rgba(99,102,241,0.28);
+    background: linear-gradient(135deg, #6366f1, #8b5cf6 60%, #ec4899); box-shadow: 0 8px 22px rgba(99,102,241,.35);
 }
-.au-online-dot {
-    position: absolute; bottom: -2px; right: -2px;
-    width: 12px; height: 12px; border-radius: 50%;
-    background: var(--au-success); border: 2px solid var(--au-card);
-}
-.au-name {
-    font-weight: 700; font-size: 0.92rem; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis; color: var(--au-text);
-    display: flex; align-items: center; gap: 0.3rem;
-}
-.au-uname {
-    font-size: 0.78rem; color: var(--au-muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
-    margin-top: 2px;
-}
-.au-premium {
-    font-size: 0.75rem; color: var(--au-warning);
-}
-.au-sid {
-    background: linear-gradient(135deg,#1e1b4b,#312e81); color: #c4b5fd;
-    padding: 1px 8px; border-radius: 6px;
-    font-weight: 700; font-size: 0.7em; font-family: monospace;
-    letter-spacing: 1px; flex-shrink: 0;
-}
+.au-head h1 { font-size: 1.45rem; font-weight: 800; margin: 0; letter-spacing: -.2px; }
+.au-head-sub { margin: .15rem 0 0; color: var(--au-muted); font-size: .84rem; display: flex; flex-wrap: wrap; gap: .25rem .8rem; }
+.au-head-sub b { color: var(--au-text); }
+.au-head-sub .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--au-green); margin-right: .3rem; box-shadow: 0 0 0 3px rgba(16,185,129,.18); vertical-align: middle; }
+.au-head-r { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 
-/* Phone */
-.au-phone {
-    font-size: 0.86rem; color: var(--au-muted);
-    display: inline-flex; align-items: center; gap: 0.35rem;
+.au-btn {
+    display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap;
+    padding: .55rem .95rem; border-radius: 11px; font-size: .85rem; font-weight: 700;
+    border: 1px solid var(--au-border); background: var(--au-card); color: var(--au-text);
+    cursor: pointer; text-decoration: none; transition: .15s; line-height: 1.2;
 }
+.au-btn:hover { border-color: var(--au-primary); color: var(--au-primary); }
+.au-btn-primary { background: linear-gradient(135deg, var(--au-primary), var(--au-primary-2)); color: #fff; border-color: transparent; }
+.au-btn-primary:hover { color: #fff; filter: brightness(1.07); box-shadow: 0 6px 16px rgba(99,102,241,.35); }
+.au-btn-ai { background: linear-gradient(135deg, #0f766e, #0891b2); color: #fff; border-color: transparent; }
+.au-btn-ai:hover { color: #fff; filter: brightness(1.08); box-shadow: 0 6px 16px rgba(13,148,136,.35); }
+.au-btn-danger { background: var(--au-red); color: #fff; border-color: transparent; }
+.au-btn-danger:hover { color: #fff; filter: brightness(1.05); }
+.au-btn-ghost { background: transparent; border-color: transparent; }
+.au-btn-sm { padding: .38rem .65rem; font-size: .78rem; border-radius: 9px; }
+.au-btn:disabled { opacity: .55; cursor: not-allowed; }
 
-/* Birth date */
-.au-dob {
-    font-size: 0.78rem; color: var(--au-muted); margin-top: 4px;
-    display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap;
+/* Menyu (dropdown) */
+.au-dd { position: relative; }
+.au-dd-menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 240px; padding: .35rem;
+    background: var(--au-card); border: 1px solid var(--au-border); border-radius: 13px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.16); display: none;
 }
-.au-dob i { font-size: 0.85em; }
-.au-dob.d-missing {
-    color: var(--au-danger); font-weight: 700;
-    background: rgba(239,68,68,0.09); border: 1px solid rgba(239,68,68,0.22);
-    padding: 1px 8px; border-radius: 8px;
+.au-dd.is-open .au-dd-menu { display: block; }
+.au-dd-menu a, .au-dd-menu button {
+    display: flex; align-items: center; gap: .65rem; width: 100%; text-align: left;
+    padding: .55rem .7rem; border-radius: 9px; border: 0; background: none; color: var(--au-text);
+    font-size: .84rem; font-weight: 600; text-decoration: none; cursor: pointer;
 }
-[data-bs-theme="dark"] .au-dob.d-missing { background: rgba(239,68,68,0.16); }
+.au-dd-menu a:hover, .au-dd-menu button:hover { background: var(--au-soft); }
+.au-dd-menu i { width: 18px; text-align: center; color: var(--au-muted); }
+.au-dd-menu .is-danger, .au-dd-menu .is-danger i { color: var(--au-red); }
+.au-dd-menu hr { margin: .3rem 0; border-color: var(--au-border); opacity: 1; }
+.au-dd-menu small { display: block; color: var(--au-muted); font-weight: 500; font-size: .72rem; }
 
-/* Role badge */
-.au-role {
-    display: inline-flex; align-items: center; gap: 0.3rem;
-    padding: 0.28rem 0.65rem;
-    border-radius: 8px; font-size: 0.73rem; font-weight: 700;
-    white-space: nowrap;
+/* ── Boşqaruv paneli: tablar + qidiruv + çiplar ── */
+.au-panel { background: var(--au-card); border: 1px solid var(--au-border); border-radius: 18px; box-shadow: var(--au-shadow); margin-bottom: .9rem; }
+.au-tabs { display: flex; gap: .25rem; padding: .45rem .5rem 0; border-bottom: 1px solid var(--au-border); overflow-x: auto; scrollbar-width: none; }
+.au-tabs::-webkit-scrollbar { display: none; }
+.au-tab {
+    display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; padding: .65rem .9rem .7rem;
+    color: var(--au-muted); font-weight: 700; font-size: .87rem; text-decoration: none; position: relative; border-radius: 10px 10px 0 0;
 }
-.au-role.r-admin { background: rgba(239,68,68,0.1); color: #ef4444; }
-.au-role.r-assistant { background: rgba(245,158,11,0.14); color: #d97706; }
-.au-role.r-teacher { background: rgba(16,185,129,0.12); color: #059669; }
-.au-role.r-student { background: rgba(99,102,241,0.1); color: #4f46e5; }
-[data-bs-theme="dark"] .au-role.r-admin { background: rgba(239,68,68,0.22); color: #fca5a5; }
-[data-bs-theme="dark"] .au-role.r-assistant { background: rgba(245,158,11,0.22); color: #fcd34d; }
-[data-bs-theme="dark"] .au-role.r-teacher { background: rgba(16,185,129,0.22); color: #6ee7b7; }
-[data-bs-theme="dark"] .au-role.r-student { background: rgba(99,102,241,0.22); color: #a5b4fc; }
+.au-tab:hover { color: var(--au-text); background: var(--au-soft); }
+.au-tab .n { font-size: .72rem; padding: .08rem .45rem; border-radius: 999px; background: var(--au-soft); color: var(--au-muted); font-weight: 800; }
+.au-tab.is-active { color: var(--au-primary); }
+.au-tab.is-active::after { content: ""; position: absolute; left: .6rem; right: .6rem; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--au-primary); }
+.au-tab.is-active .n { background: rgba(99,102,241,.12); color: var(--au-primary); }
 
-/* Study group & payment badges */
-.au-groups-cell {
-    display: flex; flex-wrap: wrap; gap: 0.3rem;
-    align-items: center; min-width: 0;
+.au-bar { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; padding: .8rem .9rem; }
+.au-search { flex: 1 1 280px; position: relative; min-width: 220px; }
+.au-search > i { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--au-muted); pointer-events: none; }
+.au-search input {
+    width: 100%; padding: .62rem 4.4rem .62rem 2.4rem; border-radius: 11px; font-size: .9rem;
+    border: 1.5px solid var(--au-border); background: var(--au-soft); color: var(--au-text); transition: .15s;
 }
-.au-group-badge {
-    display: inline-flex; align-items: center; gap: 0.3rem;
-    padding: 0.24rem 0.6rem; border-radius: 8px;
-    font-size: 0.72rem; font-weight: 700; white-space: nowrap;
-    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+.au-search input:focus { outline: none; border-color: var(--au-primary); background: var(--au-card); box-shadow: 0 0 0 4px rgba(99,102,241,.12); }
+.au-search .au-kbd {
+    position: absolute; right: .7rem; top: 50%; transform: translateY(-50%); font-size: .7rem; font-weight: 800;
+    color: var(--au-muted); border: 1px solid var(--au-border); border-radius: 6px; padding: .05rem .4rem; background: var(--au-card);
 }
-.au-group-badge i { font-size: 0.68rem; }
-.au-nogroup {
-    font-size: 0.75rem; color: var(--au-muted); font-style: italic;
+.au-search .au-clear {
+    position: absolute; right: 2.2rem; top: 50%; transform: translateY(-50%); border: 0; background: none;
+    color: var(--au-muted); cursor: pointer; display: none; padding: .1rem;
 }
-.au-contract-badge {
-    display: inline-flex; align-items: center; gap: 0.3rem;
-    padding: 0.24rem 0.6rem; border-radius: 8px;
-    font-size: 0.72rem; font-weight: 700; white-space: nowrap;
-    background: rgba(245,158,11,0.14); color: #d97706;
-    border: 1px solid rgba(245,158,11,0.35);
+.au-search .au-clear.is-shown { display: block; }
+.au-select {
+    padding: .58rem 2rem .58rem .8rem; border-radius: 11px; font-size: .84rem; font-weight: 600;
+    border: 1.5px solid var(--au-border); background-color: var(--au-card); color: var(--au-text); cursor: pointer;
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%236b7280' viewBox='0 0 16 16'%3E%3Cpath d='M1.6 5.1 8 11.5l6.4-6.4-.9-.9L8 9.7 2.5 4.2z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .7rem center;
 }
-.au-contract-badge i { font-size: 0.68rem; }
-[data-bs-theme="dark"] .au-contract-badge {
-    background: rgba(245,158,11,0.2); color: #fcd34d;
-    border-color: rgba(245,158,11,0.4);
-}
+.au-select:focus { outline: none; border-color: var(--au-primary); }
+.au-fbtn .cnt { background: var(--au-primary); color: #fff; font-size: .68rem; min-width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+.au-fbtn.is-on { border-color: var(--au-primary); color: var(--au-primary); background: rgba(99,102,241,.07); }
+.au-seg { display: inline-flex; border: 1.5px solid var(--au-border); border-radius: 11px; overflow: hidden; }
+.au-seg button { border: 0; background: var(--au-card); color: var(--au-muted); padding: .5rem .7rem; cursor: pointer; }
+.au-seg button.is-active { background: var(--au-primary); color: #fff; }
 
-/* Status */
-.au-status {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    font-size: 0.78rem; font-weight: 600;
-}
-.au-status.s-active { color: var(--au-success); }
-.au-status.s-blocked { color: var(--au-danger); }
-.au-status-dot {
-    width: 7px; height: 7px; border-radius: 50%; display: inline-block;
-    box-shadow: 0 0 0 3px rgba(0,0,0,0.03);
-}
-.au-status.s-active .au-status-dot {
-    background: var(--au-success);
-    box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
-    animation: au-pulse 2s infinite;
-}
-.au-status.s-blocked .au-status-dot {
-    background: var(--au-danger);
-    box-shadow: 0 0 0 3px rgba(239,68,68,0.15);
-}
-@keyframes au-pulse {
-    0%,100% { box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
-    50% { box-shadow: 0 0 0 6px rgba(16,185,129,0.06); }
-}
-.au-last-activity {
-    font-size: 0.72rem; color: var(--au-muted); margin-top: 3px;
-    display: flex; align-items: center; gap: 0.3rem;
-}
+.au-filters { display: none; padding: 0 .9rem .9rem; }
+.au-filters.is-open { display: block; }
+.au-filters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .7rem; padding: .85rem; border-radius: 14px; background: var(--au-soft); border: 1px dashed var(--au-border); }
+.au-filters label { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--au-muted); margin-bottom: .3rem; }
+.au-filters .au-select { width: 100%; }
 
-.au-badge-finished {
-    display: inline-flex; align-items: center; gap: 0.28rem;
-    background: rgba(16,185,129,0.12); color: #059669;
-    padding: 2px 8px; border-radius: 999px;
-    font-size: 0.7rem; font-weight: 700;
+.au-smart { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: 0 .9rem .85rem; }
+.au-smart-lbl { font-size: .72rem; font-weight: 800; color: var(--au-muted); text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; margin-right: .15rem; }
+.au-sc {
+    --c: var(--au-slate);
+    display: inline-flex; align-items: center; gap: .38rem; white-space: nowrap;
+    padding: .32rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 700; text-decoration: none;
+    border: 1px solid var(--au-border); color: var(--au-text); background: var(--au-card); transition: .15s;
 }
+.au-sc i { color: var(--c); }
+.au-sc .n { color: var(--au-muted); font-weight: 800; }
+.au-sc:hover { border-color: var(--c); color: var(--au-text); }
+.au-sc.is-on { background: var(--c); border-color: var(--c); color: #fff; }
+.au-sc.is-on i, .au-sc.is-on .n { color: #fff; }
+.au-sc.is-zero { opacity: .55; }
+.tone-green { --c: var(--au-green); } .tone-blue { --c: var(--au-blue); } .tone-red { --c: var(--au-red); }
+.tone-amber { --c: var(--au-amber); } .tone-violet { --c: var(--au-violet); } .tone-slate { --c: var(--au-slate); }
 
-/* Actions */
-.au-actions { display: flex; gap: 0.3rem; justify-content: flex-end; }
+/* Faol filtrlar */
+.au-active { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: 0 0 .75rem; }
+.au-active-lbl { font-size: .78rem; color: var(--au-muted); font-weight: 700; margin-right: .2rem; }
+.au-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .4rem .25rem .7rem; border-radius: 999px; font-size: .76rem; font-weight: 700; background: rgba(99,102,241,.09); color: var(--au-primary); border: 1px solid rgba(99,102,241,.22); }
+[data-bs-theme="dark"] .au-chip { color: #a5b4fc; }
+.au-chip a { color: inherit; text-decoration: none; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; opacity: .65; }
+.au-chip a:hover { opacity: 1; background: rgba(99,102,241,.15); }
+.au-clear-all { font-size: .76rem; font-weight: 700; color: var(--au-red); text-decoration: none; margin-left: .3rem; }
+
+/* ── Natijalar ── */
+.au-results-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .55rem; }
+.au-results-head .t { font-size: .86rem; color: var(--au-muted); }
+.au-results-head .t b { color: var(--au-text); }
+
+.au-table { background: var(--au-card); border: 1px solid var(--au-border); border-radius: 16px; box-shadow: var(--au-shadow); overflow: clip; }
+.au-r {
+    display: grid; align-items: center; gap: .9rem; padding: .7rem 1rem;
+    grid-template-columns: 22px minmax(220px, 2.3fr) minmax(140px, 1.15fr) minmax(150px, 1.35fr) 112px minmax(130px, 1.05fr) 148px;
+    grid-template-areas: "check user contact groups role status actions";
+    border-bottom: 1px solid var(--au-border); position: relative; transition: background .12s;
+}
+.au-r:last-child { border-bottom: 0; }
+.au-r:not(.au-r-head):hover { background: var(--au-hover); }
+.au-r.is-selected { background: rgba(99,102,241,.07); }
+.au-r.is-selected::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--au-primary); }
+.au-r.is-blocked .au-user-name { color: var(--au-muted); text-decoration: line-through; text-decoration-color: rgba(239,68,68,.55); }
+.au-r.is-loading { opacity: .5; pointer-events: none; }
+.au-r-head {
+    position: sticky; top: 64px; z-index: 3; background: var(--au-soft); padding-top: .6rem; padding-bottom: .6rem;
+    font-size: .7rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--au-muted);
+}
+.au-r-head a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: .25rem; }
+.au-r-head a:hover, .au-r-head a.is-sorted { color: var(--au-primary); }
+.c-check { grid-area: check; } .c-user { grid-area: user; min-width: 0; } .c-contact { grid-area: contact; min-width: 0; }
+.c-groups { grid-area: groups; min-width: 0; } .c-role { grid-area: role; } .c-status { grid-area: status; min-width: 0; }
+.c-actions { grid-area: actions; display: flex; justify-content: flex-end; gap: .25rem; }
+
+.au-check { width: 17px; height: 17px; accent-color: var(--au-primary); cursor: pointer; margin: 0; }
+
+.au-user { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.au-ava-w { position: relative; flex: 0 0 40px; }
+.au-ava { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; display: block; }
+.au-ph { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: .85rem; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.au-on { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%; background: var(--au-green); border: 2px solid var(--au-card); }
+.au-user-main { min-width: 0; }
+.au-user-name { font-weight: 800; font-size: .9rem; color: var(--au-text); text-decoration: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.au-user-name:hover { color: var(--au-primary); }
+.au-user-sub { font-size: .76rem; color: var(--au-muted); display: flex; gap: .4rem; align-items: center; white-space: nowrap; overflow: hidden; margin-top: 1px; }
+.au-prem { color: var(--au-amber); font-size: .8rem; }
+.au-sid { background: linear-gradient(135deg,#1e1b4b,#312e81); color: #c4b5fd; padding: 0 7px; border-radius: 6px; font-weight: 800; font-size: .68rem; font-family: ui-monospace, monospace; letter-spacing: .5px; }
+
+.au-phone { font-size: .84rem; display: inline-flex; align-items: center; gap: .35rem; color: var(--au-text); cursor: pointer; border-radius: 6px; padding: 0 .15rem; margin-left: -.15rem; }
+.au-phone:hover { background: var(--au-soft); }
+.au-phone .bi-copy { opacity: 0; font-size: .75rem; color: var(--au-muted); transition: .12s; }
+.au-phone:hover .bi-copy { opacity: 1; }
+.au-dob { font-size: .74rem; color: var(--au-muted); display: flex; align-items: center; gap: .3rem; margin-top: 2px; white-space: nowrap; }
+.au-dob.is-missing { color: var(--au-red); font-weight: 700; }
+
+.au-groups { display: flex; flex-wrap: wrap; gap: .25rem; }
+.au-group-badge { display: inline-flex; align-items: center; gap: .28rem; padding: .18rem .5rem; border-radius: 7px; font-size: .71rem; font-weight: 700; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.au-group-badge i { font-size: .65rem; }
+.au-more-n { font-size: .7rem; font-weight: 800; color: var(--au-muted); padding: .18rem .4rem; border-radius: 7px; background: var(--au-soft); }
+.au-contract-badge { display: inline-flex; align-items: center; gap: .28rem; padding: .18rem .5rem; border-radius: 7px; font-size: .71rem; font-weight: 700; background: rgba(245,158,11,.13); color: #b45309; border: 1px solid rgba(245,158,11,.3); }
+[data-bs-theme="dark"] .au-contract-badge { color: #fcd34d; }
+.au-nogroup { font-size: .74rem; color: var(--au-amber); font-weight: 700; display: inline-flex; gap: .25rem; align-items: center; }
+.au-dash { color: var(--au-muted); }
+
+.au-role { display: inline-flex; align-items: center; gap: .3rem; padding: .24rem .55rem; border-radius: 8px; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.au-role.r-admin { background: rgba(239,68,68,.1); color: #dc2626; }
+.au-role.r-assistant { background: rgba(245,158,11,.14); color: #b45309; }
+.au-role.r-teacher { background: rgba(16,185,129,.12); color: #047857; }
+.au-role.r-student { background: rgba(99,102,241,.1); color: #4f46e5; }
+[data-bs-theme="dark"] .au-role.r-admin { color: #fca5a5; } [data-bs-theme="dark"] .au-role.r-assistant { color: #fcd34d; }
+[data-bs-theme="dark"] .au-role.r-teacher { color: #6ee7b7; } [data-bs-theme="dark"] .au-role.r-student { color: #a5b4fc; }
+
+.au-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .14rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+.au-pill.p-green { background: rgba(16,185,129,.12); color: #047857; }
+.au-pill.p-red { background: rgba(239,68,68,.11); color: #dc2626; }
+[data-bs-theme="dark"] .au-pill.p-green { color: #6ee7b7; } [data-bs-theme="dark"] .au-pill.p-red { color: #fca5a5; }
+.au-status-line { display: flex; flex-wrap: wrap; gap: .25rem; }
+.au-seen { font-size: .72rem; color: var(--au-muted); margin-top: 3px; display: flex; align-items: center; gap: .28rem; white-space: nowrap; }
+.au-seen.is-old { color: var(--au-amber); }
+.au-seen.is-now { color: var(--au-green); font-weight: 700; }
+
 .au-act {
-    width: 32px; height: 32px; border-radius: 9px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--au-border); background: var(--au-card);
-    color: var(--au-text); cursor: pointer; text-decoration: none;
-    font-size: 0.85rem; transition: all 0.15s;
+    width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--au-border); background: var(--au-card); color: var(--au-muted); cursor: pointer; text-decoration: none; font-size: .86rem; transition: .12s;
 }
-.au-act:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.1); }
-.au-act.a-view { color: var(--au-info); border-color: rgba(14,165,233,0.28); }
-.au-act.a-view:hover { background: var(--au-info); color: #fff; }
-.au-act.a-edit { color: var(--au-primary); border-color: rgba(99,102,241,0.28); }
-.au-act.a-edit:hover { background: var(--au-primary); color: #fff; }
-.au-act.a-block { color: var(--au-warning); border-color: rgba(245,158,11,0.28); }
-.au-act.a-block:hover { background: var(--au-warning); color: #fff; }
-.au-act.a-delete { color: var(--au-danger); border-color: rgba(239,68,68,0.28); }
-.au-act.a-delete:hover { background: var(--au-danger); color: #fff; }
-.au-act.a-finish { color: var(--au-success); border-color: rgba(16,185,129,0.28); }
-.au-act.a-finish:hover { background: var(--au-success); color: #fff; }
-.au-act.a-finish.is-on {
-    background: linear-gradient(135deg,#10b981,#059669); color:#fff; border-color: transparent;
-}
-.au-act.a-finish.is-on:hover { background: linear-gradient(135deg,#059669,#047857); color:#fff; }
+.au-act:hover { color: #fff; background: var(--au-primary); border-color: var(--au-primary); }
+.au-act.a-lock:hover { background: var(--au-amber); border-color: var(--au-amber); }
+.au-act.a-unlock { color: var(--au-green); border-color: rgba(16,185,129,.35); }
+.au-act.a-unlock:hover { background: var(--au-green); border-color: var(--au-green); }
+.au-row-menu { position: fixed; }
 
-/* Empty */
-.au-empty {
-    text-align: center; padding: 3.5rem 1rem;
-    background: var(--au-card); border: 1px dashed var(--au-border); border-radius: 16px;
+/* Kartoçka körinişi (desktopda tanlansa) va mobil */
+.au-table.is-cards { background: transparent; border: 0; box-shadow: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .75rem; overflow: visible; }
+.au-table.is-cards .au-r-head { display: none; }
+.au-table.is-cards .au-r,
+.au-r-mobile {
+    grid-template-columns: 22px 1fr auto;
+    grid-template-areas: "check user role" ". contact contact" ". groups groups" ". status actions";
+    gap: .55rem .7rem; padding: .9rem; border: 1px solid var(--au-border); border-radius: 16px; background: var(--au-card); box-shadow: var(--au-shadow);
 }
-.au-empty-icon {
-    width: 82px; height: 82px; border-radius: 22px; margin: 0 auto 1rem;
-    display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.12));
-    font-size: 2rem; color: var(--au-primary);
-}
-.au-empty h5 { font-weight: 700; margin-bottom: 0.4rem; color: var(--au-text); }
-.au-empty p { color: var(--au-muted); font-size: 0.9rem; margin: 0 0 1.25rem; }
+.au-table.is-cards .c-check, .au-table.is-cards .c-role { align-self: start; }
+.au-table.is-cards .c-contact { display: flex; gap: .3rem .9rem; flex-wrap: wrap; align-items: center; }
+.au-table.is-cards .au-dob { margin-top: 0; }
+.au-table.is-cards .c-actions { align-self: end; }
 
-/* Loading state */
-.au-row.is-loading { opacity: 0.55; pointer-events: none; }
+/* Sahifalaş */
+.au-pager { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: .9rem; }
+.au-pager-info { font-size: .82rem; color: var(--au-muted); }
+.au-pager-btns { display: flex; gap: .25rem; flex-wrap: wrap; }
+.au-pager-btns a, .au-pager-btns span {
+    min-width: 34px; height: 34px; padding: 0 .55rem; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: .84rem; font-weight: 700; text-decoration: none; border: 1px solid var(--au-border); background: var(--au-card); color: var(--au-text);
+}
+.au-pager-btns a:hover { border-color: var(--au-primary); color: var(--au-primary); }
+.au-pager-btns .is-active { background: var(--au-primary); border-color: var(--au-primary); color: #fff; }
 
-/* ===== AI Foydalanuvçi Boşqaruvçisi paneli (.uai-) ===== */
-.uai-card {
-    position: relative;
-    border-radius: 22px; overflow: hidden; margin-bottom: 1.25rem;
-    background: var(--au-card);
-    border: 1px solid rgba(16,185,129,0.28);
-    box-shadow: 0 12px 38px rgba(13,148,136,0.12);
-}
-.uai-card::before {
-    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; z-index: 1;
-    background: linear-gradient(90deg,#10b981,#14b8a6,#0ea5e9,#14b8a6,#10b981);
-    background-size: 300% 100%;
-    animation: uaiFlow 6s linear infinite;
-}
-@keyframes uaiFlow { 0% { background-position: 0% 0; } 100% { background-position: 300% 0; } }
-.uai-head {
-    background:
-        radial-gradient(circle at 88% 10%, rgba(255,255,255,0.14), transparent 45%),
-        linear-gradient(120deg, #064e3b 0%, #0f766e 55%, #0e7490 100%);
-    color: #fff; padding: 1.05rem 1.3rem; cursor: pointer;
-    display: flex; align-items: center; gap: .85rem; user-select: none;
-}
-.uai-head-ic {
-    width: 46px; height: 46px; border-radius: 14px; flex: 0 0 46px; position: relative;
-    background: rgba(255,255,255,.14); backdrop-filter: blur(6px);
-    display: flex; align-items: center; justify-content: center; font-size: 1.35rem;
-}
-.uai-head-ic::after {
-    content: ""; position: absolute; inset: -4px; border-radius: 18px;
-    border: 2px solid rgba(52,211,153,.55); animation: uaiRing 2.4s ease-out infinite;
-}
-@keyframes uaiRing {
-    0% { transform: scale(.9); opacity: 1; }
-    70%,100% { transform: scale(1.22); opacity: 0; }
-}
-.uai-head h5 { margin: 0; font-weight: 800; font-size: 1.02rem; letter-spacing: .2px; }
-.uai-head p { margin: .15rem 0 0; font-size: .76rem; opacity: .82; }
-.uai-badge {
-    margin-left: auto; font-size: .68rem; font-weight: 800; padding: .3rem .65rem;
-    border-radius: 20px; background: rgba(255,255,255,.16); letter-spacing: .4px;
-    display: flex; align-items: center; gap: .32rem; white-space: nowrap;
-}
-.uai-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 7px #4ade80; }
-.uai-badge.off .dot { background: #fbbf24; box-shadow: 0 0 7px #fbbf24; }
-.uai-toggle { transition: transform .25s; font-size: 1.05rem; opacity: .85; }
-.uai-card.collapsed .uai-toggle { transform: rotate(-90deg); }
-.uai-body { display: flex; flex-direction: column; }
-.uai-card.collapsed .uai-body { display: none; }
+/* Böş holat */
+.au-empty { text-align: center; padding: 3rem 1rem; background: var(--au-card); border: 1px dashed var(--au-border); border-radius: 18px; }
+.au-empty-ic { width: 76px; height: 76px; border-radius: 22px; margin: 0 auto .9rem; display: flex; align-items: center; justify-content: center; font-size: 1.9rem; color: var(--au-primary); background: rgba(99,102,241,.1); }
+.au-empty h5 { font-weight: 800; }
+.au-empty p { color: var(--au-muted); font-size: .9rem; }
 
-.uai-thread {
-    max-height: 440px; overflow-y: auto; padding: 1.15rem 1.3rem;
-    display: flex; flex-direction: column; gap: .95rem;
-    background:
-        radial-gradient(circle at 12% 20%, rgba(16,185,129,.05), transparent 30%),
-        radial-gradient(circle at 90% 80%, rgba(14,165,233,.05), transparent 30%);
-    scroll-behavior: smooth;
+/* ── Ommaviy amallar paneli ── */
+.au-bulk {
+    position: sticky; bottom: 14px; z-index: 30; margin-top: .9rem; display: none;
+    align-items: center; gap: .45rem; flex-wrap: wrap; padding: .6rem .7rem .6rem 1rem; border-radius: 16px;
+    background: #111827; color: #fff; box-shadow: 0 18px 48px rgba(17,24,39,.35);
 }
-.uai-thread:empty { display: none; }
-.uai-msg { display: flex; gap: .6rem; max-width: 90%; animation: uaiIn .25s ease; }
-@keyframes uaiIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+[data-bs-theme="dark"] .au-bulk { background: #2a2a48; }
+.au-bulk.is-shown { display: flex; animation: auUp .18s ease; }
+@keyframes auUp { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.au-bulk-count { font-weight: 800; font-size: .88rem; margin-right: .2rem; white-space: nowrap; }
+.au-bulk-all { color: #a5b4fc; font-size: .8rem; font-weight: 700; background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 0 .3rem; }
+.au-bulk-sep { width: 1px; height: 24px; background: rgba(255,255,255,.18); margin: 0 .2rem; }
+.au-bulk .au-bb {
+    display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .7rem; border-radius: 10px; border: 0; cursor: pointer;
+    background: rgba(255,255,255,.09); color: #fff; font-size: .8rem; font-weight: 700; white-space: nowrap; text-decoration: none;
+}
+.au-bulk .au-bb:hover { background: rgba(255,255,255,.18); color: #fff; }
+.au-bulk .au-bb.bb-red:hover { background: var(--au-red); }
+.au-bulk .au-bb.bb-green:hover { background: var(--au-green); }
+.au-bulk .au-bb.bb-ai { background: linear-gradient(135deg, #0f766e, #0891b2); }
+.au-bulk .au-dd-menu { bottom: calc(100% + 8px); top: auto; right: auto; left: 0; }
+.au-bulk-x { margin-left: auto; }
+
+/* ── Modal ── */
+.au-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.45); backdrop-filter: blur(2px); z-index: 1065; display: none; }
+.au-overlay.is-shown { display: block; }
+.au-modal {
+    position: fixed; z-index: 1070; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px));
+    background: var(--au-card); color: var(--au-text); border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.3); display: none; overflow: hidden;
+}
+.au-modal.is-shown { display: block; animation: auPop .16s ease; }
+@keyframes auPop { from { transform: translate(-50%, -46%); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+.au-modal-h { display: flex; gap: .8rem; align-items: center; padding: 1.1rem 1.2rem .4rem; }
+.au-modal-ic { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex: 0 0 42px; background: rgba(99,102,241,.12); color: var(--au-primary); }
+.au-modal-ic.is-danger { background: rgba(239,68,68,.12); color: var(--au-red); }
+.au-modal h5 { margin: 0; font-weight: 800; font-size: 1.02rem; }
+.au-modal-b { padding: .4rem 1.2rem 1rem; font-size: .88rem; }
+.au-modal-b .au-select { width: 100%; margin-top: .3rem; }
+.au-preview { margin: .6rem 0 0; padding: .6rem .8rem; border-radius: 12px; background: var(--au-soft); font-size: .82rem; }
+.au-preview ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.au-preview .muted { color: var(--au-muted); }
+.au-modal-f { display: flex; justify-content: flex-end; gap: .5rem; padding: .85rem 1.2rem; border-top: 1px solid var(--au-border); background: var(--au-soft); }
+.au-checkline { display: flex; align-items: center; gap: .5rem; margin-top: .7rem; font-size: .84rem; cursor: pointer; }
+
+/* ── Drawer (tez körish + AI) ── */
+.au-drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 1066; width: min(440px, 100vw);
+    background: var(--au-card); color: var(--au-text); box-shadow: -20px 0 60px rgba(0,0,0,.18);
+    transform: translateX(105%); transition: transform .22s ease; display: flex; flex-direction: column;
+}
+.au-drawer.is-open { transform: none; }
+.au-drawer-h { display: flex; align-items: center; gap: .6rem; padding: .85rem 1rem; border-bottom: 1px solid var(--au-border); }
+.au-drawer-h h6 { margin: 0; font-weight: 800; flex: 1; }
+.au-drawer-b { flex: 1; overflow-y: auto; }
+.au-x { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--au-border); background: var(--au-card); color: var(--au-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.au-x:hover { color: var(--au-text); border-color: var(--au-text); }
+.au-loading { padding: 2.5rem; text-align: center; color: var(--au-muted); }
+
+/* Tez körish içi (user_quick.html) */
+.uq { padding: 1rem; }
+.uq-hero { display: flex; gap: .9rem; align-items: center; padding: .9rem; border-radius: 16px; background: linear-gradient(135deg, rgba(99,102,241,.1), rgba(236,72,153,.08)); }
+.uq-ava-wrap { position: relative; }
+.uq-ava { width: 64px; height: 64px; border-radius: 18px; object-fit: cover; display: block; }
+.uq-ava-ph { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 1.3rem; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.uq-online { position: absolute; right: -2px; bottom: -2px; width: 15px; height: 15px; border-radius: 50%; background: var(--au-green); border: 3px solid var(--au-card); }
+.uq-hero-main { min-width: 0; }
+.uq-name { font-weight: 800; font-size: 1.06rem; }
+.uq-prem { color: var(--au-amber); }
+.uq-sub { font-size: .8rem; color: var(--au-muted); display: flex; gap: .4rem; align-items: center; margin: .1rem 0 .4rem; }
+.uq-badges { display: flex; gap: .3rem; flex-wrap: wrap; }
+.uq-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .85rem 0 .25rem; }
+.uq-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .42rem .7rem; border-radius: 10px; font-size: .78rem; font-weight: 700; border: 1px solid var(--au-border); background: var(--au-card); color: var(--au-text); text-decoration: none; cursor: pointer; }
+.uq-btn:hover { border-color: var(--au-primary); color: var(--au-primary); }
+.uq-btn-red { color: var(--au-red); border-color: rgba(239,68,68,.35); }
+.uq-btn-red:hover { background: var(--au-red); color: #fff; border-color: var(--au-red); }
+.uq-btn-green { color: var(--au-green); border-color: rgba(16,185,129,.35); }
+.uq-btn-green:hover { background: var(--au-green); color: #fff; border-color: var(--au-green); }
+.uq-section { margin-top: .9rem; }
+.uq-title { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--au-muted); margin-bottom: .35rem; display: flex; gap: .4rem; align-items: center; }
+.uq-dl { display: grid; grid-template-columns: 120px 1fr; gap: .4rem .6rem; margin: 0; padding: .7rem .8rem; border-radius: 12px; background: var(--au-soft); font-size: .84rem; }
+.uq-dl dt { color: var(--au-muted); font-weight: 600; }
+.uq-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.uq-copy { cursor: pointer; } .uq-copy:hover { color: var(--au-primary); }
+.uq-muted { color: var(--au-muted); } .uq-warn { color: var(--au-red); font-weight: 700; } .uq-ok { color: var(--au-green); font-weight: 700; }
+
+/* ── AI drawer ── */
+#uaiDrawer { width: min(500px, 100vw); top: 64px; border-left: 1px solid var(--au-border); }
+@media (max-width: 860px) { #uaiDrawer { top: 0; } }
+.uai-h { background: linear-gradient(120deg, #064e3b, #0f766e 55%, #0e7490); color: #fff; border-bottom: 0; }
+.uai-h .au-x { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); color: #fff; }
+.uai-h-ic { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.15); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; }
+.uai-h small { display: block; font-weight: 600; opacity: .8; font-size: .72rem; }
+.uai-mode { font-size: .66rem; font-weight: 800; padding: .25rem .55rem; border-radius: 999px; background: rgba(255,255,255,.16); display: inline-flex; gap: .3rem; align-items: center; }
+.uai-mode .d { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 7px #4ade80; }
+.uai-mode.off .d { background: #fbbf24; box-shadow: 0 0 7px #fbbf24; }
+.uai-ctx { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: .55rem 1rem; font-size: .76rem; border-bottom: 1px solid var(--au-border); background: var(--au-soft); color: var(--au-muted); }
+.uai-ctx b { color: var(--au-text); }
+.uai-ctx .tag { background: var(--au-card); border: 1px solid var(--au-border); border-radius: 999px; padding: .12rem .55rem; font-weight: 700; color: var(--au-text); }
+.uai-thread { padding: 1rem; display: flex; flex-direction: column; gap: .85rem; }
+.uai-welcome { text-align: center; padding: 1.2rem .5rem .4rem; color: var(--au-muted); font-size: .86rem; }
+.uai-welcome .ic { width: 58px; height: 58px; border-radius: 18px; margin: 0 auto .7rem; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: #fff; background: linear-gradient(135deg, #10b981, #0891b2); }
+.uai-welcome h6 { color: var(--au-text); font-weight: 800; }
+.uai-msg { display: flex; gap: .55rem; max-width: 94%; animation: auUp .2s ease; }
 .uai-msg.user { align-self: flex-end; flex-direction: row-reverse; }
-.uai-ava {
-    width: 32px; height: 32px; border-radius: 10px; flex: 0 0 32px; font-size: .9rem;
-    display: flex; align-items: center; justify-content: center; color: #fff;
-    background: linear-gradient(135deg,#10b981,#0d9488);
-}
-.uai-msg.user .uai-ava { background: linear-gradient(135deg,#0284c7,#0ea5e9); border-radius: 50%; }
-.uai-bubble {
-    padding: .68rem .95rem; border-radius: 16px; font-size: .88rem; line-height: 1.55;
-    background: var(--au-card); color: var(--au-text);
-    border: 1px solid rgba(13,148,136,.22);
-    box-shadow: 0 2px 10px rgba(13,148,136,.07); overflow-wrap: anywhere;
-}
-.uai-msg.user .uai-bubble {
-    background: linear-gradient(135deg,#0d9488,#0891b2); color: #fff; border: none;
-    border-bottom-right-radius: 4px;
-}
+.uai-ava { width: 30px; height: 30px; border-radius: 10px; flex: 0 0 30px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: .85rem; background: linear-gradient(135deg, #10b981, #0d9488); }
+.uai-msg.user .uai-ava { background: linear-gradient(135deg, #6366f1, #4f46e5); border-radius: 50%; }
+.uai-bubble { padding: .65rem .9rem; border-radius: 16px; font-size: .87rem; line-height: 1.55; background: var(--au-soft); border: 1px solid var(--au-border); overflow-wrap: anywhere; min-width: 0; }
+.uai-msg.user .uai-bubble { background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; border: 0; border-bottom-right-radius: 4px; }
 .uai-msg.ai .uai-bubble { border-bottom-left-radius: 4px; }
-.uai-bubble a { color: #0d9488; font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(13,148,136,.5); }
-.uai-bubble a:hover { border-bottom-style: solid; }
 .uai-bubble p { margin: 0 0 .45rem; } .uai-bubble p:last-child { margin: 0; }
-.uai-bubble ul { margin: .2rem 0 .5rem; padding-left: 1.1rem; }
-.uai-bubble li { margin-bottom: .2rem; }
-.uai-bubble code {
-    background: rgba(13,148,136,.1); color: #0f766e; border-radius: 6px; padding: .05rem .35rem;
-    font-size: .82em;
-}
-.uai-bubble blockquote {
-    margin: .3rem 0; padding: .25rem .7rem; border-left: 3px solid #5eead4;
-    background: rgba(20,184,166,.07); border-radius: 0 8px 8px 0; font-size: .83rem;
-    color: var(--au-muted);
-}
-.uai-tools {
-    font-size: .68rem; color: var(--au-muted); margin-top: .5rem;
-    display: flex; flex-wrap: wrap; gap: .3rem; align-items: center;
-}
-.uai-tool-chip {
-    background: rgba(13,148,136,.1); color: #0f766e; border-radius: 12px;
-    padding: .1rem .5rem; font-weight: 700;
-}
-.uai-tool-chip.act { background: rgba(16,185,129,.16); color: #047857; }
-[data-bs-theme="dark"] .uai-tool-chip { color: #5eead4; }
-.uai-links { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
-.uai-link-chip {
-    font-size: .75rem; font-weight: 700; text-decoration: none; color: #0f766e;
-    border: 1px solid rgba(13,148,136,.4); border-radius: 20px; padding: .22rem .7rem;
-    display: inline-flex; align-items: center; gap: .3rem; transition: .15s;
-    background: var(--au-card);
-}
-.uai-link-chip:hover { background: #0f766e; color: #fff; }
-.uai-typing { display: flex; gap: 4px; padding: .4rem .2rem; }
+.uai-bubble ul { margin: .25rem 0 .45rem; padding-left: 1.1rem; } .uai-bubble li { margin-bottom: .15rem; }
+.uai-bubble a { color: #0d9488; font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(13,148,136,.5); }
+[data-bs-theme="dark"] .uai-bubble a { color: #5eead4; }
+.uai-bubble code { background: rgba(13,148,136,.1); color: #0f766e; border-radius: 6px; padding: 0 .3rem; font-size: .82em; }
+.uai-meta { font-size: .68rem; color: var(--au-muted); margin-top: .45rem; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.uai-tool { background: rgba(13,148,136,.1); color: #0f766e; border-radius: 10px; padding: .05rem .45rem; font-weight: 700; }
+[data-bs-theme="dark"] .uai-tool { color: #5eead4; }
+.uai-tool.act { background: rgba(245,158,11,.15); color: #b45309; }
+.uai-links { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.uai-links a { font-size: .74rem; font-weight: 700; text-decoration: none; color: #0f766e; border: 1px solid rgba(13,148,136,.4); border-radius: 999px; padding: .15rem .6rem; background: var(--au-card); }
+.uai-links a:hover { background: #0f766e; color: #fff; }
+.uai-pending { margin-top: .6rem; border-radius: 14px; border: 1.5px solid rgba(245,158,11,.55); background: rgba(245,158,11,.07); padding: .7rem .8rem; }
+.uai-pending.is-danger { border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.06); }
+.uai-pending-t { font-weight: 800; display: flex; gap: .4rem; align-items: center; }
+.uai-pending-d { font-size: .8rem; color: var(--au-muted); margin: .2rem 0 .3rem; }
+.uai-pending ul { margin: .2rem 0 .4rem; padding-left: 1.1rem; font-size: .8rem; }
+.uai-pending-btns { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .5rem; }
+.uai-pending.is-done { border-style: dashed; opacity: .75; }
+.uai-typing { display: flex; gap: 4px; padding: .3rem .1rem; align-items: center; }
 .uai-typing i { width: 7px; height: 7px; border-radius: 50%; background: #14b8a6; animation: uaiBlink 1.2s infinite; }
 .uai-typing i:nth-child(2) { animation-delay: .2s; } .uai-typing i:nth-child(3) { animation-delay: .4s; }
-@keyframes uaiBlink { 0%,80%,100% { opacity: .25; transform: scale(.8);} 40% { opacity: 1; transform: scale(1);} }
-
-.uai-chips {
-    display: flex; flex-wrap: wrap; gap: .45rem; padding: .85rem 1.3rem .6rem;
-    border-top: 1px dashed rgba(13,148,136,.25);
-}
-.uai-chip {
-    border: 1.5px dashed rgba(13,148,136,.5); color: #0f766e;
-    background: rgba(16,185,129,.06);
-    font-size: .75rem; font-weight: 700; border-radius: 20px; padding: .34rem .8rem;
-    cursor: pointer; transition: .15s; display: inline-flex; align-items: center; gap: .3rem;
-}
-.uai-chip i { font-size: .8em; }
-.uai-chip:hover { background: #0f766e; color: #fff; border-style: solid; transform: translateY(-1px); }
-[data-bs-theme="dark"] .uai-chip { color: #5eead4; }
-
-.uai-form {
-    display: flex; gap: .6rem; padding: .95rem 1.3rem;
-    border-top: 1px solid var(--au-border); background: var(--au-card);
-}
-.uai-input {
-    flex: 1; border: 2px solid var(--au-border); border-radius: 14px;
-    padding: .68rem 1.05rem; font-size: .9rem; background: transparent; color: inherit;
-    transition: .2s;
-}
+.uai-typing span { font-size: .72rem; color: var(--au-muted); margin-left: .4rem; }
+@keyframes uaiBlink { 0%,80%,100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
+.uai-sugg { display: flex; gap: .4rem; padding: .6rem 1rem; overflow-x: auto; border-top: 1px dashed var(--au-border); scrollbar-width: thin; }
+.uai-sugg button { flex: 0 0 auto; border: 1.5px dashed rgba(13,148,136,.5); color: #0f766e; background: rgba(16,185,129,.06); font-size: .74rem; font-weight: 700; border-radius: 999px; padding: .3rem .7rem; cursor: pointer; white-space: nowrap; }
+[data-bs-theme="dark"] .uai-sugg button { color: #5eead4; }
+.uai-sugg button:hover { background: #0f766e; color: #fff; border-style: solid; }
+.uai-sugg button.sel { border-color: rgba(99,102,241,.6); color: var(--au-primary); background: rgba(99,102,241,.07); }
+.uai-form { display: flex; gap: .5rem; padding: .75rem 1rem 1rem; border-top: 1px solid var(--au-border); align-items: flex-end; }
+.uai-input { flex: 1; resize: none; max-height: 140px; min-height: 44px; border: 2px solid var(--au-border); border-radius: 14px; padding: .6rem .85rem; font-size: .88rem; background: var(--au-card); color: var(--au-text); line-height: 1.45; }
 .uai-input:focus { outline: none; border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20,184,166,.14); }
-.uai-send {
-    border: none; border-radius: 14px; padding: 0 1.2rem; color: #fff; font-size: 1.02rem;
-    background: linear-gradient(135deg,#10b981,#0891b2); cursor: pointer; transition: .15s;
-    display: flex; align-items: center; gap: .4rem; font-weight: 800;
+.uai-send { width: 46px; height: 44px; border: 0; border-radius: 14px; color: #fff; font-size: 1.05rem; background: linear-gradient(135deg, #10b981, #0891b2); cursor: pointer; }
+.uai-send:disabled { opacity: .5; cursor: not-allowed; }
+.uai-fab {
+    position: fixed; right: 22px; bottom: 22px; z-index: 1040; width: 56px; height: 56px; border-radius: 18px; border: 0; color: #fff; font-size: 1.4rem;
+    background: linear-gradient(135deg, #10b981, #0891b2); box-shadow: 0 12px 30px rgba(13,148,136,.45); cursor: pointer; transition: .2s;
 }
-.uai-send:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(13,148,136,.35); }
-.uai-send:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-@media (max-width: 576px) { .uai-msg { max-width: 100%; } .uai-head h5 { font-size: .9rem; } }
+.uai-fab:hover { transform: translateY(-2px) scale(1.04); }
+body.uai-open .uai-fab, body.au-has-sel .uai-fab { display: none; }
+.uai-fab .badge-n { position: absolute; top: -6px; right: -6px; background: var(--au-primary); color: #fff; font-size: .68rem; font-weight: 800; border-radius: 999px; min-width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border: 2px solid var(--au-card); }
+.uai-fab .badge-n.is-shown { display: inline-flex; }
 
-/* ===== MOBILE ===== */
-@media (max-width: 900px) {
-    .au-hero { padding: 1.25rem 1.1rem; border-radius: 16px; }
-    .au-hero-title { font-size: 1.35rem; }
-    .au-hero-title i { width: 36px; height: 36px; }
-    .au-stats { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
-    .au-filter-grid { grid-template-columns: repeat(2, 1fr); }
-    .au-view-toggle { display: none; }
-}
-@media (max-width: 768px) {
-    .au-page { padding: 0.85rem 0.6rem 2rem; }
-    .au-filter-grid { grid-template-columns: 1fr; }
-    .au-sort-select { min-width: 0; flex: 1; }
+/* Toast */
+.au-toasts { position: fixed; z-index: 1080; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; gap: .4rem; align-items: center; pointer-events: none; }
+.au-toast { pointer-events: auto; background: #111827; color: #fff; padding: .65rem 1rem; border-radius: 12px; font-size: .86rem; font-weight: 600; box-shadow: 0 12px 30px rgba(0,0,0,.25); max-width: min(560px, 92vw); animation: auUp .2s ease; }
+.au-toast.is-err { background: #b91c1c; }
 
-    .au-row {
-        grid-template-columns: 1fr;
-        gap: 0.65rem; padding: 1rem;
-    }
-    .au-desktop { display: none !important; }
-    .au-mobile { display: flex !important; }
-    .au-list.au-grid { grid-template-columns: 1fr; }
+/* ── Moslaşuvçan ── */
+@media (max-width: 1100px) {
+    .au-r { grid-template-columns: 22px minmax(200px, 2fr) minmax(130px, 1.1fr) minmax(130px, 1.2fr) 100px 120px; grid-template-areas: "check user contact groups role actions"; }
+    .au-r .c-status { display: none; }
 }
-@media (min-width: 769px) {
-    .au-mobile { display: none !important; }
+@media (max-width: 860px) {
+    .au-table { background: transparent; border: 0; box-shadow: none; display: flex; flex-direction: column; gap: .6rem; overflow: visible; }
+    .au-r-head { display: none; }
+    .au-r { grid-template-columns: 22px 1fr auto; grid-template-areas: "check user role" ". contact contact" ". groups groups" ". status actions";
+        gap: .5rem .7rem; padding: .85rem; border: 1px solid var(--au-border) !important; border-radius: 16px; background: var(--au-card); box-shadow: var(--au-shadow); }
+    .au-r .c-status { display: block; }
+    .au-r .c-contact { display: flex; gap: .3rem .9rem; flex-wrap: wrap; align-items: center; }
+    .au-r .au-dob { margin-top: 0; }
+    .au-seg { display: none; }
+    .au-head h1 { font-size: 1.25rem; }
+    .au-head-r .au-btn span.lbl { display: none; }
+    .au-bulk { bottom: 8px; }
+    .au-bulk .au-bb span { display: none; }
+    .au-smart { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .uai-fab { right: 14px; bottom: 14px; }
 }
 </style>
 
-<div class="au-page">
+<div class="au-page" id="auPage">
+    {% csrf_token %}
 
-    <!-- ===== Hero Header ===== -->
-    <div class="au-hero">
-        <div class="au-hero-top">
+    <!-- ═══ Sarlavha ═══ -->
+    <div class="au-head">
+        <div class="au-head-l">
+            <div class="au-head-ic"><i class="bi bi-people-fill"></i></div>
             <div>
-                <h1 class="au-hero-title"><i class="bi bi-people-fill"></i> Foydalanuvçilar</h1>
-                <p class="au-hero-sub">Barça foydalanuvçilarni boşqariş, izlaş va filtrlaş</p>
-            </div>
-
-            <div class="au-actions-menu">
-                <button type="button" class="au-actions-btn" id="auActionsBtn">
-                    <i class="bi bi-plus-circle-fill"></i>
-                    <span>Amallar</span>
-                    <i class="bi bi-chevron-down" style="font-size:0.75rem;opacity:0.7;"></i>
-                </button>
-                <div class="au-actions-dropdown" id="auActionsDropdown">
-                    <a href="{% url 'admin_export_students' %}{% if group_filter and group_filter != 'none' %}?group={{ group_filter }}{% endif %}">
-                        <i class="ai-excel bi bi-file-earmark-excel-fill"></i>
-                        <div>
-                            <div>Excel Export</div>
-                            <div style="font-size:0.72rem;color:var(--au-muted);font-weight:500;">
-                                {% if group_filter and group_filter != 'none' %}Guruh böyiça{% else %}Barçasi{% endif %}
-                            </div>
-                        </div>
-                    </a>
-                    <a href="{% url 'admin_add_teacher' %}">
-                        <i class="ai-teacher bi bi-person-plus-fill"></i>
-                        <div>
-                            <div>Öqituvçi qöşiş</div>
-                            <div style="font-size:0.72rem;color:var(--au-muted);font-weight:500;">Yangi öqituvçi</div>
-                        </div>
-                    </a>
-                    <a href="{% url 'admin_add_assistant_admin' %}">
-                        <i class="ai-assist bi bi-person-fill-gear"></i>
-                        <div>
-                            <div>Yordamçi admin qöşiş</div>
-                            <div style="font-size:0.72rem;color:var(--au-muted);font-weight:500;">Yangi yordamçi</div>
-                        </div>
-                    </a>
-                    <a href="{% url 'assistant_admin_dashboard' %}">
-                        <i class="ai-panel bi bi-speedometer2"></i>
-                        <div>
-                            <div>Yordamçi paneli</div>
-                            <div style="font-size:0.72rem;color:var(--au-muted);font-weight:500;">Boşqaruv panelini oçiş</div>
-                        </div>
-                    </a>
+                <h1>Foydalanuvçilar</h1>
+                <div class="au-head-sub">
+                    <span><b>{{ counts.all }}</b> ta foydalanuvçi</span>
+                    <span><span class="dot"></span><b>{{ counts.online }}</b> onlayn</span>
+                    <span>+<b>{{ counts.new }}</b> yangi (7 kun)</span>
+                    {% if counts.blocked %}<span><i class="bi bi-shield-lock"></i> <b>{{ counts.blocked }}</b> bloklangan</span>{% endif %}
                 </div>
             </div>
         </div>
-
-        <!-- Stats -->
-        <div class="au-stats">
-            <div class="au-stat">
-                <div class="au-stat-icon"><i class="bi bi-people-fill"></i></div>
-                <div>
-                    <div class="au-stat-val">{{ total_count }}</div>
-                    <div class="au-stat-lbl">Jami foydalanuvçi</div>
-                </div>
-            </div>
-            <div class="au-stat">
-                <div class="au-stat-icon"><i class="bi bi-mortarboard-fill"></i></div>
-                <div>
-                    <div class="au-stat-val">{{ students_count }}</div>
-                    <div class="au-stat-lbl">Öquvçilar</div>
-                </div>
-            </div>
-            <div class="au-stat">
-                <div class="au-stat-icon"><i class="bi bi-person-workspace"></i></div>
-                <div>
-                    <div class="au-stat-val">{{ teachers_count }}</div>
-                    <div class="au-stat-lbl">Öqituvçilar</div>
-                </div>
-            </div>
-            <div class="au-stat">
-                <div class="au-stat-icon"><i class="bi bi-shield-lock-fill"></i></div>
-                <div>
-                    <div class="au-stat-val">{{ blocked_count }}</div>
-                    <div class="au-stat-lbl">Bloklangan</div>
-                </div>
-            </div>
-            <div class="au-stat">
-                <div class="au-stat-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
-                <div>
-                    <div class="au-stat-val">{{ contract_count }}</div>
-                    <div class="au-stat-lbl">Şartnoma</div>
-                </div>
-            </div>
-            <div class="au-stat">
-                <div class="au-stat-icon" style="background:rgba(239,68,68,0.25);"><i class="bi bi-calendar-x-fill"></i></div>
-                <div>
-                    <div class="au-stat-val" style="color:#ffd6d6;">{{ dob_missing_count }}</div>
-                    <div class="au-stat-lbl">Tuğilgan sanasi yöq</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ═══════════ AI FOYDALANUVÇI BOŞQARUVÇISI ═══════════ -->
-    <div class="uai-card collapsed" id="uaiCard">
-        <div class="uai-head" id="uaiHead">
-            <div class="uai-head-ic"><i class="bi bi-robot"></i></div>
-            <div>
-                <h5>AI Foydalanuvçi Boşqaruvçisi</h5>
-                <p>Foydalanuvçilar haqida savol bering yoki buyruq bering — bazada amalga oşiradi</p>
-            </div>
-            <span class="uai-badge {% if not ai_available %}off{% endif %}" title="{% if ai_available %}OpenAI GPT rejimi faol{% else %}OpenAI kaliti yöq — offline rejim{% endif %}">
-                <span class="dot"></span>{% if ai_available %}GPT rejim{% else %}Offline rejim{% endif %}
-            </span>
-            <i class="bi bi-chevron-down uai-toggle"></i>
-        </div>
-        <div class="uai-body">
-            <div class="uai-thread" id="uaiThread"></div>
-
-            <div class="uai-chips">
-                <button type="button" class="uai-chip"><i class="bi bi-type-bold"></i>Barça ismlarni boş harfini katta qilib çiq</button>
-                <button type="button" class="uai-chip"><i class="bi bi-shield-lock"></i>Bloklanganlar röyxatini körsat</button>
-                <button type="button" class="uai-chip"><i class="bi bi-graph-up"></i>Foydalanuvçilar statistikasi</button>
-                <button type="button" class="uai-chip"><i class="bi bi-person-plus"></i>Eng yangi 5 ta foydalanuvçi</button>
-                <button type="button" class="uai-chip"><i class="bi bi-wifi"></i>Hozir onlayn kimlar bor?</button>
-            </div>
-
-            <form class="uai-form" id="uaiForm" autocomplete="off">
-                {% csrf_token %}
-                <input type="text" class="uai-input" id="uaiInput" maxlength="600"
-                       placeholder="Masalan: Axmatni blokdan çiqar  •  Madina haqida ma'lumot ber">
-                <button type="submit" class="uai-send" id="uaiSend">
-                    <i class="bi bi-send-fill"></i><span class="d-none d-sm-inline">Yuboriş</span>
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <form method="GET" id="auForm">
-
-    <!-- ===== Toolbar ===== -->
-    <div class="au-toolbar">
-        <div class="au-toolbar-row">
-            <div class="au-search">
-                <i class="bi bi-search au-search-icon"></i>
-                <input type="text" name="q" class="au-search-input" id="auSearchInput"
-                       placeholder="Ism, username, ID yoki telefon böyiça izlaş..."
-                       value="{{ search_query }}" autocomplete="off">
-                <button type="button" class="au-search-clear {% if search_query %}au-show{% endif %}"
-                        id="auSearchClear" title="Tozalaş">
-                    <i class="bi bi-x-circle-fill"></i>
-                </button>
-            </div>
-
-            <button type="button" class="au-tbtn {% if active_filters %}au-active{% endif %}" id="auFilterToggle">
-                <i class="bi bi-sliders"></i>
-                <span>Filtrlar</span>
-                {% if active_filters %}<span class="au-filter-count">{{ active_filters }}</span>{% endif %}
+        <div class="au-head-r">
+            <button type="button" class="au-btn au-btn-ai" id="uaiOpen" title="AI yordamçi (A)">
+                <i class="bi bi-stars"></i><span class="lbl">AI yordamçi</span> <kbd>A</kbd>
             </button>
-
-            <select name="sort" class="au-sort-select" onchange="document.getElementById('auForm').submit()">
-                <option value="">Yangi birinçi</option>
-                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Yangi birinçi</option>
-                <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Eski birinçi</option>
-                <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Ism (A-Z)</option>
-                <option value="name_desc" {% if sort_by == 'name_desc' %}selected{% endif %}>Ism (Z-A)</option>
-                <option value="activity" {% if sort_by == 'activity' %}selected{% endif %}>Faollik böyiça</option>
-            </select>
-
-            <div class="au-view-toggle" id="auViewToggle">
-                <button type="button" data-view="list" class="is-active" title="Röyxat"><i class="bi bi-list-ul"></i></button>
-                <button type="button" data-view="grid" title="Kartoçka"><i class="bi bi-grid-3x3-gap-fill"></i></button>
-            </div>
-        </div>
-
-        <!-- Filter panel -->
-        <div class="au-filter-panel {% if active_filters %}au-show{% endif %}" id="auFilterPanel">
-            <div class="au-filter-grid">
-                <div class="au-filter-group">
-                    <label><i class="bi bi-person-badge me-1"></i>Rol</label>
-                    <select name="role" class="au-filter-select">
-                        <option value="">Barçasi</option>
-                        <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Admin</option>
-                        <option value="assistant_admin" {% if role_filter == 'assistant_admin' %}selected{% endif %}>Yordamçi admin</option>
-                        <option value="teacher" {% if role_filter == 'teacher' %}selected{% endif %}>Öqituvçi</option>
-                        <option value="student" {% if role_filter == 'student' %}selected{% endif %}>Öquvçi</option>
-                    </select>
-                </div>
-                <div class="au-filter-group">
-                    <label><i class="bi bi-mortarboard me-1"></i>Yönaliş</label>
-                    <select name="profession" class="au-filter-select">
-                        <option value="">Barçasi</option>
-                        {% for p in professions %}
-                        <option value="{{ p.id }}" {% if profession_filter == p.id|stringformat:"i" %}selected{% endif %}>
-                            {{ p.name }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="au-filter-group">
-                    <label><i class="bi bi-shield-check me-1"></i>Status</label>
-                    <select name="status" class="au-filter-select">
-                        <option value="">Barçasi</option>
-                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Faol</option>
-                        <option value="blocked" {% if status_filter == 'blocked' %}selected{% endif %}>Bloklangan</option>
-                    </select>
-                </div>
-                <div class="au-filter-group">
-                    <label><i class="bi bi-people me-1"></i>Guruh</label>
-                    <select name="group" class="au-filter-select">
-                        <option value="">Barçasi</option>
-                        <option value="none" {% if group_filter == 'none' %}selected{% endif %}>Guruhsiz öquvçilar</option>
-                        {% for g in groups %}
-                        <option value="{{ g.id }}" {% if group_filter == g.id|stringformat:"i" %}selected{% endif %}>
-                            {{ g.name }}{% if g.profession %} — {{ g.profession.name }}{% endif %}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="au-filter-group">
-                    <label><i class="bi bi-cash-coin me-1"></i>Tölov turi</label>
-                    <select name="payment" class="au-filter-select">
-                        <option value="">Barçasi</option>
-                        <option value="contract" {% if payment_filter == 'contract' %}selected{% endif %}>Şartnoma</option>
-                        <option value="balance" {% if payment_filter == 'balance' %}selected{% endif %}>Oddiy (balans)</option>
-                    </select>
-                </div>
-                <div class="au-filter-group">
-                    <label><i class="bi bi-calendar-event me-1"></i>Tuğilgan sana</label>
-                    <select name="dob" class="au-filter-select">
-                        <option value="">Barçasi</option>
-                        <option value="has" {% if dob_filter == 'has' %}selected{% endif %}>Kiritilgan</option>
-                        <option value="missing" {% if dob_filter == 'missing' %}selected{% endif %}>❌ Kiritilmagan</option>
-                    </select>
-                </div>
-            </div>
-            <div class="au-filter-actions">
-                <a href="{% url 'admin_users' %}" class="au-btn-reset">
-                    <i class="bi bi-arrow-counterclockwise"></i> Tozalaş
-                </a>
-                <button type="submit" class="au-btn-apply">
-                    <i class="bi bi-check2"></i> Qöllaş
+            <a href="{% url 'admin_export_students' %}{% if group_filter and group_filter != 'none' %}?group={{ group_filter }}{% endif %}" class="au-btn" title="Excel export">
+                <i class="bi bi-file-earmark-excel" style="color:#059669"></i><span class="lbl">Excel</span>
+            </a>
+            <div class="au-dd" data-dd>
+                <button type="button" class="au-btn au-btn-primary" data-dd-toggle>
+                    <i class="bi bi-plus-lg"></i><span class="lbl">Qöşiş</span><i class="bi bi-chevron-down" style="font-size:.7rem"></i>
                 </button>
+                <div class="au-dd-menu">
+                    <a href="{% url 'admin_add_teacher' %}"><i class="bi bi-person-workspace"></i><div>Öqituvçi qöşiş<small>Yangi öqituvçi hisobi</small></div></a>
+                    <a href="{% url 'admin_add_assistant_admin' %}"><i class="bi bi-person-fill-gear"></i><div>Yordamçi admin qöşiş<small>Ruxsatlar bilan xodim</small></div></a>
+                    <hr>
+                    <a href="{% url 'assistant_admin_dashboard' %}"><i class="bi bi-speedometer2"></i><div>Yordamçi paneli<small>Boşqaruv panelini oçiş</small></div></a>
+                </div>
             </div>
         </div>
     </div>
 
-    </form>
+    <!-- ═══ Boşqaruv paneli ═══ -->
+    <div id="auTop">
+    <div class="au-panel">
+        <nav class="au-tabs" aria-label="Rollar">
+            {% for t in role_tabs %}
+            <a href="{{ t.url }}" class="au-tab{% if t.active %} is-active{% endif %}"><i class="bi {{ t.icon }}"></i>{{ t.label }} <span class="n">{{ t.count }}</span></a>
+            {% endfor %}
+        </nav>
 
-    <!-- Active Filter Chips -->
-    {% if search_query or role_filter or profession_filter or status_filter or group_filter or payment_filter or dob_filter %}
-    <div class="au-chips">
-        <span class="au-chips-label"><i class="bi bi-funnel-fill me-1"></i>Faol filtrlar:</span>
-        {% if search_query %}
-        <span class="au-chip">
-            <i class="bi bi-search"></i> "{{ search_query }}"
-            <a href="?{% if role_filter %}role={{ role_filter }}&{% endif %}{% if profession_filter %}profession={{ profession_filter }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if payment_filter %}payment={{ payment_filter }}&{% endif %}{% if group_filter %}group={{ group_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
-        {% if role_filter %}
-        <span class="au-chip">
-            <i class="bi bi-person-badge"></i>
-            {% if role_filter == 'admin' %}Admin{% elif role_filter == 'assistant_admin' %}Yordamçi admin{% elif role_filter == 'teacher' %}Öqituvçi{% else %}Öquvçi{% endif %}
-            <a href="?{% if search_query %}q={{ search_query }}&{% endif %}{% if profession_filter %}profession={{ profession_filter }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if payment_filter %}payment={{ payment_filter }}&{% endif %}{% if group_filter %}group={{ group_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
-        {% if profession_filter %}
-        <span class="au-chip">
-            <i class="bi bi-mortarboard"></i> Yönaliş
-            <a href="?{% if search_query %}q={{ search_query }}&{% endif %}{% if role_filter %}role={{ role_filter }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if payment_filter %}payment={{ payment_filter }}&{% endif %}{% if group_filter %}group={{ group_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
-        {% if status_filter %}
-        <span class="au-chip">
-            <i class="bi bi-circle-fill" style="font-size:0.4rem;"></i>
-            {% if status_filter == 'active' %}Faol{% else %}Bloklangan{% endif %}
-            <a href="?{% if search_query %}q={{ search_query }}&{% endif %}{% if role_filter %}role={{ role_filter }}&{% endif %}{% if profession_filter %}profession={{ profession_filter }}&{% endif %}{% if payment_filter %}payment={{ payment_filter }}&{% endif %}{% if group_filter %}group={{ group_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
-        {% if group_filter %}
-        <span class="au-chip">
-            <i class="bi bi-people-fill"></i>
-            {% if group_filter == 'none' %}Guruhsiz öquvçilar{% else %}{% for g in groups %}{% if group_filter == g.id|stringformat:"i" %}{{ g.name }}{% endif %}{% endfor %}{% endif %}
-            <a href="?{% if search_query %}q={{ search_query }}&{% endif %}{% if role_filter %}role={{ role_filter }}&{% endif %}{% if profession_filter %}profession={{ profession_filter }}&{% endif %}{% if payment_filter %}payment={{ payment_filter }}&{% endif %}{% if status_filter %}status={{ status_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
-        {% if payment_filter %}
-        <span class="au-chip">
-            <i class="bi bi-cash-coin"></i>
-            {% if payment_filter == 'contract' %}Şartnoma{% else %}Oddiy (balans){% endif %}
-            <a href="?{% if search_query %}q={{ search_query }}&{% endif %}{% if role_filter %}role={{ role_filter }}&{% endif %}{% if profession_filter %}profession={{ profession_filter }}&{% endif %}{% if group_filter %}group={{ group_filter }}&{% endif %}{% if status_filter %}status={{ status_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
-        {% if dob_filter %}
-        <span class="au-chip">
-            <i class="bi bi-calendar-event"></i>
-            {% if dob_filter == 'missing' %}❌ Sana kiritilmagan{% else %}Sana kiritilgan{% endif %}
-            <a href="?{% if search_query %}q={{ search_query }}&{% endif %}{% if role_filter %}role={{ role_filter }}&{% endif %}{% if profession_filter %}profession={{ profession_filter }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if payment_filter %}payment={{ payment_filter }}&{% endif %}{% if group_filter %}group={{ group_filter }}{% endif %}" class="au-chip-x">&times;</a>
-        </span>
-        {% endif %}
+        <form method="GET" id="auForm" autocomplete="off">
+            {% if role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+            <div class="au-bar">
+                <div class="au-search">
+                    <i class="bi bi-search"></i>
+                    <input type="search" name="q" id="auSearch" value="{{ search_query }}" placeholder="Ism, familiya, @username, telefon yoki #ID…" aria-label="Qidiruv">
+                    <button type="button" class="au-clear{% if search_query %} is-shown{% endif %}" id="auSearchClear" title="Tozalaş"><i class="bi bi-x-circle-fill"></i></button>
+                    <span class="au-kbd" title="Qidiruvga ötiş">/</span>
+                </div>
+                <button type="button" class="au-btn au-fbtn{% if active_filters %} is-on{% endif %}" id="auFilterToggle" aria-expanded="false">
+                    <i class="bi bi-sliders"></i><span>Filtrlar</span>{% if active_filters %}<span class="cnt">{{ active_filters }}</span>{% endif %}
+                </button>
+                <select name="sort" class="au-select js-autosubmit" title="Saralaş" aria-label="Saralaş">
+                    {% for key, label in sort_labels.items %}
+                    <option value="{% if key != 'newest' %}{{ key }}{% endif %}"{% if sort_by == key or not sort_by and key == 'newest' %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <select name="per_page" class="au-select js-autosubmit" title="Sahifadagi soni" aria-label="Sahifadagi soni">
+                    {% for n in per_page_choices %}<option value="{% if n != 25 %}{{ n }}{% endif %}"{% if per_page == n %} selected{% endif %}>{{ n }} ta</option>{% endfor %}
+                </select>
+                <div class="au-seg" id="auView" role="group" aria-label="Körinişi">
+                    <button type="button" data-view="table" class="is-active" title="Jadval"><i class="bi bi-list-ul"></i></button>
+                    <button type="button" data-view="cards" title="Kartoçkalar"><i class="bi bi-grid-3x3-gap-fill"></i></button>
+                </div>
+            </div>
+
+            <div class="au-filters{% if active_filters %} is-open{% endif %}" id="auFilters">
+                <div class="au-filters-grid">
+                    <div>
+                        <label for="fGroup"><i class="bi bi-people me-1"></i>Guruh</label>
+                        <select name="group" id="fGroup" class="au-select js-autosubmit">
+                            <option value="">Barçasi</option>
+                            <option value="none"{% if group_filter == 'none' %} selected{% endif %}>⚠ Guruhsiz öquvçilar</option>
+                            {% regroup groups by profession.name as grouped %}
+                            {% for grp in grouped %}
+                            <optgroup label="{{ grp.grouper|default:'Boşqa' }}">
+                                {% for g in grp.list %}<option value="{{ g.id }}"{% if group_filter == g.id|stringformat:"i" %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+                            </optgroup>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fProf"><i class="bi bi-mortarboard me-1"></i>Yönaliş</label>
+                        <select name="profession" id="fProf" class="au-select js-autosubmit">
+                            <option value="">Barçasi</option>
+                            {% for p in professions %}<option value="{{ p.id }}"{% if profession_filter == p.id|stringformat:"i" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fStatus"><i class="bi bi-shield-check me-1"></i>Status</label>
+                        <select name="status" id="fStatus" class="au-select js-autosubmit">
+                            <option value="">Barçasi</option>
+                            <option value="active"{% if status_filter == 'active' %} selected{% endif %}>Faol</option>
+                            <option value="blocked"{% if status_filter == 'blocked' %} selected{% endif %}>Bloklangan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fFlag"><i class="bi bi-activity me-1"></i>Holat</label>
+                        <select name="flag" id="fFlag" class="au-select js-autosubmit">
+                            <option value="">Barçasi</option>
+                            <option value="online"{% if flag_filter == 'online' %} selected{% endif %}>Hozir onlayn</option>
+                            <option value="new"{% if flag_filter == 'new' %} selected{% endif %}>Yangi (7 kun)</option>
+                            <option value="inactive"{% if flag_filter == 'inactive' %} selected{% endif %}>Faol emas (30+ kun)</option>
+                            <option value="finished"{% if flag_filter == 'finished' %} selected{% endif %}>Kursni tugatgan</option>
+                            <option value="premium"{% if flag_filter == 'premium' %} selected{% endif %}>Premium</option>
+                            <option value="no_telegram"{% if flag_filter == 'no_telegram' %} selected{% endif %}>Telegram ulanmagan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fPay"><i class="bi bi-cash-coin me-1"></i>Tölov turi</label>
+                        <select name="payment" id="fPay" class="au-select js-autosubmit">
+                            <option value="">Barçasi</option>
+                            <option value="contract"{% if payment_filter == 'contract' %} selected{% endif %}>Şartnoma</option>
+                            <option value="balance"{% if payment_filter == 'balance' %} selected{% endif %}>Oddiy (balans)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="fDob"><i class="bi bi-calendar-event me-1"></i>Tuğilgan sana</label>
+                        <select name="dob" id="fDob" class="au-select js-autosubmit">
+                            <option value="">Barçasi</option>
+                            <option value="has"{% if dob_filter == 'has' %} selected{% endif %}>Kiritilgan</option>
+                            <option value="missing"{% if dob_filter == 'missing' %} selected{% endif %}>Kiritilmagan</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <div class="au-smart" aria-label="Tezkor filtrlar">
+            <span class="au-smart-lbl"><i class="bi bi-lightning-charge-fill"></i> Tezkor</span>
+            {% for s in smart_filters %}
+            <a href="{{ s.url }}" class="au-sc tone-{{ s.tone }}{% if s.active %} is-on{% endif %}{% if not s.count and not s.active %} is-zero{% endif %}">
+                <i class="bi {{ s.icon }}"></i>{{ s.label }} <span class="n">{{ s.count }}</span>{% if s.active %}<i class="bi bi-x-lg" style="font-size:.65rem"></i>{% endif %}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if active_chips %}
+    <div class="au-active">
+        <span class="au-active-lbl"><i class="bi bi-funnel-fill"></i> Faol filtrlar:</span>
+        {% for c in active_chips %}
+        <span class="au-chip">{{ c.label }}<a href="{{ c.url }}" title="Olib taşlaş" aria-label="Olib taşlaş"><i class="bi bi-x"></i></a></span>
+        {% endfor %}
+        <a href="{% url 'admin_users' %}" class="au-clear-all"><i class="bi bi-x-circle"></i> Hammasini tozalaş</a>
     </div>
     {% endif %}
+    </div>
 
-    <!-- ===== Users List ===== -->
+    <!-- ═══ Natijalar ═══ -->
+    <div id="auResults" data-total="{{ total_count }}" data-page-count="{{ users|length }}">
     {% if users %}
-    <div class="au-list" id="auList">
+    <div class="au-results-head">
+        <div class="t">
+            <b>{{ total_count }}</b> ta natija{% if users.paginator.num_pages > 1 %} · {{ users.start_index }}–{{ users.end_index }} körsatilmoqda{% endif %}
+        </div>
+        <div style="display:flex;gap:.35rem;">
+            <button type="button" class="au-btn au-btn-sm au-btn-ghost" id="auRefresh" title="Yangilaş"><i class="bi bi-arrow-clockwise"></i></button>
+        </div>
+    </div>
+
+    <div class="au-table" id="auTable">
+        <div class="au-r au-r-head" role="row">
+            <div class="c-check"><input type="checkbox" class="au-check" id="auCheckAll" title="Sahifadagilarni tanlaş" aria-label="Sahifadagilarni tanlaş"></div>
+            <div class="c-user">
+                {% if sort_by == 'name' %}<a href="{{ sort_links.name_desc }}" class="is-sorted">Foydalanuvçi <i class="bi bi-sort-alpha-down"></i></a>
+                {% elif sort_by == 'name_desc' %}<a href="{{ sort_links.name }}" class="is-sorted">Foydalanuvçi <i class="bi bi-sort-alpha-up"></i></a>
+                {% else %}<a href="{{ sort_links.name }}">Foydalanuvçi <i class="bi bi-arrow-down-up" style="opacity:.5"></i></a>{% endif %}
+            </div>
+            <div class="c-contact">Aloqa · Tuğilgan</div>
+            <div class="c-groups">Guruh · Tölov</div>
+            <div class="c-role">Rol</div>
+            <div class="c-status">
+                {% if sort_by == 'activity' %}<a href="{{ sort_links.activity_asc }}" class="is-sorted">Faollik <i class="bi bi-sort-down"></i></a>
+                {% elif sort_by == 'activity_asc' %}<a href="{{ sort_links.activity }}" class="is-sorted">Faollik <i class="bi bi-sort-up"></i></a>
+                {% else %}<a href="{{ sort_links.activity }}">Holat · Faollik <i class="bi bi-arrow-down-up" style="opacity:.5"></i></a>{% endif %}
+            </div>
+            <div class="c-actions">Amallar</div>
+        </div>
+
         {% for u in users %}
-        <div class="au-row" data-user-id="{{ u.pk }}">
+        <div class="au-r{% if u.is_blocked %} is-blocked{% endif %}" data-id="{{ u.pk }}" data-name="{{ u.full_name|default:u.username }}" data-role="{{ u.role }}" data-blocked="{{ u.is_blocked|yesno:'1,0' }}" data-finished="{{ u.is_finished|yesno:'1,0' }}">
+            <div class="c-check"><input type="checkbox" class="au-check js-row-check" value="{{ u.pk }}" aria-label="{{ u.full_name|default:u.username }} ni tanlaş"></div>
 
-            <!-- DESKTOP row -->
-            <div class="au-identity au-desktop">
-                <div class="au-avatar-wrap">
-                    {% if u.photo %}
-                    <img src="{{ u.photo.url }}" class="au-avatar" alt="">
-                    {% else %}
-                    <div class="au-avatar-ph">{{ u.get_initials }}</div>
-                    {% endif %}
-                    {% if u.is_online %}<span class="au-online-dot" title="Online"></span>{% endif %}
-                </div>
-                <div style="min-width:0;">
-                    <div class="au-name">
-                        <span style="overflow:hidden;text-overflow:ellipsis;">{{ u.full_name }}</span>
-                        {% if u.is_premium %}<i class="bi bi-patch-check-fill au-premium" title="Premium"></i>{% endif %}
+            <div class="c-user">
+                <div class="au-user">
+                    <div class="au-ava-w">
+                        {% if u.photo %}<img src="{{ u.photo.url }}" class="au-ava" alt="" loading="lazy">
+                        {% else %}<div class="au-ph" data-seed="{{ u.pk }}">{{ u.get_initials|default:"?" }}</div>{% endif %}
+                        {% if u.is_online %}<span class="au-on" title="Hozir onlayn"></span>{% endif %}
                     </div>
-                    <div class="au-uname">
-                        <span>@{{ u.username }}</span>
-                        {% if u.student_id %}<span class="au-sid">#{{ u.student_id }}</span>{% endif %}
+                    <div class="au-user-main">
+                        <a href="{% url 'admin_user_view' u.pk %}" class="au-user-name js-quick" data-quick="{% url 'admin_user_quick' u.pk %}" title="Tez körish (Ctrl+bosiş — profil sahifasi)">
+                            {{ u.full_name|default:u.username }}{% if u.is_premium %} <i class="bi bi-patch-check-fill au-prem" title="Premium"></i>{% endif %}
+                        </a>
+                        <div class="au-user-sub">
+                            <span>@{{ u.username }}</span>
+                            {% if u.student_id %}<span class="au-sid">#{{ u.student_id }}</span>{% endif %}
+                            {% if u.telegram_id %}<i class="bi bi-telegram" style="color:#229ED9" title="Telegram ulangan"></i>{% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="au-phone au-desktop" style="flex-direction:column;align-items:flex-start;gap:0;">
-                <span><i class="bi bi-telephone"></i>{{ u.phone|default:"—" }}</span>
+            <div class="c-contact">
+                {% if u.phone %}<span class="au-phone js-copy" data-copy="{{ u.phone }}" title="Nusxa oliş"><i class="bi bi-telephone"></i>{{ u.phone }}<i class="bi bi-copy"></i></span>{% else %}<span class="au-dash">—</span>{% endif %}
                 {% if u.birth_date %}
-                <span class="au-dob" title="{% if u.age %}{{ u.age }} yoş{% endif %}">
-                    <i class="bi bi-cake2"></i>{{ u.birth_date|date:"d.m.Y" }}{% if u.age %} <span style="opacity:.7;">({{ u.age }})</span>{% endif %}
-                </span>
-                {% else %}
-                <span class="au-dob d-missing" title="Tuğilgan sana kiritilmagan — profil töldirilişi kerak">
-                    <i class="bi bi-calendar-x"></i>Sana yöq
-                </span>
+                <div class="au-dob"><i class="bi bi-cake2"></i>{{ u.birth_date|date:"d.m.Y" }}{% if u.age is not None %} · {{ u.age }} yoş{% endif %}</div>
+                {% elif u.role == 'student' %}
+                <div class="au-dob is-missing" title="Tuğilgan sana kiritilmagan"><i class="bi bi-calendar-x"></i>Sana yöq</div>
                 {% endif %}
             </div>
 
-            <div class="au-groups-cell au-desktop">
-                {% for g in u.study_groups.all %}
-                {% with c=g.color|default:'#6366f1' %}
-                <span class="au-group-badge" style="background:{{ c }}1a;color:{{ c }};border:1px solid {{ c }}45;" title="Guruh: {{ g.name }}">
-                    <i class="bi bi-people-fill"></i>{{ g.name }}
-                </span>
-                {% endwith %}
-                {% empty %}
-                {% if u.role == 'student' %}<span class="au-nogroup">Guruhsiz</span>{% else %}<span style="color:var(--au-muted);">—</span>{% endif %}
-                {% endfor %}
-                {% if u.has_contract %}
-                <span class="au-contract-badge" title="Tölov turi: Şartnoma">
-                    <i class="bi bi-file-earmark-text-fill"></i>Şartnoma
-                </span>
-                {% endif %}
+            <div class="c-groups">
+                <div class="au-groups">
+                    {% with gs=u.study_groups.all %}
+                    {% for g in gs|slice:":2" %}
+                    {% with c=g.color|default:'#6366f1' %}
+                    <a href="?group={{ g.id }}" class="au-group-badge" style="background:{{ c }}1a;color:{{ c }};border:1px solid {{ c }}45;text-decoration:none" title="Guruh a'zolari: {{ g.name }}"><i class="bi bi-people-fill"></i>{{ g.name }}</a>
+                    {% endwith %}
+                    {% empty %}
+                    {% if u.role == 'student' %}<span class="au-nogroup"><i class="bi bi-exclamation-circle"></i>Guruhsiz</span>{% elif not u.has_contract %}<span class="au-dash">—</span>{% endif %}
+                    {% endfor %}
+                    {% if gs|length > 2 %}<span class="au-more-n" title="{% for g in gs %}{{ g.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">+{{ gs|length|add:"-2" }}</span>{% endif %}
+                    {% endwith %}
+                    {% if u.has_contract %}<span class="au-contract-badge" title="Tölov turi: Şartnoma"><i class="bi bi-file-earmark-text-fill"></i>Şartnoma</span>{% endif %}
+                </div>
             </div>
 
-            <div class="au-desktop">
+            <div class="c-role">
                 <span class="au-role {% if u.role == 'admin' %}r-admin{% elif u.role == 'assistant_admin' %}r-assistant{% elif u.role == 'teacher' %}r-teacher{% else %}r-student{% endif %}">
                     {% if u.role == 'admin' %}<i class="bi bi-shield-fill-check"></i>Admin
                     {% elif u.role == 'assistant_admin' %}<i class="bi bi-person-fill-gear"></i>Yordamçi
@@ -1024,420 +693,820 @@
                 </span>
             </div>
 
-            <div class="au-desktop">
-                <span class="au-status {% if u.is_blocked %}s-blocked{% else %}s-active{% endif %}">
-                    <span class="au-status-dot"></span>
-                    {% if u.is_blocked %}Bloklangan{% else %}Faol{% endif %}
-                </span>
-                {% if u.is_finished %}
-                <div style="margin-top:4px;"><span class="au-badge-finished" title="Kursni tugatgan öquvçi"><i class="bi bi-mortarboard-fill"></i>Tugatgan</span></div>
-                {% endif %}
-                {% if u.last_activity %}
-                <div class="au-last-activity">
-                    <i class="bi bi-clock"></i>{{ u.last_activity|timesince }} oldin
+            <div class="c-status">
+                <div class="au-status-line">
+                    {% if u.is_blocked %}<span class="au-pill p-red js-status"><i class="bi bi-shield-lock-fill"></i>Bloklangan</span>
+                    {% else %}<span class="au-pill p-green js-status"><i class="bi bi-check-circle-fill"></i>Faol</span>{% endif %}
+                    {% if u.is_finished %}<span class="au-pill p-green js-finished" title="Kursni tugatgan"><i class="bi bi-mortarboard-fill"></i>Tugatgan</span>{% endif %}
                 </div>
-                {% endif %}
+                {% if u.is_online %}<div class="au-seen is-now"><i class="bi bi-broadcast"></i>hozir onlayn</div>
+                {% elif u.last_activity %}<div class="au-seen" data-ts="{{ u.last_activity|date:'U' }}" title="{{ u.last_activity|date:'d.m.Y H:i' }}"><i class="bi bi-clock"></i>{{ u.last_activity|timesince }} oldin</div>
+                {% else %}<div class="au-seen is-old"><i class="bi bi-moon"></i>heç kirmagan</div>{% endif %}
             </div>
 
-            <div class="au-actions au-desktop">
-                <a href="{% url 'admin_user_view' u.pk %}" class="au-act a-view" title="Köriş"><i class="bi bi-eye"></i></a>
-                <a href="{% url 'admin_user_edit' u.pk %}" class="au-act a-edit" title="Tahrirlaş"><i class="bi bi-pencil"></i></a>
+            <div class="c-actions">
+                <button type="button" class="au-act js-quick-btn" data-quick="{% url 'admin_user_quick' u.pk %}" title="Tez körish"><i class="bi bi-eye"></i></button>
+                <a href="{% url 'admin_user_edit' u.pk %}" class="au-act" title="Tahrirlaş"><i class="bi bi-pencil"></i></a>
                 {% if not u.is_admin %}
-                <a href="{% url 'admin_user_block' u.pk %}" class="au-act a-block js-block-btn" data-block-url="{% url 'admin_user_block' u.pk %}" data-blocked="{{ u.is_blocked|yesno:'1,0' }}" title="{% if u.is_blocked %}Blokdan çiqariş{% else %}Bloklaş{% endif %}">
+                <button type="button" class="au-act js-row-block {% if u.is_blocked %}a-unlock{% else %}a-lock{% endif %}" title="{% if u.is_blocked %}Blokdan çiqariş{% else %}Bloklaş{% endif %}">
                     <i class="bi bi-{% if u.is_blocked %}unlock{% else %}lock{% endif %}"></i>
-                </a>
-                {% if u.role == 'student' %}
-                <a href="{% url 'admin_user_finished' u.pk %}"
-                   class="au-act a-finish {% if u.is_finished %}is-on{% endif %}"
-                   title="{% if u.is_finished %}Tugatgan belgisini olib taşlaş{% else %}Tugatgan deb belgilaş{% endif %}"
-                   onclick="return confirm('{% if u.is_finished %}{{ u.full_name }} dan tugatgan belgisini olib taşlaysizmi?{% else %}{{ u.full_name }} ni kursni tugatgan deb belgilaysizmi? U yangi kurslarga yozila olmaydi va tölovlarda körinmaydi.{% endif %}')">
-                    <i class="bi bi-mortarboard{% if u.is_finished %}-fill{% endif %}"></i>
-                </a>
+                </button>
                 {% endif %}
-                <a href="{% url 'admin_user_delete' u.pk %}" class="au-act a-delete" title="Öçiriş"><i class="bi bi-trash3"></i></a>
-                {% endif %}
-            </div>
-
-            <!-- CARD/MOBILE view -->
-            <div class="au-mobile au-card-mode">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.6rem;">
-                    <div class="au-identity">
-                        <div class="au-avatar-wrap">
-                            {% if u.photo %}
-                            <img src="{{ u.photo.url }}" class="au-avatar" alt="">
-                            {% else %}
-                            <div class="au-avatar-ph">{{ u.get_initials }}</div>
-                            {% endif %}
-                            {% if u.is_online %}<span class="au-online-dot"></span>{% endif %}
-                        </div>
-                        <div style="min-width:0;">
-                            <div class="au-name">
-                                <span style="overflow:hidden;text-overflow:ellipsis;">{{ u.full_name }}</span>
-                                {% if u.is_premium %}<i class="bi bi-patch-check-fill au-premium"></i>{% endif %}
-                            </div>
-                            <div class="au-uname">
-                                <span>@{{ u.username }}</span>
-                                {% if u.student_id %}<span class="au-sid">#{{ u.student_id }}</span>{% endif %}
-                            </div>
-                        </div>
+                <div class="au-dd" data-dd>
+                    <button type="button" class="au-act" data-dd-toggle title="Yana"><i class="bi bi-three-dots"></i></button>
+                    <div class="au-dd-menu">
+                        <a href="{% url 'admin_user_view' u.pk %}"><i class="bi bi-person-lines-fill"></i>Profil sahifasi</a>
+                        {% if u.role == 'student' %}
+                        <a href="{% url 'user_statistics' u.pk %}"><i class="bi bi-bar-chart-line"></i>Statistika</a>
+                        {% endif %}
+                        <a href="{% url 'admin_user_devices' u.pk %}"><i class="bi bi-phone"></i>Qurilmalar</a>
+                        <button type="button" class="js-row-ai"><i class="bi bi-stars"></i>AI dan söraş</button>
+                        {% if u.role == 'student' %}
+                        <hr>
+                        <button type="button" class="js-row-finish"><i class="bi bi-mortarboard"></i>{% if u.is_finished %}Tugatgan belgisini olib taşlaş{% else %}Kursni tugatgan deb belgilaş{% endif %}</button>
+                        {% endif %}
+                        {% if not u.is_admin %}
+                        <hr>
+                        <a href="{% url 'admin_user_delete' u.pk %}" class="is-danger"><i class="bi bi-trash3"></i>Öçiriş…</a>
+                        {% endif %}
                     </div>
-                    <span class="au-role {% if u.role == 'admin' %}r-admin{% elif u.role == 'assistant_admin' %}r-assistant{% elif u.role == 'teacher' %}r-teacher{% else %}r-student{% endif %}">
-                        {% if u.role == 'admin' %}Admin{% elif u.role == 'assistant_admin' %}Yordamçi{% elif u.role == 'teacher' %}Öqituvçi{% else %}Öquvçi{% endif %}
-                    </span>
-                </div>
-                <div style="display:flex; flex-wrap:wrap; gap:0.5rem 0.8rem; align-items:center;">
-                    <span class="au-phone"><i class="bi bi-telephone"></i>{{ u.phone|default:"—" }}</span>
-                    {% if u.birth_date %}
-                    <span class="au-dob"><i class="bi bi-cake2"></i>{{ u.birth_date|date:"d.m.Y" }}{% if u.age %} ({{ u.age }}){% endif %}</span>
-                    {% else %}
-                    <span class="au-dob d-missing"><i class="bi bi-calendar-x"></i>Sana yöq</span>
-                    {% endif %}
-                    <span class="au-status {% if u.is_blocked %}s-blocked{% else %}s-active{% endif %}">
-                        <span class="au-status-dot"></span>
-                        {% if u.is_blocked %}Bloklangan{% else %}Faol{% endif %}
-                    </span>
-                    {% if u.is_finished %}<span class="au-badge-finished"><i class="bi bi-mortarboard-fill"></i>Tugatgan</span>{% endif %}
-                    {% if u.last_activity %}
-                    <span style="font-size:0.75rem; color:var(--au-muted); display:inline-flex;align-items:center;gap:0.3rem;">
-                        <i class="bi bi-clock"></i>{{ u.last_activity|timesince }}
-                    </span>
-                    {% endif %}
-                </div>
-                {% if u.study_groups.all or u.has_contract %}
-                <div class="au-groups-cell">
-                    {% for g in u.study_groups.all %}
-                    {% with c=g.color|default:'#6366f1' %}
-                    <span class="au-group-badge" style="background:{{ c }}1a;color:{{ c }};border:1px solid {{ c }}45;" title="Guruh: {{ g.name }}">
-                        <i class="bi bi-people-fill"></i>{{ g.name }}
-                    </span>
-                    {% endwith %}
-                    {% endfor %}
-                    {% if u.has_contract %}
-                    <span class="au-contract-badge" title="Tölov turi: Şartnoma">
-                        <i class="bi bi-file-earmark-text-fill"></i>Şartnoma
-                    </span>
-                    {% endif %}
-                </div>
-                {% endif %}
-                <div class="au-actions" style="justify-content:flex-start; padding-top:0.4rem; border-top:1px dashed var(--au-border);">
-                    <a href="{% url 'admin_user_view' u.pk %}" class="au-act a-view" title="Köriş"><i class="bi bi-eye"></i></a>
-                    <a href="{% url 'admin_user_edit' u.pk %}" class="au-act a-edit" title="Tahrirlaş"><i class="bi bi-pencil"></i></a>
-                    {% if not u.is_admin %}
-                    <a href="{% url 'admin_user_block' u.pk %}" class="au-act a-block js-block-btn" data-block-url="{% url 'admin_user_block' u.pk %}" data-blocked="{{ u.is_blocked|yesno:'1,0' }}" title="{% if u.is_blocked %}Blokdan çiqariş{% else %}Bloklaş{% endif %}">
-                        <i class="bi bi-{% if u.is_blocked %}unlock{% else %}lock{% endif %}"></i>
-                    </a>
-                    {% if u.role == 'student' %}
-                    <a href="{% url 'admin_user_finished' u.pk %}"
-                       class="au-act a-finish {% if u.is_finished %}is-on{% endif %}"
-                       title="{% if u.is_finished %}Tugatgan belgisini olib taşlaş{% else %}Tugatgan deb belgilaş{% endif %}"
-                       onclick="return confirm('{% if u.is_finished %}{{ u.full_name }} dan tugatgan belgisini olib taşlaysizmi?{% else %}{{ u.full_name }} ni kursni tugatgan deb belgilaysizmi?{% endif %}')">
-                        <i class="bi bi-mortarboard{% if u.is_finished %}-fill{% endif %}"></i>
-                    </a>
-                    {% endif %}
-                    <a href="{% url 'admin_user_delete' u.pk %}" class="au-act a-delete" title="Öçiriş"><i class="bi bi-trash3"></i></a>
-                    {% endif %}
                 </div>
             </div>
-
         </div>
         {% endfor %}
     </div>
 
-    {% with page_obj=users %}{% include 'accounts/admin/includes/pagination.html' %}{% endwith %}
+    {% if users.has_other_pages %}
+    <nav class="au-pager" aria-label="Sahifalar">
+        <span class="au-pager-info">{{ users.start_index }}–{{ users.end_index }} / {{ users.paginator.count }}</span>
+        <div class="au-pager-btns">
+            {% if users.has_previous %}
+            <a href="?{% if current_qs %}{{ current_qs }}&{% endif %}page=1" title="Birinçi">«</a>
+            <a href="?{% if current_qs %}{{ current_qs }}&{% endif %}page={{ users.previous_page_number }}" title="Oldingi"><i class="bi bi-chevron-left"></i></a>
+            {% endif %}
+            {% for num in users.paginator.page_range %}
+                {% if num == users.number %}<span class="is-active">{{ num }}</span>
+                {% elif num > users.number|add:'-3' and num < users.number|add:'3' %}<a href="?{% if current_qs %}{{ current_qs }}&{% endif %}page={{ num }}">{{ num }}</a>{% endif %}
+            {% endfor %}
+            {% if users.has_next %}
+            <a href="?{% if current_qs %}{{ current_qs }}&{% endif %}page={{ users.next_page_number }}" title="Keyingi"><i class="bi bi-chevron-right"></i></a>
+            <a href="?{% if current_qs %}{{ current_qs }}&{% endif %}page={{ users.paginator.num_pages }}" title="Oxirgi">»</a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
 
     {% else %}
     <div class="au-empty">
-        <div class="au-empty-icon"><i class="bi bi-people"></i></div>
+        <div class="au-empty-ic"><i class="bi bi-person-x"></i></div>
         <h5>Foydalanuvçilar topilmadi</h5>
-        <p>{% if search_query %}"{{ search_query }}" böyiça heç narsa topilmadi{% else %}Filtr şartlariga mos foydalanuvçi yöq{% endif %}</p>
-        {% if search_query or role_filter or profession_filter or status_filter or group_filter or payment_filter or dob_filter %}
-        <a href="{% url 'admin_users' %}" class="au-btn-reset" style="display:inline-flex;">
-            <i class="bi bi-arrow-counterclockwise"></i> Filtrlarni tozalaş
-        </a>
-        {% endif %}
+        <p>{% if search_query %}"{{ search_query }}" böyiça heç kim topilmadi.{% else %}Tanlangan filtrlarga mos foydalanuvçi yöq.{% endif %}</p>
+        <div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;">
+            {% if has_any_filter %}<a href="{% url 'admin_users' %}" class="au-btn"><i class="bi bi-arrow-counterclockwise"></i>Filtrlarni tozalaş</a>{% endif %}
+            {% if search_query %}<button type="button" class="au-btn au-btn-ai js-ask-ai" data-q="{{ search_query }} ni top">AI bilan izlaş</button>{% endif %}
+        </div>
     </div>
     {% endif %}
+    </div>
 
+    <!-- ═══ Ommaviy amallar paneli ═══ -->
+    <div class="au-bulk" id="auBulk" role="toolbar" aria-label="Ommaviy amallar">
+        <span class="au-bulk-count" id="auBulkCount">0 ta tanlandi</span>
+        <button type="button" class="au-bulk-all" id="auBulkAll" hidden></button>
+        <span class="au-bulk-sep"></span>
+        <button type="button" class="au-bb bb-red" data-bulk="block"><i class="bi bi-lock"></i><span>Bloklaş</span></button>
+        <button type="button" class="au-bb bb-green" data-bulk="unblock"><i class="bi bi-unlock"></i><span>Blokdan çiqariş</span></button>
+        <div class="au-dd" data-dd>
+            <button type="button" class="au-bb" data-dd-toggle><i class="bi bi-people"></i><span>Guruh</span><i class="bi bi-chevron-up" style="font-size:.65rem"></i></button>
+            <div class="au-dd-menu">
+                <button type="button" data-bulk="add_group"><i class="bi bi-person-plus"></i>Guruhga qöşiş…</button>
+                <button type="button" data-bulk="remove_group"><i class="bi bi-person-dash"></i>Guruhdan çiqariş…</button>
+            </div>
+        </div>
+        <div class="au-dd" data-dd>
+            <button type="button" class="au-bb" data-dd-toggle><i class="bi bi-three-dots"></i><span>Yana</span></button>
+            <div class="au-dd-menu">
+                <button type="button" data-bulk="finish"><i class="bi bi-mortarboard-fill"></i>Kursni tugatgan deb belgilaş</button>
+                <button type="button" data-bulk="unfinish"><i class="bi bi-mortarboard"></i>Tugatgan belgisini olib taşlaş</button>
+                <button type="button" data-bulk="fix_names"><i class="bi bi-type"></i>Ismlarni tuzatiş (Katta harf)</button>
+                <hr>
+                <button type="button" id="auBulkExport"><i class="bi bi-file-earmark-excel"></i>Excel ga eksport</button>
+                <button type="button" id="auBulkCopy"><i class="bi bi-clipboard"></i>Telefonlarni nusxalaş</button>
+            </div>
+        </div>
+        <button type="button" class="au-bb bb-ai" id="auBulkAi"><i class="bi bi-stars"></i><span>AI ga topşiriş</span></button>
+        <button type="button" class="au-bb au-bulk-x" id="auBulkClear" title="Tanlovni bekor qiliş (Esc)"><i class="bi bi-x-lg"></i></button>
+    </div>
 </div>
 
+<!-- ═══ Tasdiqlaş oynasi ═══ -->
+<div class="au-overlay" id="auOverlay"></div>
+<div class="au-modal" id="auModal" role="dialog" aria-modal="true" aria-labelledby="auModalTitle">
+    <div class="au-modal-h">
+        <div class="au-modal-ic" id="auModalIc"><i class="bi bi-lightning-charge-fill"></i></div>
+        <h5 id="auModalTitle">Amal</h5>
+    </div>
+    <div class="au-modal-b">
+        <div id="auModalText"></div>
+        <div id="auModalGroup" hidden>
+            <label class="mt-2" for="auModalGroupSel" style="font-size:.78rem;font-weight:700;color:var(--au-muted)">Guruh</label>
+            <select class="au-select" id="auModalGroupSel">
+                <option value="">— guruhni tanlang —</option>
+                {% regroup groups by profession.name as grouped2 %}
+                {% for grp in grouped2 %}
+                <optgroup label="{{ grp.grouper|default:'Boşqa' }}">
+                    {% for g in grp.list %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="au-preview" id="auModalPreview"></div>
+        <label class="au-checkline" id="auModalNotifyWrap"><input type="checkbox" class="au-check" id="auModalNotify" checked> Telegram orqali xabar yuboriş</label>
+    </div>
+    <div class="au-modal-f">
+        <button type="button" class="au-btn" id="auModalCancel">Bekor qiliş</button>
+        <button type="button" class="au-btn au-btn-primary" id="auModalOk">Tasdiqlaş</button>
+    </div>
+</div>
+
+<!-- ═══ Tez körish ═══ -->
+<aside class="au-drawer" id="auQuick" aria-label="Foydalanuvçi tez körish" aria-hidden="true">
+    <div class="au-drawer-h">
+        <i class="bi bi-person-badge" style="color:var(--au-primary)"></i>
+        <h6>Tez körish</h6>
+        <button type="button" class="au-x" data-close title="Yopiş (Esc)"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="au-drawer-b" id="auQuickBody"></div>
+</aside>
+
+<!-- ═══ AI Foydalanuvçi Boşqaruvçisi ═══ -->
+<aside class="au-drawer" id="uaiDrawer" aria-label="AI Foydalanuvçi Boşqaruvçisi" aria-hidden="true">
+    <div class="au-drawer-h uai-h">
+        <div class="uai-h-ic"><i class="bi bi-robot"></i></div>
+        <h6>AI Boşqaruvçi<small>Savol bering yoki buyruq yozing</small></h6>
+        <span class="uai-mode{% if not ai_available %} off{% endif %}" title="{% if ai_available %}OpenAI GPT agent rejimi{% else %}OPENAI_API_KEY yöq — offline (qoidaviy) rejim{% endif %}"><span class="d"></span>{% if ai_available %}GPT{% else %}Offline{% endif %}</span>
+        <button type="button" class="au-x" id="uaiClear" title="Suhbatni tozalaş"><i class="bi bi-trash3"></i></button>
+        <button type="button" class="au-x" data-close title="Yopiş (Esc)"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="uai-ctx" id="uaiCtx"></div>
+    <div class="au-drawer-b" id="uaiScroll">
+        <div class="uai-thread" id="uaiThread"></div>
+    </div>
+    <div class="uai-sugg" id="uaiSugg"></div>
+    <form class="uai-form" id="uaiForm" autocomplete="off">
+        <textarea class="uai-input" id="uaiInput" rows="1" maxlength="600" placeholder="Masalan: 30 kundan beri kirmagan öquvçilar…"></textarea>
+        <button type="submit" class="uai-send" id="uaiSend" title="Yuboriş (Enter)"><i class="bi bi-send-fill"></i></button>
+    </form>
+</aside>
+<button type="button" class="uai-fab" id="uaiFab" title="AI yordamçi (A)"><i class="bi bi-stars"></i><span class="badge-n" id="uaiFabN"></span></button>
+
+<div class="au-toasts" id="auToasts" aria-live="polite"></div>
+
 <script>
-(function(){
-    var toggle = document.getElementById('auFilterToggle');
-    var panel = document.getElementById('auFilterPanel');
-    var input = document.getElementById('auSearchInput');
-    var clearBtn = document.getElementById('auSearchClear');
-    var form = document.getElementById('auForm');
-    var actionsBtn = document.getElementById('auActionsBtn');
-    var actionsDrop = document.getElementById('auActionsDropdown');
-    var viewToggle = document.getElementById('auViewToggle');
-    var list = document.getElementById('auList');
-    var timer = null;
+(function () {
+    'use strict';
+    var URLS = {
+        bulk: "{% url 'admin_users_bulk' %}",
+        ai: "{% url 'admin_users_ai' %}",
+        exp: "{% url 'admin_export_students' %}",
+        quick: "{% url 'admin_user_quick' 0 %}",
+    };
+    var CSRF = document.querySelector('#auPage [name=csrfmiddlewaretoken]').value;
+    var $ = function (s, r) { return (r || document).querySelector(s); };
+    var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+    var overlay = $('#auOverlay');
 
-    // Filter toggle
-    if (toggle && panel) {
-        toggle.addEventListener('click', function(){
-            panel.classList.toggle('au-show');
-            toggle.classList.toggle('au-active');
-        });
-    }
-
-    // Search clear
-    if (clearBtn) {
-        clearBtn.addEventListener('click', function(){
-            input.value = '';
-            clearBtn.classList.remove('au-show');
-            form.submit();
-        });
-    }
-
-    // Search debounced submit
-    if (input) {
-        input.addEventListener('input', function(){
-            clearBtn.classList.toggle('au-show', input.value.length > 0);
-            clearTimeout(timer);
-            timer = setTimeout(function(){ form.submit(); }, 600);
-        });
-    }
-
-    // Actions dropdown
-    if (actionsBtn && actionsDrop) {
-        actionsBtn.addEventListener('click', function(e){
-            e.stopPropagation();
-            actionsDrop.classList.toggle('au-open');
-        });
-        document.addEventListener('click', function(e){
-            if (!actionsDrop.contains(e.target) && e.target !== actionsBtn) {
-                actionsDrop.classList.remove('au-open');
-            }
-        });
-    }
-
-    // View toggle (list / grid)
-    if (viewToggle && list) {
-        var savedView = localStorage.getItem('auView') || 'list';
-        applyView(savedView);
-        viewToggle.querySelectorAll('button').forEach(function(b){
-            b.addEventListener('click', function(){
-                applyView(b.dataset.view);
-                localStorage.setItem('auView', b.dataset.view);
-            });
-        });
-        function applyView(view){
-            list.classList.toggle('au-grid', view === 'grid');
-            viewToggle.querySelectorAll('button').forEach(function(b){
-                b.classList.toggle('is-active', b.dataset.view === view);
-            });
-        }
-    }
-
-    // AJAX block/unblock
-    function setStatusBadges(row, isBlocked){
-        row.querySelectorAll('.au-status').forEach(function(badge){
-            badge.classList.toggle('s-blocked', isBlocked);
-            badge.classList.toggle('s-active', !isBlocked);
-            var dot = badge.querySelector('.au-status-dot');
-            badge.textContent = '';
-            if (dot) badge.appendChild(dot);
-            badge.insertAdjacentText('beforeend', isBlocked ? 'Bloklangan' : 'Faol');
-        });
-        row.querySelectorAll('.js-block-btn').forEach(function(btn){
-            btn.setAttribute('data-blocked', isBlocked ? '1' : '0');
-            btn.title = isBlocked ? 'Blokdan çiqariş' : 'Bloklaş';
-            var icon = btn.querySelector('i');
-            if (icon) icon.className = 'bi bi-' + (isBlocked ? 'unlock' : 'lock');
-        });
-    }
-
-    document.addEventListener('click', function(e){
-        var btn = e.target.closest('.js-block-btn');
-        if (!btn) return;
-        e.preventDefault();
-        if (btn.dataset.loading === '1') return;
-        var row = btn.closest('.au-row');
-        var url = btn.getAttribute('data-block-url');
-        btn.dataset.loading = '1';
-        if (row) row.classList.add('is-loading');
-
-        fetch(url, {
-            method: 'GET',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        })
-        .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, data: d }; }); })
-        .then(function(res){
-            if (res.ok && res.data.success){
-                if (row) setStatusBadges(row, res.data.is_blocked);
-            } else {
-                alert(res.data.error || 'Xatolik yuz berdi');
-            }
-        })
-        .catch(function(){ alert('Tarmoq xatosi. Qayta urinib köring.'); })
-        .finally(function(){
-            btn.dataset.loading = '0';
-            if (row) row.classList.remove('is-loading');
-        });
-    });
-})();
-</script>
-
-<!-- ═══════════ AI FOYDALANUVÇI BOŞQARUVÇISI — JS ═══════════ -->
-<script>
-(function(){
-    var card = document.getElementById('uaiCard');
-    var head = document.getElementById('uaiHead');
-    var thread = document.getElementById('uaiThread');
-    var form = document.getElementById('uaiForm');
-    var input = document.getElementById('uaiInput');
-    var sendBtn = document.getElementById('uaiSend');
-    if (!card || !form) return;
-
-    var AI_URL = "{% url 'admin_users_ai' %}";
-    var csrf = document.querySelector('#uaiForm [name=csrfmiddlewaretoken]').value;
-    var history = [];
-    var busy = false;
-
-    head.addEventListener('click', function(){ card.classList.toggle('collapsed'); });
-
-    document.querySelectorAll('.uai-chip').forEach(function(ch){
-        ch.addEventListener('click', function(){
-            input.value = ch.textContent.trim();
-            input.focus();
-            card.classList.remove('collapsed');
-        });
-    });
-
-    function escapeHtml(s) {
-        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    function renderMarkdown(src) {
-        var t = escapeHtml(src || '');
-        t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(m, txt, url){
-            if (!/^(\/|https?:\/\/)/.test(url)) return txt;
-            return '<a href="' + url + '">' + txt + '</a>';
-        });
-        t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-        t = t.replace(/\*([^*\n]+)\*/g, '<i>$1</i>');
-        t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-        var lines = t.split(/\n/);
-        var html = '', inList = false, inPara = false;
-        function closeBlocks(){
-            if (inList) { html += '</ul>'; inList = false; }
-            if (inPara) { html += '</p>'; inPara = false; }
-        }
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trimEnd();
-            if (!line.trim()) { closeBlocks(); continue; }
-            if (/^&gt;\s?/.test(line)) {
-                closeBlocks();
-                html += '<blockquote>' + line.replace(/^&gt;\s?/, '') + '</blockquote>';
-            } else if (/^[-•]\s+/.test(line)) {
-                if (inPara) { html += '</p>'; inPara = false; }
-                if (!inList) { html += '<ul>'; inList = true; }
-                html += '<li>' + line.replace(/^[-•]\s+/, '') + '</li>';
-            } else if (/^\d+\.\s+/.test(line)) {
-                if (inPara) { html += '</p>'; inPara = false; }
-                if (!inList) { html += '<ul>'; inList = true; }
-                html += '<li>' + line.replace(/^\d+\.\s+/, '') + '</li>';
-            } else {
-                if (inList) { html += '</ul>'; inList = false; }
-                if (!inPara) { html += '<p>'; inPara = true; }
-                else html += '<br>';
-                html += line;
-            }
-        }
-        closeBlocks();
-        return html;
-    }
-
-    function addUserBubble(text) {
+    /* ── Yordamçilar ── */
+    function toast(msg, isErr) {
         var el = document.createElement('div');
-        el.className = 'uai-msg user';
-        el.innerHTML = '<div class="uai-ava"><i class="bi bi-person-fill"></i></div>' +
-                       '<div class="uai-bubble">' + escapeHtml(text) + '</div>';
-        thread.appendChild(el);
-        thread.scrollTop = thread.scrollHeight;
+        el.className = 'au-toast' + (isErr ? ' is-err' : '');
+        el.textContent = msg;
+        $('#auToasts').appendChild(el);
+        setTimeout(function () { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; }, 3800);
+        setTimeout(function () { el.remove(); }, 4200);
+    }
+    function post(url, data) {
+        return fetch(url, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest' },
+            body: new URLSearchParams(data),
+        }).then(function (r) {
+            return r.json().catch(function () { return { ok: false, message: 'Server javobi notöğri (' + r.status + ')' }; });
+        });
+    }
+    function isTyping(e) {
+        var t = e.target;
+        return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    }
+    function filterParams() {
+        var p = new URLSearchParams(location.search), out = {};
+        ['q', 'role', 'profession', 'status', 'group', 'payment', 'dob', 'flag'].forEach(function (k) {
+            if (p.get(k)) out[k] = p.get(k);
+        });
+        return out;
+    }
+    function copyText(text, label) {
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+            .then(function () { toast('📋 ' + (label || 'Nusxa olindi') ); })
+            .catch(function () { window.prompt('Nusxa oliş uçun:', text); });
+    }
+    function paintAvatars(root) {
+        $$('.au-ph[data-seed]', root).forEach(function (el) {
+            var h = (parseInt(el.dataset.seed, 10) * 47) % 360;
+            el.style.background = 'linear-gradient(135deg, hsl(' + h + ',70%,58%), hsl(' + ((h + 40) % 360) + ',72%,48%))';
+        });
+    }
+    paintAvatars();
+
+    /* ── Qidiruv, filtrlar, saralaş ── */
+    var form = $('#auForm'), search = $('#auSearch'), timer;
+    function submitForm() {
+        // böş maydonlar URLni ifloslantirmasin
+        $$('select, input[name]', form).forEach(function (el) { el.disabled = !el.value; });
+        form.submit();
+    }
+    if (search) {
+        search.addEventListener('input', function () {
+            $('#auSearchClear').classList.toggle('is-shown', !!search.value);
+            clearTimeout(timer);
+            timer = setTimeout(submitForm, 550);
+        });
+        search.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); submitForm(); }
+            if (e.key === 'Escape') { search.blur(); }
+        });
+        // Fokus oxirida bölsin (sahifa qayta yuklanganda)
+        if (search.value && document.activeElement !== search && sessionStorage.getItem('auSearchFocus') === '1') {
+            search.focus(); search.setSelectionRange(search.value.length, search.value.length);
+        }
+        search.addEventListener('focus', function () { sessionStorage.setItem('auSearchFocus', '1'); });
+        search.addEventListener('blur', function () { sessionStorage.removeItem('auSearchFocus'); });
+    }
+    $('#auSearchClear') && $('#auSearchClear').addEventListener('click', function () { search.value = ''; submitForm(); });
+    window.addEventListener('pageshow', function () { $$('#auForm [disabled]').forEach(function (el) { el.disabled = false; }); });
+    $$('.js-autosubmit').forEach(function (s) { s.addEventListener('change', submitForm); });
+    var fToggle = $('#auFilterToggle'), fPanel = $('#auFilters');
+    fToggle && fToggle.addEventListener('click', function () {
+        var open = fPanel.classList.toggle('is-open');
+        fToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    /* ── Jadval / kartoçka ── */
+    function applyView(v) {
+        var t = $('#auTable');
+        if (t) t.classList.toggle('is-cards', v === 'cards');
+        $$('#auView button').forEach(function (b) { b.classList.toggle('is-active', b.dataset.view === v); });
+    }
+    applyView(localStorage.getItem('auView2') || 'table');
+    $$('#auView button').forEach(function (b) {
+        b.addEventListener('click', function () { localStorage.setItem('auView2', b.dataset.view); applyView(b.dataset.view); });
+    });
+
+    /* ── Dropdown menyular ── */
+    function closeMenus(except) {
+        $$('[data-dd].is-open').forEach(function (d) { if (d !== except) d.classList.remove('is-open'); });
+    }
+    document.addEventListener('click', function (e) {
+        var tg = e.target.closest('[data-dd-toggle]');
+        if (tg) {
+            e.preventDefault(); e.stopPropagation();
+            var dd = tg.closest('[data-dd]');
+            closeMenus(dd);
+            var open = dd.classList.toggle('is-open');
+            var menu = dd.querySelector('.au-dd-menu');
+            // Jadval qatoridagi menyu ekrandan çiqib ketmasin
+            if (open && dd.closest('.au-r')) {
+                var r = tg.getBoundingClientRect();
+                menu.style.position = 'fixed';
+                menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+                menu.style.left = 'auto';
+                var below = window.innerHeight - r.bottom;
+                if (below < 300) { menu.style.top = 'auto'; menu.style.bottom = (window.innerHeight - r.top + 6) + 'px'; }
+                else { menu.style.bottom = 'auto'; menu.style.top = (r.bottom + 6) + 'px'; }
+            }
+            return;
+        }
+        if (!e.target.closest('.au-dd-menu')) closeMenus();
+    });
+    window.addEventListener('scroll', function () { closeMenus(); }, { passive: true });
+
+    /* ── Tanlov (checkbox) ── */
+    var selected = new Set(), allMatching = false, lastIdx = null;
+    function rowChecks() { return $$('.js-row-check'); }
+    function syncSelection() {
+        rowChecks().forEach(function (c) {
+            c.checked = allMatching || selected.has(c.value);
+            c.closest('.au-r').classList.toggle('is-selected', c.checked);
+        });
+        var checks = rowChecks(), all = $('#auCheckAll');
+        var n = checks.filter(function (c) { return c.checked; }).length;
+        if (all) { all.checked = checks.length > 0 && n === checks.length; all.indeterminate = n > 0 && n < checks.length; }
+        var total = parseInt(($('#auResults') || {}).dataset ? $('#auResults').dataset.total : '0', 10) || 0;
+        var count = allMatching ? total : selected.size;
+        var bar = $('#auBulk');
+        bar.classList.toggle('is-shown', count > 0);
+        document.body.classList.toggle('au-has-sel', count > 0);
+        $('#auBulkCount').textContent = allMatching ? ('Barça ' + total + ' ta tanlandi') : (count + ' ta tanlandi');
+        var btnAll = $('#auBulkAll');
+        if (!allMatching && checks.length && n === checks.length && total > checks.length) {
+            btnAll.hidden = false; btnAll.textContent = 'Filtrga mos barça ' + total + ' tasini tanlaş';
+        } else if (allMatching) {
+            btnAll.hidden = false; btnAll.textContent = 'Faqat sahifadagilar';
+        } else { btnAll.hidden = true; }
+        var fabN = $('#uaiFabN');
+        fabN.textContent = count; fabN.classList.toggle('is-shown', count > 0);
+        renderAiContext();
+    }
+    function clearSelection() { selected.clear(); allMatching = false; syncSelection(); }
+    document.addEventListener('change', function (e) {
+        if (e.target.id === 'auCheckAll') {
+            allMatching = false;
+            rowChecks().forEach(function (c) { if (e.target.checked) selected.add(c.value); else selected.delete(c.value); });
+            syncSelection();
+        } else if (e.target.classList.contains('js-row-check')) {
+            if (allMatching) { allMatching = false; rowChecks().forEach(function (c) { selected.add(c.value); }); }
+            if (e.target.checked) selected.add(e.target.value); else selected.delete(e.target.value);
+            syncSelection();
+        }
+    });
+    // Shift + bosiş — oraliqni tanlaş
+    document.addEventListener('click', function (e) {
+        var c = e.target.closest('.js-row-check');
+        if (!c) return;
+        var list = rowChecks(), idx = list.indexOf(c);
+        if (e.shiftKey && lastIdx !== null && lastIdx !== idx) {
+            var a = Math.min(lastIdx, idx), b = Math.max(lastIdx, idx);
+            for (var i = a; i <= b; i++) { if (c.checked) selected.add(list[i].value); else selected.delete(list[i].value); }
+            setTimeout(syncSelection, 0);
+        }
+        lastIdx = idx;
+    });
+    $('#auBulkAll').addEventListener('click', function () {
+        if (allMatching) { allMatching = false; rowChecks().forEach(function (c) { selected.add(c.value); }); }
+        else { allMatching = true; }
+        syncSelection();
+    });
+    $('#auBulkClear').addEventListener('click', clearSelection);
+
+    function selectionPayload() {
+        if (allMatching) return Object.assign({ all_matching: '1' }, filterParams());
+        return { ids: Array.from(selected).join(',') };
     }
 
+    /* ── Natijalarni qayta yuklaş (sahifani yangilamasdan) ── */
+    function refreshResults(keepSelection) {
+        return fetch(location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.text(); })
+            .then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                ['#auResults', '#auTop'].forEach(function (sel) {
+                    var fresh = doc.querySelector(sel), cur = $(sel);
+                    if (fresh && cur) cur.replaceWith(fresh);
+                });
+                var head = doc.querySelector('.au-head-sub'); if (head) $('.au-head-sub').replaceWith(head);
+                // qayta bog'laş: yangi elementlar uçun
+                rebindTop();
+                paintAvatars();
+                applyView(localStorage.getItem('auView2') || 'table');
+                if (!keepSelection) { selected.clear(); allMatching = false; }
+                syncSelection();
+            })
+            .catch(function () { toast('Röyxatni yangilab bölmadi — sahifani yangilang.', true); });
+    }
+    function rebindTop() {
+        form = $('#auForm'); search = $('#auSearch');
+        $$('.js-autosubmit').forEach(function (s) { s.addEventListener('change', submitForm); });
+        if (search) {
+            search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(submitForm, 550); });
+            search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitForm(); } });
+        }
+        var ft = $('#auFilterToggle'), fp = $('#auFilters');
+        ft && ft.addEventListener('click', function () { fp.classList.toggle('is-open'); });
+        var sc = $('#auSearchClear'); sc && sc.addEventListener('click', function () { search.value = ''; submitForm(); });
+        $$('#auView button').forEach(function (b) {
+            b.addEventListener('click', function () { localStorage.setItem('auView2', b.dataset.view); applyView(b.dataset.view); });
+        });
+    }
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('#auRefresh')) refreshResults(true);
+    });
+
+    /* ── Tasdiqlaş oynasi ── */
+    var LABELS = {
+        block: ['Bloklaş', 'bi-lock-fill', true], unblock: ['Blokdan çiqariş', 'bi-unlock-fill', false],
+        finish: ['Kursni tugatgan deb belgilaş', 'bi-mortarboard-fill', false], unfinish: ['Tugatgan belgisini olib taşlaş', 'bi-mortarboard', false],
+        add_group: ['Guruhga qöşiş', 'bi-person-plus-fill', false], remove_group: ['Guruhdan çiqariş', 'bi-person-dash-fill', true],
+        fix_names: ['Ismlarni tuzatiş (Katta harf)', 'bi-type', true],
+    };
+    var modal = $('#auModal'), modalState = null;
+    function openModal(action, payload, opts) {
+        opts = opts || {};
+        var L = LABELS[action];
+        modalState = { action: action, payload: payload, opts: opts };
+        $('#auModalTitle').textContent = L[0];
+        var ic = $('#auModalIc'); ic.className = 'au-modal-ic' + (L[2] ? ' is-danger' : ''); ic.innerHTML = '<i class="bi ' + L[1] + '"></i>';
+        $('#auModalText').textContent = opts.text || '';
+        $('#auModalGroup').hidden = !(action === 'add_group' || action === 'remove_group');
+        $('#auModalGroupSel').value = '';
+        $('#auModalNotifyWrap').hidden = !(action === 'block' || action === 'unblock' || action === 'finish');
+        $('#auModalNotify').checked = true;
+        var ok = $('#auModalOk'); ok.className = 'au-btn ' + (L[2] ? 'au-btn-danger' : 'au-btn-primary'); ok.disabled = false; ok.textContent = 'Tasdiqlaş';
+        overlay.classList.add('is-shown'); modal.classList.add('is-shown');
+        loadPreview();
+        setTimeout(function () { ($('#auModalGroup').hidden ? ok : $('#auModalGroupSel')).focus(); }, 30);
+    }
+    function closeModal() { modal.classList.remove('is-shown'); modalState = null; syncOverlay(); }
+    function loadPreview() {
+        var st = modalState, box = $('#auModalPreview');
+        if (!st) return;
+        var needGroup = st.action === 'add_group' || st.action === 'remove_group';
+        var gid = $('#auModalGroupSel').value;
+        if (needGroup && !gid) { box.innerHTML = '<span class="muted">Guruhni tanlang — keyin neçta kişiga ta\'sir qilişi körsatiladi.</span>'; $('#auModalOk').disabled = true; return; }
+        box.innerHTML = '<span class="muted"><span class="spinner-border spinner-border-sm"></span> Hisoblanmoqda…</span>';
+        var data = Object.assign({ action: st.action, preview: '1', group: gid }, st.payload);
+        post(URLS.bulk, data).then(function (d) {
+            if (modalState !== st) return;
+            if (!d.ok) { box.innerHTML = ''; box.textContent = d.message || 'Xatolik'; $('#auModalOk').disabled = true; return; }
+            $('#auModalOk').disabled = !d.count;
+            var html = '<b>' + d.count + ' ta</b> foydalanuvçiga ta\'sir qiladi';
+            if (d.selected > d.count) html += ' <span class="muted">(' + (d.selected - d.count) + ' tasi allaqaçon şu holatda yoki mos emas)</span>';
+            if (d.samples && d.samples.length) {
+                html += '<ul>' + d.samples.map(function (s) { return '<li>' + escapeHtml(s) + '</li>'; }).join('') + (d.count > d.samples.length ? '<li class="muted">…</li>' : '') + '</ul>';
+            }
+            box.innerHTML = html;
+        }).catch(function () { box.textContent = 'Tarmoq xatosi.'; });
+    }
+    $('#auModalGroupSel').addEventListener('change', loadPreview);
+    $('#auModalCancel').addEventListener('click', closeModal);
+    $('#auModalOk').addEventListener('click', function () {
+        var st = modalState; if (!st) return;
+        var ok = this; ok.disabled = true; ok.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Bajarilmoqda…';
+        var data = Object.assign({ action: st.action, group: $('#auModalGroupSel').value, notify: $('#auModalNotify').checked ? '1' : '0' }, st.payload);
+        post(URLS.bulk, data).then(function (d) {
+            closeModal();
+            toast(d.message || (d.ok ? 'Bajarildi' : 'Xatolik'), !d.ok);
+            if (d.ok) {
+                refreshResults(false);
+                if (st.opts.after) st.opts.after();
+            }
+        }).catch(function () { closeModal(); toast('Tarmoq xatosi. Qayta urinib köring.', true); });
+    });
+    $$('[data-bulk]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            closeMenus();
+            var n = allMatching ? $('#auResults').dataset.total : selected.size;
+            openModal(b.dataset.bulk, selectionPayload(), { text: 'Tanlangan: ' + n + ' ta foydalanuvçi.' });
+        });
+    });
+    $('#auBulkExport').addEventListener('click', function () {
+        closeMenus();
+        if (allMatching) {
+            var p = filterParams();
+            location.href = URLS.exp + (p.group && p.group !== 'none' ? '?group=' + encodeURIComponent(p.group) : '');
+            return;
+        }
+        location.href = URLS.exp + '?ids=' + Array.from(selected).join(',');
+    });
+    $('#auBulkCopy').addEventListener('click', function () {
+        closeMenus();
+        var phones = rowChecks().filter(function (c) { return c.checked; }).map(function (c) {
+            var p = c.closest('.au-r').querySelector('.js-copy'); return p ? p.dataset.copy : null;
+        }).filter(Boolean);
+        if (!phones.length) { toast('Tanlanganlarda telefon raqam yöq', true); return; }
+        copyText(phones.join('\n'), phones.length + ' ta telefon nusxalandi');
+    });
+
+    /* ── Qatordagi amallar ── */
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('.au-r');
+        var blk = e.target.closest('.js-row-block');
+        if (blk && row) {
+            var isB = row.dataset.blocked === '1';
+            openModal(isB ? 'unblock' : 'block', { ids: row.dataset.id }, { text: row.dataset.name });
+            return;
+        }
+        var fin = e.target.closest('.js-row-finish');
+        if (fin && row) {
+            closeMenus();
+            openModal(row.dataset.finished === '1' ? 'unfinish' : 'finish', { ids: row.dataset.id }, { text: row.dataset.name });
+            return;
+        }
+        var ai = e.target.closest('.js-row-ai');
+        if (ai && row) { closeMenus(); openAi(row.dataset.name + ' haqida töliq ma\'lumot ber'); return; }
+        var cp = e.target.closest('.js-copy, .uq-copy');
+        if (cp) { copyText(cp.dataset.copy, cp.dataset.copy + ' nusxalandi'); return; }
+        var askAi = e.target.closest('.js-ask-ai');
+        if (askAi) { openAi(askAi.dataset.q); return; }
+    });
+
+    /* ── Drawer'lar ── */
+    var quick = $('#auQuick'), aiDrawer = $('#uaiDrawer');
+    function syncOverlay() {
+        var any = quick.classList.contains('is-open') || modal.classList.contains('is-shown');
+        overlay.classList.toggle('is-shown', any);
+    }
+    function openDrawer(d) { d.classList.add('is-open'); d.setAttribute('aria-hidden', 'false'); syncOverlay(); }
+    function closeDrawer(d) { d.classList.remove('is-open'); d.setAttribute('aria-hidden', 'true'); syncOverlay(); }
+    $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeDrawer(b.closest('.au-drawer')); }); });
+    overlay.addEventListener('click', function () {
+        if (modal.classList.contains('is-shown')) { closeModal(); return; }
+        closeDrawer(quick);
+    });
+
+    var quickUrl = null;
+    function openQuick(url) {
+        quickUrl = url;
+        $('#auQuickBody').innerHTML = '<div class="au-loading"><span class="spinner-border spinner-border-sm"></span> Yuklanmoqda…</div>';
+        openDrawer(quick);
+        fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+            .then(function (html) { if (quickUrl === url) $('#auQuickBody').innerHTML = html; })
+            .catch(function () { $('#auQuickBody').innerHTML = '<div class="au-loading">Ma\'lumotni yuklab bölmadi.</div>'; });
+    }
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest('.js-quick, .js-quick-btn');
+        if (!a) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // yangi tabda profil
+        e.preventDefault();
+        openQuick(a.dataset.quick);
+    });
+    // Drawer içidagi blok tugmasi
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('.js-quick-bulk');
+        if (!b) return;
+        var name = ($('.uq-name', quick) || {}).textContent || '';
+        openModal(b.dataset.action, { ids: b.dataset.id }, {
+            text: name.trim(), after: function () { if (quickUrl) openQuick(quickUrl); },
+        });
+    });
+
+    /* ── Klaviatura ── */
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            if (modal.classList.contains('is-shown')) { closeModal(); return; }
+            if (aiDrawer.classList.contains('is-open')) { closeDrawer(aiDrawer); return; }
+            if (quick.classList.contains('is-open')) { closeDrawer(quick); return; }
+            if (selected.size || allMatching) { clearSelection(); return; }
+            closeMenus();
+            return;
+        }
+        if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '/') { e.preventDefault(); search && search.focus(); }
+        else if (e.key === 'a' || e.key === 'A' || e.key === 'ф') { e.preventDefault(); openAi(); }
+    });
+
+    /* ════════════════ AI BOŞQARUVÇI ════════════════ */
+    var thread = $('#uaiThread'), aiInput = $('#uaiInput'), aiSend = $('#uaiSend'), aiScroll = $('#uaiScroll');
+    var STORE = 'uaiChat:v2';
+    var state = { msgs: [], history: [] };
+    try { state = JSON.parse(sessionStorage.getItem(STORE)) || state; } catch (err) { /* böş */ }
+    var busy = false;
     var TOOL_NAMES = {
-        search_users: 'foydalanuvçi qidiriş',
-        get_user_profile: 'profilni öqiş',
-        get_user_stats: 'statistika',
-        list_users: 'röyxat',
-        get_online_users: 'onlaynlar',
-        block_user: 'BLOKLAŞ ⚡',
-        unblock_user: 'BLOKDAN ÇIQARIŞ ⚡',
-        set_finished: 'TUGATGAN BELGISI ⚡',
-        update_user_names: 'ISMNI YANGILAŞ ⚡',
-        bulk_fix_names: 'ISMLARNI TUZATIŞ ⚡',
-        delete_user: 'ÖÇIRIŞ ⚡',
+        search_users: 'qidiruv', get_user_profile: 'profil', get_user_stats: 'statistika', filter_users: 'filtr',
+        get_online_users: 'onlaynlar', list_groups: 'guruhlar', find_duplicates: 'dublikatlar', data_quality_report: 'sifat tahlili',
+        block_user: 'bloklaş ⚡', unblock_user: 'blokdan çiqariş ⚡', set_finished: 'tugatgan ⚡', update_user_names: 'ism ⚡',
+        delete_user: 'öçiriş ⚡', bulk_action: 'ommaviy amal ⚡',
     };
 
-    function addAiBubble(data) {
+    function save() {
+        state.msgs = state.msgs.slice(-40); state.history = state.history.slice(-6);
+        try { sessionStorage.setItem(STORE, JSON.stringify(state)); } catch (err) { /* to'la */ }
+    }
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function renderMarkdown(src) {
+        var t = escapeHtml(src || '');
+        t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, txt, url) {
+            var u = url.replace(/&amp;/g, '&');
+            if (!/^(\/|https?:\/\/)/.test(u)) return txt;
+            return '<a href="' + escapeHtml(u) + '">' + txt + '</a>';
+        });
+        t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+        var lines = t.split(/\n/), html = '', inList = false, inPara = false;
+        function close() { if (inList) { html += '</ul>'; inList = false; } if (inPara) { html += '</p>'; inPara = false; } }
+        lines.forEach(function (raw) {
+            var line = raw.replace(/\s+$/, '');
+            if (!line.trim()) { close(); return; }
+            if (/^#{1,4}\s+/.test(line)) { close(); html += '<p><b>' + line.replace(/^#{1,4}\s+/, '') + '</b></p>'; return; }
+            if (/^\s*([-•*]|\d+[.)])\s+/.test(line)) {
+                if (inPara) { html += '</p>'; inPara = false; }
+                if (!inList) { html += '<ul>'; inList = true; }
+                html += '<li>' + line.replace(/^\s*([-•*]|\d+[.)])\s+/, '') + '</li>'; return;
+            }
+            if (inList) { html += '</ul>'; inList = false; }
+            html += inPara ? '<br>' + line : '<p>' + line; inPara = true;
+        });
+        close();
+        return html;
+    }
+    function scrollDown() { aiScroll.scrollTop = aiScroll.scrollHeight; }
+
+    function msgEl(m, idx) {
         var el = document.createElement('div');
-        el.className = 'uai-msg ai';
-        var toolsHtml = '';
-        if (data.tools_used && data.tools_used.length) {
-            var chips = data.tools_used.map(function(t){
-                var act = /block|finished|names|delete/.test(t) ? ' act' : '';
-                return '<span class="uai-tool-chip' + act + '"><i class="bi bi-wrench-adjustable"></i> ' +
-                       (TOOL_NAMES[t] || t) + '</span>';
-            }).join('');
-            toolsHtml = '<div class="uai-tools"><i class="bi bi-cpu"></i> Bajarilgan amallar: ' + chips + '</div>';
+        el.className = 'uai-msg ' + (m.role === 'user' ? 'user' : 'ai');
+        if (m.role === 'user') {
+            el.innerHTML = '<div class="uai-ava"><i class="bi bi-person-fill"></i></div><div class="uai-bubble">' + escapeHtml(m.text) + '</div>';
+            return el;
         }
-        var linksHtml = '';
-        if (data.links && data.links.length) {
-            linksHtml = '<div class="uai-links">' + data.links.map(function(l){
-                return '<a class="uai-link-chip" href="' + l.url + '"><i class="bi bi-person-lines-fill"></i>' +
-                       escapeHtml(l.label) + '</a>';
+        var body = renderMarkdown(m.text);
+        if (m.tools && m.tools.length) {
+            body += '<div class="uai-meta"><i class="bi bi-cpu"></i>' + m.tools.filter(function (t, i, a) { return a.indexOf(t) === i; }).map(function (t) {
+                return '<span class="uai-tool' + (/⚡/.test(TOOL_NAMES[t] || '') ? ' act' : '') + '">' + escapeHtml(TOOL_NAMES[t] || t) + '</span>';
             }).join('') + '</div>';
         }
-        el.innerHTML = '<div class="uai-ava"><i class="bi bi-robot"></i></div>' +
-                       '<div class="uai-bubble">' + renderMarkdown(data.answer) + toolsHtml + linksHtml + '</div>';
-        thread.appendChild(el);
-        thread.scrollTop = thread.scrollHeight;
+        var links = (m.links || []).filter(function (l) { return (m.text || '').indexOf(l.url) === -1; }).slice(0, 6);
+        if (links.length) {
+            body += '<div class="uai-links">' + links.map(function (l) {
+                return '<a href="' + escapeHtml(l.url) + '"><i class="bi bi-person"></i> ' + escapeHtml(l.label) + '</a>';
+            }).join('') + '</div>';
+        }
+        if (m.pending) {
+            var p = m.pending, st = m.pendingState || 'open';
+            body += '<div class="uai-pending' + (p.danger ? ' is-danger' : '') + (st !== 'open' ? ' is-done' : '') + '" data-idx="' + idx + '">' +
+                '<div class="uai-pending-t"><i class="bi bi-lightning-charge-fill"></i>' + escapeHtml(p.label) + ' — ' + p.count + ' ta</div>' +
+                (p.filters && p.filters.length ? '<div class="uai-pending-d">' + escapeHtml(p.filters.join(' · ')) + '</div>' : '') +
+                (p.samples && p.samples.length ? '<ul>' + p.samples.slice(0, 5).map(function (s) { return '<li>' + escapeHtml(s) + '</li>'; }).join('') + (p.count > 5 ? '<li>…</li>' : '') + '</ul>' : '');
+            if (st === 'open') {
+                body += (p.notify_option ? '<label class="au-checkline" style="margin-top:.2rem"><input type="checkbox" class="au-check js-pn" checked> Telegram orqali xabar yuboriş</label>' : '') +
+                    '<div class="uai-pending-btns"><button type="button" class="au-btn au-btn-sm ' + (p.danger ? 'au-btn-danger' : 'au-btn-primary') + ' js-pconfirm"><i class="bi bi-check2-circle"></i> Tasdiqlaş</button>' +
+                    '<button type="button" class="au-btn au-btn-sm js-pcancel">Bekor qiliş</button></div>';
+            } else {
+                body += '<div class="uai-pending-d" style="margin:0">' + (st === 'done' ? '✅ Bajarildi' : st === 'cancelled' ? '✖ Bekor qilindi' : '⌛ ' + escapeHtml(st)) + '</div>';
+            }
+            body += '</div>';
+        }
+        el.innerHTML = '<div class="uai-ava"><i class="bi bi-robot"></i></div><div class="uai-bubble">' + body + '</div>';
+        return el;
+    }
+    function renderThread() {
+        thread.innerHTML = '';
+        if (!state.msgs.length) {
+            thread.innerHTML = '<div class="uai-welcome"><div class="ic"><i class="bi bi-stars"></i></div>' +
+                '<h6>Salom! Men foydalanuvçilar bazasi böyiça yordamçiman.</h6>' +
+                '<div>Savol bering (statistika, röyxatlar, dublikatlar…) yoki buyruq yozing. Köp kişiga ta\'sir qiladigan amallar faqat <b>tasdiqlaş</b> tugmasi bilan bajariladi.</div></div>';
+        }
+        state.msgs.forEach(function (m, i) { thread.appendChild(msgEl(m, i)); });
+        scrollDown();
+    }
+    function renderAiContext() {
+        var box = $('#uaiCtx'); if (!box) return;
+        var parts = [];
+        var n = allMatching ? parseInt($('#auResults').dataset.total || '0', 10) : selected.size;
+        parts.push('<span><i class="bi bi-crosshair"></i> Kontekst:</span>');
+        if (n) parts.push('<span class="tag">☑ ' + n + ' ta belgilangan</span>');
+        var chips = $$('.au-active .au-chip').map(function (c) { return c.firstChild ? c.firstChild.textContent.trim() : ''; }).filter(Boolean);
+        if (chips.length) parts.push('<span class="tag">🔎 ' + escapeHtml(chips.join(', ')) + '</span>');
+        if (!n && !chips.length) parts.push('<span>barça foydalanuvçilar</span>');
+        box.innerHTML = parts.join(' ');
+        renderSuggestions(n);
+    }
+    function renderSuggestions(n) {
+        var s = [];
+        if (n) {
+            s.push(['sel', 'Tanlangan ' + n + ' kişi haqida qisqa xulosa']);
+            s.push(['sel', 'Tanlanganlarni blokla']);
+            s.push(['sel', 'Tanlanganlarni guruhga qöş']);
+        }
+        s = s.concat([
+            ['', '📊 Statistika'], ['', '😴 30 kundan beri kirmagan öquvçilar'], ['', '⚠️ Guruhsiz öquvçilar'],
+            ['', '🔁 Dublikat akkauntlarni top'], ['', '🩺 Ma\'lumotlar sifatini tekşir'], ['', '🎂 Bu oy tuğilgan kuni borlar'],
+            ['', '🟢 Hozir onlayn kimlar?'], ['', '🔤 Barça ismlarni boş harfini katta qilib çiq'],
+        ]);
+        $('#uaiSugg').innerHTML = s.map(function (x) {
+            return '<button type="button" class="' + x[0] + '">' + escapeHtml(x[1]) + '</button>';
+        }).join('');
+    }
+    $('#uaiSugg').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        aiInput.value = b.textContent.replace(/^[^\wÀ-žÖöÇçŞşĞğ]+\s*/, '');
+        if (/guruhga qöş$/.test(aiInput.value)) { aiInput.value += ': '; aiInput.focus(); autosize(); return; }
+        sendAi();
+    });
+
+    function openAi(prefill) {
+        openDrawer(aiDrawer);
+        renderAiContext();
+        if (prefill) { aiInput.value = prefill; autosize(); }
+        setTimeout(function () { aiInput.focus(); }, 60);
+    }
+    $('#uaiOpen').addEventListener('click', function () { openAi(); });
+    $('#uaiFab').addEventListener('click', function () { openAi(); });
+    $('#auBulkAi').addEventListener('click', function () { openAi(selected.size || allMatching ? 'Tanlanganlarni ' : ''); });
+    $('#uaiClear').addEventListener('click', function () {
+        if (!state.msgs.length || confirm('Suhbat tarixini tozalaysizmi?')) { state = { msgs: [], history: [] }; save(); renderThread(); }
+    });
+
+    function autosize() { aiInput.style.height = 'auto'; aiInput.style.height = Math.min(aiInput.scrollHeight, 140) + 'px'; }
+    aiInput.addEventListener('input', autosize);
+    aiInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAi(); }
+    });
+    $('#uaiForm').addEventListener('submit', function (e) { e.preventDefault(); sendAi(); });
+
+    function lastOpenPendingIdx() {
+        for (var i = state.msgs.length - 1; i >= 0; i--) {
+            if (state.msgs[i].pending && (state.msgs[i].pendingState || 'open') === 'open') return i;
+        }
+        return -1;
     }
 
     function addTyping() {
         var el = document.createElement('div');
-        el.className = 'uai-msg ai';
-        el.id = 'uaiTyping';
-        el.innerHTML = '<div class="uai-ava"><i class="bi bi-robot"></i></div>' +
-                       '<div class="uai-bubble"><div class="uai-typing"><i></i><i></i><i></i></div></div>';
-        thread.appendChild(el);
-        thread.scrollTop = thread.scrollHeight;
+        el.className = 'uai-msg ai'; el.id = 'uaiTyping';
+        el.innerHTML = '<div class="uai-ava"><i class="bi bi-robot"></i></div><div class="uai-bubble"><div class="uai-typing"><i></i><i></i><i></i><span>öylayapman…</span></div></div>';
+        thread.appendChild(el); scrollDown();
+        var t0 = Date.now();
+        el._timer = setInterval(function () {
+            var s = Math.round((Date.now() - t0) / 1000), sp = el.querySelector('.uai-typing span');
+            if (sp) sp.textContent = s < 4 ? 'öylayapman…' : s < 10 ? 'bazadan qidiryapman… ' + s + 's' : 'deyarli tayyor… ' + s + 's';
+        }, 1000);
     }
-    function removeTyping() { var t = document.getElementById('uaiTyping'); if (t) t.remove(); }
+    function removeTyping() { var t = $('#uaiTyping'); if (t) { clearInterval(t._timer); t.remove(); } }
 
-    form.addEventListener('submit', async function(e){
-        e.preventDefault();
-        var q = input.value.trim();
+    function sendAi() {
+        var q = aiInput.value.trim();
         if (!q || busy) return;
-        busy = true;
-        sendBtn.disabled = true;
-        input.value = '';
-        card.classList.remove('collapsed');
-        addUserBubble(q);
-        addTyping();
-        try {
-            var resp = await fetch(AI_URL, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
-                body: new URLSearchParams({ question: q, history: JSON.stringify(history.slice(-4)) }),
-            });
-            var data = await resp.json();
-            removeTyping();
-            addAiBubble(data);
-            if (data.ok) history.push({ q: q, a: (data.answer || '').slice(0, 1200) });
-        } catch (err) {
-            removeTyping();
-            addAiBubble({ answer: '⚠️ Server bilan boğlanişda xatolik: ' + err, links: [] });
+        // "ha" / "tasdiqlayman" — oxirgi kutilayotgan amalni tasdiqlaş
+        var pi = lastOpenPendingIdx();
+        if (pi >= 0 && /^(ha|xa|ha+,?\s*(bajar|tasdiq)\w*|tasdiqlayman|tasdiqla|yes|ok|bajar)\W*$/i.test(q)) {
+            aiInput.value = ''; autosize();
+            state.msgs.push({ role: 'user', text: q }); save(); renderThread();
+            confirmPending(pi);
+            return;
         }
-        busy = false;
-        sendBtn.disabled = false;
-        input.focus();
+        busy = true; aiSend.disabled = true;
+        aiInput.value = ''; autosize();
+        state.msgs.push({ role: 'user', text: q }); save(); renderThread();
+        addTyping();
+        var data = {
+            question: q,
+            history: JSON.stringify(state.history.slice(-6)),
+            selected: allMatching ? '' : Array.from(selected).slice(0, 5000).join(','),
+            all_matching: allMatching ? '1' : '',
+            page_qs: new URLSearchParams(filterParams()).toString(),
+        };
+        post(URLS.ai, data).then(function (d) {
+            removeTyping();
+            var m = { role: 'ai', text: d.answer || d.message || 'Javob olinmadi.', links: d.links || [], tools: d.tools_used || [], pending: d.pending || null };
+            state.msgs.push(m);
+            if (d.ok) state.history.push({ q: q, a: (d.answer || '').slice(0, 1500) });
+            save(); renderThread();
+            if (d.refresh) refreshResults(true);
+        }).catch(function (err) {
+            removeTyping();
+            state.msgs.push({ role: 'ai', text: '⚠️ Server bilan boğlanişda xatolik. Qayta urinib köring.' });
+            save(); renderThread();
+        }).finally(function () { busy = false; aiSend.disabled = false; aiInput.focus(); });
+    }
+
+    function confirmPending(idx, notify) {
+        var m = state.msgs[idx]; if (!m || !m.pending) return;
+        busy = true; aiSend.disabled = true;
+        m.pendingState = 'bajarilmoqda…'; save(); renderThread(); addTyping();
+        post(URLS.ai, { confirm_token: m.pending.token, notify: notify === false ? '0' : '1' }).then(function (d) {
+            removeTyping();
+            m.pendingState = d.ok ? 'done' : (d.answer || 'xatolik');
+            state.msgs.push({ role: 'ai', text: d.answer || 'Bajarildi.', tools: d.tools_used || [] });
+            state.history.push({ q: 'Tasdiqlayman', a: (d.answer || '').slice(0, 800) });
+            save(); renderThread();
+            if (d.refresh) refreshResults(false);
+        }).catch(function () {
+            removeTyping(); m.pendingState = 'open'; save(); renderThread();
+            toast('Tarmoq xatosi. Qayta urinib köring.', true);
+        }).finally(function () { busy = false; aiSend.disabled = false; });
+    }
+    thread.addEventListener('click', function (e) {
+        var box = e.target.closest('.uai-pending');
+        if (box) {
+            var idx = parseInt(box.dataset.idx, 10);
+            if (e.target.closest('.js-pconfirm')) {
+                var cb = box.querySelector('.js-pn');
+                confirmPending(idx, cb ? cb.checked : true);
+                return;
+            }
+            if (e.target.closest('.js-pcancel')) {
+                state.msgs[idx].pendingState = 'cancelled';
+                state.history.push({ q: 'Bekor qilaman', a: 'Amal bekor qilindi.' });
+                save(); renderThread(); return;
+            }
+        }
+        // AI javobidagi profil havolasi — tez körish oynasida oçilsin
+        var a = e.target.closest('.uai-bubble a, .uai-links a');
+        if (a && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
+            var m = (a.getAttribute('href') || '').match(/\/dashboard\/users\/(\d+)\/?$/);
+            if (m) { e.preventDefault(); openQuick(URLS.quick.replace('/0/', '/' + m[1] + '/')); }
+        }
     });
+
+    renderThread();
+    syncSelection();
+    new MutationObserver(function () {
+        var open = aiDrawer.classList.contains('is-open');
+        document.body.classList.toggle('uai-open', open);
+        sessionStorage.setItem('uaiOpen', open ? '1' : '0');
+    }).observe(aiDrawer, { attributes: true, attributeFilter: ['class'] });
+    if (sessionStorage.getItem('uaiOpen') === '1') openAi();
 })();
 </script>
 {% endblock %}
