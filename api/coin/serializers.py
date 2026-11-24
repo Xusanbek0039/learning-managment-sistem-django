@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from coin.models import Product, ProductLike, ProductComment, ProductPurchase, CoinTransaction, ActivityLog
+from coin.models import Product, ProductLike, ProductComment, ProductPurchase, CoinTransaction, ActivityLog, ProductReview
 from coin.pricing import get_product_price, has_product_discount
 
 
@@ -53,10 +53,22 @@ class ProductPurchaseSerializer(serializers.ModelSerializer):
     product_image = serializers.ImageField(source='product.image', read_only=True)
     product_token = serializers.CharField(source='product.token', read_only=True)
     can_cancel = serializers.BooleanField(read_only=True)
+    review_state = serializers.SerializerMethodField()
 
     class Meta:
         model = ProductPurchase
-        fields = ['id', 'product', 'product_name', 'product_image', 'product_token', 'coins_spent', 'purchased_at', 'is_delivered', 'status', 'can_cancel', 'cancelled_at']
+        fields = ['id', 'product', 'product_name', 'product_image', 'product_token', 'coins_spent', 'purchased_at', 'is_delivered', 'status', 'can_cancel', 'cancelled_at', 'review_state']
+
+    def get_review_state(self, obj):
+        """'done' — fikr qoldirilgan, 'pending' — fikr kutilmoqda, None — talab qilinmaydi."""
+        try:
+            obj.review
+            return 'done'
+        except ProductReview.DoesNotExist:
+            pass
+        if obj.status == 'delivered' and obj.review_requested_at:
+            return 'pending'
+        return None
 
 
 class CoinTransactionSerializer(serializers.ModelSerializer):
@@ -81,6 +93,29 @@ class CoinSummarySerializer(serializers.Serializer):
     total_spent = serializers.IntegerField()
     total_transactions = serializers.IntegerField()
     is_premium = serializers.BooleanField()
+
+
+class ProductReviewSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+    full_name = serializers.CharField(source='user.full_name', read_only=True)
+    avatar = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProductReview
+        fields = ['id', 'product', 'username', 'full_name', 'avatar', 'rating', 'content', 'image', 'created_at']
+        read_only_fields = fields
+
+    def _abs(self, url):
+        request = self.context.get('request')
+        return request.build_absolute_uri(url) if request else url
+
+    def get_avatar(self, obj):
+        photo = getattr(obj.user, 'photo', None)
+        return self._abs(photo.url) if photo else None
+
+    def get_image(self, obj):
+        return self._abs(obj.image.url) if obj.image else None
 
 
 class ProductCommentCreateSerializer(serializers.Serializer):

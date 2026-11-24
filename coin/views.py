@@ -301,10 +301,17 @@ def admin_mark_delivered(request, pk):
         return redirect('home')
     
     purchase = get_object_or_404(ProductPurchase, pk=pk)
+    if purchase.status == 'cancelled':
+        messages.error(request, "Bekor qilingan buyurtmani yetkazildi deb belgilab bölmaydi!")
+        return redirect('coin:admin_purchases')
+    if purchase.status == 'delivered':
+        messages.info(request, "Bu buyurtma allaqaçon yetkazilgan.")
+        return redirect('coin:admin_purchases')
     purchase.is_delivered = True
     purchase.status = 'delivered'
-    purchase.save()
-    
+    purchase.review_requested_at = timezone.now()
+    purchase.save(update_fields=['is_delivered', 'status', 'review_requested_at'])
+
     # Foydalanuvçiga telegram xabar
     if purchase.user.telegram_id:
         notify_user(
@@ -312,7 +319,8 @@ def admin_mark_delivered(request, pk):
             f"📦 <b>Mahsulotingiz yetib keldi!</b>\n\n"
             f"📦 <b>{purchase.product.name}</b>\n"
             f"📋 Buyurtma #{purchase.pk}\n\n"
-            f"✅ Mahsulotingiz IT Şaharda sizni kutmoqda! Olib ketişingiz mumkin."
+            f"✅ Mahsulotingiz IT Şaharda sizni kutmoqda! Olib ketişingiz mumkin.\n\n"
+            f"⭐️ Olganingizdan keyin saytga kirib, mahsulot haqida fikringizni qoldiring!"
         )
     
     # Guruhga telegram xabar
@@ -326,7 +334,8 @@ def admin_mark_delivered(request, pk):
     Message.objects.create(
         recipient=purchase.user,
         title=f"📦 Buyurtma #{purchase.pk} yetkazildi",
-        content=f"'{purchase.product.name}' mahsuloti yetkazildi! Mahsulotingizni olib ketişingiz mumkin.",
+        content=(f"'{purchase.product.name}' mahsuloti yetkazildi! Mahsulotingizni olib ketişingiz mumkin. "
+                 f"Iltimos, mahsulot haqida fikringizni (rasm bilan) qoldiring ⭐"),
         message_type='system'
     )
     

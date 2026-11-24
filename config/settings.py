@@ -381,6 +381,7 @@ TEMPLATES = [
                 'accounts.context_processors.teacher_badges',
                 'accounts.context_processors.student_payment_reminder',
                 'startup.context_processors.my_startup',
+                'coin.context_processors.pending_product_review',
             ],
             # Şablon keşi FAQAT production'da: DEBUG'da keşlansa, fayl
             # özgarişlari server qayta işga tuşmagunça körinmaydi.

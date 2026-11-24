@@ -93,7 +93,7 @@ class MyPurchasesView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, IsNotBlocked]
 
     def get_queryset(self):
-        qs = ProductPurchase.objects.filter(user=self.request.user).select_related('product')
+        qs = ProductPurchase.objects.filter(user=self.request.user).select_related('product', 'review')
         status_filter = self.request.query_params.get('status', '')
         if status_filter:
             qs = qs.filter(status=status_filter)

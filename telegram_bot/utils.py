@@ -104,6 +104,44 @@ def notify_group(text, inline_keyboard=None):
     threading.Thread(target=_send, daemon=True).start()
 
 
+def notify_group_photo(photo_url, caption, inline_keyboard=None):
+    """Guruhga rasm + izoh yuboriş (background thread).
+
+    Rasm bölmasa yoki sendPhoto muvaffaqiyatsiz bölsa — oddiy matn yuboriladi.
+    """
+    bot_token = getattr(settings, 'TELEGRAM_BOT_TOKEN', '')
+    group_chat_id = getattr(settings, 'TELEGRAM_GROUP_CHAT_ID', '')
+    if not bot_token or not group_chat_id:
+        return
+    if not photo_url:
+        notify_group(caption, inline_keyboard=inline_keyboard)
+        return
+
+    def _send():
+        reply_markup = {'inline_keyboard': inline_keyboard} if inline_keyboard else None
+        try:
+            payload = {
+                'chat_id': group_chat_id,
+                'photo': photo_url,
+                'caption': premium.premiumize(caption[:1024]),
+                'parse_mode': 'HTML',
+            }
+            if reply_markup:
+                payload['reply_markup'] = reply_markup
+            resp = requests.post(f"https://api.telegram.org/bot{bot_token}/sendPhoto", json=payload, timeout=15)
+            if resp.ok and resp.json().get('ok'):
+                return
+            logger.warning("notify_group_photo: sendPhoto rad etildi: %s", resp.text[:300])
+        except Exception:
+            logger.exception("notify_group_photo: sendPhoto xatolik (chat_id=%s)", group_chat_id)
+        try:
+            premium.send_message(bot_token, group_chat_id, caption, reply_markup=reply_markup)
+        except Exception:
+            logger.exception("notify_group_photo: matn fallback xatolik (chat_id=%s)", group_chat_id)
+
+    threading.Thread(target=_send, daemon=True).start()
+
+
 def notify_user(telegram_id, text):
     """Bitta foydalanuvçiga Telegram orqali xabar yuboriş (background thread)"""
     bot_token = getattr(settings, 'TELEGRAM_BOT_TOKEN', '')

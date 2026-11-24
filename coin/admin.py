@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from django.db.models import Sum
-from .models import Product, ProductLike, ProductComment, ProductPurchase, CoinTransaction, ActivityLog, CoinTransfer, PromoCode, PromoRedemption
+from .models import Product, ProductLike, ProductComment, ProductPurchase, CoinTransaction, ActivityLog, CoinTransfer, PromoCode, PromoRedemption, ProductReview
 
 
 @admin.register(Product)
@@ -23,6 +23,25 @@ class ProductCommentAdmin(admin.ModelAdmin):
     list_display = ['product', 'user', 'created_at']
     list_filter = ['created_at']
     search_fields = ['content']
+
+
+@admin.register(ProductReview)
+class ProductReviewAdmin(admin.ModelAdmin):
+    list_display = ['product', 'user', 'rating', 'short_content', 'photo', 'is_hidden', 'created_at']
+    list_filter = ['rating', 'is_hidden', 'created_at']
+    list_editable = ['is_hidden']
+    search_fields = ['content', 'user__username', 'user__first_name', 'user__last_name', 'product__name']
+    raw_id_fields = ['purchase', 'product', 'user']
+
+    @admin.display(description="Fikr")
+    def short_content(self, obj):
+        return obj.content[:80]
+
+    @admin.display(description="Rasm")
+    def photo(self, obj):
+        if not obj.image:
+            return '—'
+        return format_html('<img src="{}" style="height:48px;border-radius:8px">', obj.image.url)
 
 
 @admin.register(ProductPurchase)

@@ -55,6 +55,12 @@
 .mp-status.cancelled { background: var(--mkt-bad-soft); color: #dc2626; }
 [data-bs-theme="dark"] .mp-status.delivered { color: #34d399; }
 [data-bs-theme="dark"] .mp-status.cancelled { color: #f87171; }
+.mp-review-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; padding: .45rem .95rem; border-radius: 11px;
+    font-size: .8rem; font-weight: 750; text-decoration: none; color: #fff; background: linear-gradient(135deg, #f59e0b, #ec4899);
+    box-shadow: 0 6px 16px rgba(245, 158, 11, .3); transition: transform .2s; }
+.mp-review-btn:hover { transform: translateY(-1px); color: #fff; }
+.mp-review-btn.done { background: var(--mkt-ok-soft); color: #059669; box-shadow: none; }
+[data-bs-theme="dark"] .mp-review-btn.done { color: #34d399; }
 .mp-cancelled-date { font-size: 0.72rem; color: var(--mkt-dim); }
 
 /* Progress qadamlar */
@@ -372,6 +378,14 @@
                     extraInfo = '<span class="mp-cancelled-date"><i class="bi bi-calendar-x"></i> ' + esc(fmtDateShort(p.cancelled_at)) + '</span>';
                 }
 
+                var reviewBtn = '';
+                var prodUrl = '/market/' + encodeURIComponent(p.product_token) + '/';
+                if (p.review_state === 'pending') {
+                    reviewBtn = '<a class="mp-review-btn" href="' + prodUrl + '"><i class="bi bi-star-fill"></i> Fikr qoldiring</a>';
+                } else if (p.review_state === 'done') {
+                    reviewBtn = '<a class="mp-review-btn done" href="' + prodUrl + '"><i class="bi bi-patch-check-fill"></i> Fikringiz qabul qilindi</a>';
+                }
+
                 var imgHtml = p.product_image
                     ? '<img class="mp-card-img" src="' + esc(p.product_image) + '" alt="' + esc(p.product_name) + '" loading="lazy">'
                     : '<div class="mp-card-img" style="display:flex;align-items:center;justify-content:center;"><i class="bi bi-box-seam" style="font-size:1.5rem;color:var(--mkt-dim);"></i></div>';
@@ -392,7 +406,7 @@
                             extraInfo +
                         '</div>' +
                         buildProgress(p.status) +
-                        cancelBtn +
+                        cancelBtn + reviewBtn +
                     '</div>' +
                 '</div>';
             }).join('');

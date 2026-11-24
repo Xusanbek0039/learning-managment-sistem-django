@@ -61,6 +61,12 @@ class Product(models.Model):
     def comments_count(self):
         return self.comments.count()
 
+    @property
+    def review_stats(self):
+        from django.db.models import Avg, Count
+        agg = self.reviews.filter(is_hidden=False).aggregate(avg=Avg('rating'), count=Count('id'))
+        return {'avg': round(agg['avg'], 1) if agg['avg'] else 0, 'count': agg['count']}
+
 
 # =========================
 # LIKES
@@ -118,6 +124,10 @@ class ProductPurchase(models.Model):
     is_delivered = models.BooleanField(default=False, verbose_name="Yetkazildi")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="Holat")
     cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name="Bekor qilingan vaqt")
+    review_requested_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Fikr söralgan vaqt",
+        help_text="Admin 'yetkazildi' deb belgilaganda qöyiladi — öquvçidan majburiy fikr söraladi.",
+    )
 
     class Meta:
         ordering = ['-purchased_at']
@@ -130,6 +140,37 @@ class ProductPurchase(models.Model):
     @property
     def can_cancel(self):
         return self.status == 'pending' and not self.is_delivered
+
+    @property
+    def needs_review(self):
+        return (self.status == 'delivered' and self.review_requested_at is not None
+                and not ProductReview.objects.filter(purchase_id=self.pk).exists())
+
+
+# =========================
+# XARIDOR FIKRLARI (yetkazilgandan keyin majburiy)
+# =========================
+
+class ProductReview(models.Model):
+    purchase = models.OneToOneField(ProductPurchase, on_delete=models.CASCADE, related_name='review',
+                                    verbose_name="Xarid")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='reviews', verbose_name="Mahsulot")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='product_reviews',
+                             verbose_name="Xaridor")
+    rating = models.PositiveSmallIntegerField(verbose_name="Baho (1–5)")
+    content = models.TextField(verbose_name="Fikr")
+    image = models.ImageField(upload_to='product_reviews/', blank=True, verbose_name="Rasm")
+    is_hidden = models.BooleanField(default=False, verbose_name="Yaşirilgan")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Xaridor fikri"
+        verbose_name_plural = "Xaridor fikrlari"
+        indexes = [models.Index(fields=['product', '-created_at'])]
+
+    def __str__(self):
+        return f"{self.user} → {self.product} ({self.rating}★)"
 
 
 # =========================

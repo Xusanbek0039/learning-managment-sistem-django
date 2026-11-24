@@ -144,6 +144,41 @@
 .dt-modal-confirm { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
 .dt-modal-confirm:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16, 185, 129, 0.3); }
 
+/* Xaridorlar fikri */
+.dt-reviews { margin-bottom: 1.25rem; background: var(--mkt-card); border: 1px solid var(--mkt-border); border-radius: var(--mkt-radius); box-shadow: var(--mkt-shadow); padding: 1.5rem 1.6rem; animation: mktFadeUp 0.5s ease 0.1s both; }
+.dt-rv-summary { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: center; padding: 1rem 1.2rem; border-radius: 18px; margin-bottom: 1.2rem;
+    background: linear-gradient(135deg, rgba(245,158,11,.1), rgba(99,102,241,.08)); }
+.dt-rv-big { text-align: center; min-width: 110px; }
+.dt-rv-big b { display: block; font-size: 2.6rem; font-weight: 800; line-height: 1; color: var(--mkt-text); font-variant-numeric: tabular-nums; }
+.dt-rv-big small { display: block; font-size: .78rem; color: var(--mkt-dim); font-weight: 600; }
+.dt-rv-stars { color: #f59e0b; letter-spacing: 1px; font-size: .95rem; }
+.dt-rv-stars .off { color: rgba(148,163,184,.4); }
+.dt-rv-bars { display: flex; flex-direction: column; gap: .3rem; }
+.dt-rv-bar { display: grid; grid-template-columns: 26px 1fr 30px; gap: .5rem; align-items: center; font-size: .76rem; color: var(--mkt-dim); font-weight: 700; }
+.dt-rv-bar span:first-child { color: #f59e0b; }
+.dt-rv-track { height: 8px; border-radius: 99px; background: var(--mkt-border); overflow: hidden; }
+.dt-rv-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f59e0b, #fbbf24); transition: width .6s ease; }
+.dt-rv-list { display: flex; flex-direction: column; gap: .8rem; }
+.dt-rv { display: flex; gap: .85rem; padding: 1rem; border-radius: 16px; border: 1px solid var(--mkt-border); background: var(--mkt-accent-soft); }
+.dt-rv-av { width: 42px; height: 42px; min-width: 42px; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.dt-rv-av img { width: 100%; height: 100%; object-fit: cover; }
+.dt-rv-body { flex: 1; min-width: 0; }
+.dt-rv-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.dt-rv-name { font-weight: 750; font-size: .9rem; color: var(--mkt-text); }
+.dt-rv-ver { font-size: .68rem; font-weight: 800; color: #059669; background: var(--mkt-ok-soft); padding: .15rem .5rem; border-radius: 99px; }
+[data-bs-theme="dark"] .dt-rv-ver { color: #34d399; }
+.dt-rv-date { margin-left: auto; font-size: .72rem; color: var(--mkt-dim); }
+.dt-rv-text { font-size: .88rem; color: var(--mkt-text); opacity: .88; margin: .4rem 0 0; line-height: 1.55; white-space: pre-line; word-break: break-word; }
+.dt-rv-img { margin-top: .65rem; width: 132px; height: 132px; border-radius: 14px; overflow: hidden; cursor: zoom-in; border: 1px solid var(--mkt-border); display: block; padding: 0; background: none; }
+.dt-rv-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.dt-rv-img:hover img { transform: scale(1.06); }
+.dt-rv-empty { text-align: center; padding: 1.4rem 1rem; color: var(--mkt-dim); font-size: .88rem; }
+.dt-rv-empty i { display: block; font-size: 2rem; color: #f59e0b; margin-bottom: .4rem; }
+.dt-lightbox { position: fixed; inset: 0; z-index: 99999; background: rgba(5,6,15,.88); display: none; align-items: center; justify-content: center; padding: 1.5rem; cursor: zoom-out; }
+.dt-lightbox.show { display: flex; }
+.dt-lightbox img { max-width: 100%; max-height: 90vh; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+@media (max-width: 560px) { .dt-rv-summary { grid-template-columns: 1fr; gap: .8rem; } .dt-reviews { padding: 1.15rem 1rem; } .dt-rv-img { width: 108px; height: 108px; } }
+
 @media (max-width: 768px) {
     .dt-main { grid-template-columns: 1fr; }
     .dt-title { font-size: 1.25rem; }
@@ -170,10 +205,16 @@
         </div>
     </div>
 
+    <div class="dt-reviews" id="dtReviews">
+        <div class="dt-skeleton" style="height:140px;width:100%"></div>
+    </div>
+
     <div class="dt-comments" id="dtComments">
         <div class="dt-skeleton" style="height:200px;width:100%"></div>
     </div>
 </div>
+
+<div class="dt-lightbox" id="dtLightbox" onclick="this.classList.remove('show')"><img id="dtLightboxImg" alt=""></div>
 
 <div class="dt-modal-overlay" id="purchaseModal">
     <div class="dt-modal">
@@ -243,6 +284,7 @@
                 <div class="dt-stats">
                     <span class="dt-stat" id="dtLikeCount"><i class="bi bi-heart-fill" style="color:${p.is_liked?'#ef4444':''}"></i> ${esc(p.likes_count)} ta like</span>
                     <span class="dt-stat"><i class="bi bi-chat-fill"></i> ${esc(p.comments_count)} ta izoh</span>
+                    <span class="dt-stat" id="dtRatingStat"></span>
                 </div>
                 <div class="dt-actions">
                     <button class="dt-like-btn ${p.is_liked?'liked':''}" id="dtLikeBtn" onclick="toggleLike()">
@@ -294,6 +336,69 @@
             document.getElementById('dtComments').innerHTML = '<p style="color:var(--mkt-dim)">Izohlarni yuklab bölmadi</p>';
         }
     }
+
+    function starRow(v) {
+        let h = '';
+        for (let i = 1; i <= 5; i++) h += `<i class="bi bi-star-fill ${i <= Math.round(v) ? '' : 'off'}"></i>`;
+        return `<span class="dt-rv-stars">${h}</span>`;
+    }
+
+    async function loadReviews(pg) {
+        pg = pg || 1;
+        const box = document.getElementById('dtReviews');
+        try {
+            const d = await get(API+'/products/'+PID+'/reviews/?page='+pg);
+            const st = d.stats || {avg:0, count:0, distribution:{}};
+            const rs = document.getElementById('dtRatingStat');
+            if (rs && st.count) rs.innerHTML = `<i class="bi bi-star-fill" style="color:#f59e0b"></i> ${esc(st.avg)} · ${esc(st.count)} ta fikr`;
+            let h = `<h3 class="dt-comments-title"><i class="bi bi-patch-check-fill" style="color:#10b981"></i> Xaridorlar fikri (${esc(st.count)})</h3>`;
+            if (!st.count) {
+                h += `<div class="dt-rv-empty"><i class="bi bi-stars"></i>Hali fikrlar yöq. Birinçi bölib sotib oling va fikr qoldiring!</div>`;
+                box.innerHTML = h;
+                return;
+            }
+            h += `<div class="dt-rv-summary"><div class="dt-rv-big"><b>${esc(st.avg)}</b>${starRow(st.avg)}<small>${esc(st.count)} ta xaridor</small></div><div class="dt-rv-bars">`;
+            for (let n = 5; n >= 1; n--) {
+                const c = (st.distribution || {})[n] || 0, pct = Math.round(c * 100 / st.count);
+                h += `<div class="dt-rv-bar"><span>${n}★</span><div class="dt-rv-track"><i style="width:${pct}%"></i></div><span>${esc(c)}</span></div>`;
+            }
+            h += `</div></div><div class="dt-rv-list">`;
+            h += d.results.map(r => {
+                const nm = r.full_name || r.username || '?';
+                const ini = esc(nm[0].toUpperCase());
+                const av = r.avatar ? `<img src="${esc(r.avatar)}" alt="" onerror="this.replaceWith(this.dataset.i)" data-i="${ini}">` : ini;
+                const img = r.image ? `<button type="button" class="dt-rv-img" data-src="${esc(r.image)}"><img src="${esc(r.image)}" alt="Xaridor rasmi" loading="lazy"></button>` : '';
+                return `<div class="dt-rv">
+                    <div class="dt-rv-av">${av}</div>
+                    <div class="dt-rv-body">
+                        <div class="dt-rv-head">
+                            <span class="dt-rv-name">${esc(nm)}</span>
+                            <span class="dt-rv-ver"><i class="bi bi-patch-check-fill"></i> Tasdiqlangan xaridor</span>
+                            <span class="dt-rv-date">${esc(fmtDate(r.created_at))}</span>
+                        </div>
+                        ${starRow(r.rating)}
+                        <p class="dt-rv-text">${esc(r.content)}</p>
+                        ${img}
+                    </div>
+                </div>`;
+            }).join('');
+            h += '</div>';
+            const totalPages = Math.ceil(d.count / 20);
+            if (totalPages > 1) {
+                h += '<div class="mkt-pagination" style="margin-top:1rem">';
+                for (let n = 1; n <= totalPages; n++) h += n === pg ? `<span class="mkt-pg-active">${n}</span>` : `<a onclick="loadReviewPage(${n})">${n}</a>`;
+                h += '</div>';
+            }
+            box.innerHTML = h;
+            box.querySelectorAll('.dt-rv-img').forEach(b => b.addEventListener('click', () => {
+                document.getElementById('dtLightboxImg').src = b.dataset.src;
+                document.getElementById('dtLightbox').classList.add('show');
+            }));
+        } catch(e) {
+            box.innerHTML = '<p style="color:var(--mkt-dim);margin:0">Fikrlarni yuklab bölmadi</p>';
+        }
+    }
+    window.loadReviewPage = function(p) { loadReviews(p); };
 
     window.loadCommentPage = function(p) { loadComments(p); };
 
@@ -348,7 +453,7 @@
         }
     };
 
-    loadProduct();
+    loadProduct().then(() => loadReviews(1));
     loadComments(1);
 })();
 </script>

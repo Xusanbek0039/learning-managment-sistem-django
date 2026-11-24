@@ -1806,6 +1806,7 @@
 {% if user.is_authenticated %}<script src="{% static 'js/nav-rail.js' %}" defer></script>{% endif %}
 {% include 'partials/nav/_nav_config.html' %}
 {% block extra_js %}{% endblock %}
+{% if pending_review %}{% include 'partials/market/_review_prompt.html' %}{% endif %}
 
     <!-- Global Toast bildirişnomalar — barça sahifalarda mavjud.
          CSS: static/css/notify.css | JS: static/js/notify.js -->
