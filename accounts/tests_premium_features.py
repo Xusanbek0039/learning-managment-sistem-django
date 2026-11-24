@@ -127,7 +127,7 @@ class PremiumGiftTests(PremiumFeatureBase):
 
     def setUp(self):
         super().setUp()
-        self.sender = self.user('gift-sender', coins=4000, telegram_id=777001)
+        self.sender = self.user('gift-sender', coins=16000, telegram_id=777001)
         CustomUser.objects.filter(pk=self.sender.pk).update(date_joined=timezone.now() - timedelta(days=60))
         self.sender.refresh_from_db()
         self.friend = self.user('gift-friend', coins=0)
@@ -162,14 +162,14 @@ class PremiumGiftTests(PremiumFeatureBase):
         self.start('password')
         self.assertFalse(self.friend_premium())  # tasdiqlanmaguncha heç narsa bajarilmaydi
         self.sender.refresh_from_db()
-        self.assertEqual(self.sender.coins, 4000)
+        self.assertEqual(self.sender.coins, 16000)
 
         self.post(action='confirm', secret='x')
         self.assertTrue(self.friend_premium())
         req = PremiumRequest.objects.get(user=self.friend)
-        self.assertEqual((req.status, req.gifted_by, req.coins_paid), ('approved', self.sender, 1000))
+        self.assertEqual((req.status, req.gifted_by, req.coins_paid), ('approved', self.sender, 4000))
         self.sender.refresh_from_db()
-        self.assertEqual(self.sender.coins, 3000)
+        self.assertEqual(self.sender.coins, 12000)
         self.assertTrue(Message.objects.filter(recipient=self.friend, title__icontains='sovğa').exists())
 
     def test_wrong_password_does_nothing_and_locks_after_5(self):
@@ -180,7 +180,7 @@ class PremiumGiftTests(PremiumFeatureBase):
         self.post(action='confirm', secret='x')  # sovğa bekor bölgan
         self.assertFalse(self.friend_premium())
         self.sender.refresh_from_db()
-        self.assertEqual(self.sender.coins, 4000)
+        self.assertEqual(self.sender.coins, 16000)
 
     def test_telegram_code_confirm(self):
         import re

@@ -29,9 +29,9 @@ from .serializers import (
 )
 
 PREMIUM_PLANS_BASE = {
-    'weekly': {'name': 'Haftalik', 'days': 7, 'percent': 25, 'min_price': 500},
-    'monthly': {'name': '1 oylik', 'days': 30, 'percent': 50, 'min_price': 750},
-    'bimonthly': {'name': '2 oylik', 'days': 60, 'percent': 75, 'min_price': 1000},
+    'weekly': {'name': 'Haftalik', 'days': 7, 'percent': 25, 'min_price': 3000},
+    'monthly': {'name': '1 oylik', 'days': 30, 'percent': 50, 'min_price': 7000},
+    'bimonthly': {'name': '2 oylik', 'days': 60, 'percent': 75, 'min_price': 10000},
 }
 
 
