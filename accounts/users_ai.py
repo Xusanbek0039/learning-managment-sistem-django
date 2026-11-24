@@ -285,10 +285,11 @@ def _criteria_queryset(ctx, criteria):
         cutoff = now - timedelta(days=days)
         extra &= Q(is_blocked=False, date_joined__lt=cutoff) & (
             Q(last_activity__lt=cutoff) | Q(last_activity__isnull=True))
-        desc.append(f"{days}+ kun faol bölmagan")
         page_ok = page_ok and days == ua.INACTIVE_DAYS
         if days == ua.INACTIVE_DAYS:
-            params['flag'] = 'inactive'
+            params['flag'] = 'inactive'      # tavsifi describe_filters'dan keladi
+        else:
+            desc.append(f"{days}+ kun faol bölmagan")
     if c.get('joined_within_days'):
         days = max(1, int(c['joined_within_days']))
         extra &= Q(date_joined__gte=now - timedelta(days=days))

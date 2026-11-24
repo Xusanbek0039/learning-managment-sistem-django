@@ -166,7 +166,7 @@
 }
 .au-r:last-child { border-bottom: 0; }
 .au-r:not(.au-r-head):hover { background: var(--au-hover); }
-.au-r.is-selected { background: rgba(99,102,241,.07); }
+.au-r.is-selected { background: color-mix(in srgb, var(--au-primary) 8%, var(--au-card)); }
 .au-r.is-selected::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--au-primary); }
 .au-r.is-blocked .au-user-name { color: var(--au-muted); text-decoration: line-through; text-decoration-color: rgba(239,68,68,.55); }
 .au-r.is-loading { opacity: .5; pointer-events: none; }
@@ -440,7 +440,7 @@ body.uai-open .uai-fab, body.au-has-sel .uai-fab { display: none; }
     .au-r .au-dob { margin-top: 0; }
     .au-seg { display: none; }
     .au-head h1 { font-size: 1.25rem; }
-    .au-head-r .au-btn span.lbl { display: none; }
+    .au-head-r .au-btn span.lbl, .au-head-r kbd, .au-search .au-kbd { display: none; }
     .au-bulk { bottom: 8px; }
     .au-bulk .au-bb span { display: none; }
     .au-smart { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
