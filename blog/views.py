@@ -42,7 +42,10 @@ def legacy_post_redirect(request, pk):
     return redirect('blog:post_detail', token=post.token, permanent=True)
 
 def post_detail(request, token):
-    post = get_object_or_404(Post.objects.select_related('author'), token=token, is_published=True)
+    post = get_object_or_404(
+        Post.objects.select_related('author').prefetch_related('gallery'),
+        token=token, is_published=True,
+    )
     comments = post.comments.select_related('user').all()
     is_liked = request.user.is_authenticated and post.likes.filter(user=request.user).exists()
     liked_comment_ids = (
@@ -111,6 +114,7 @@ def post_create(request):
             post = form.save(commit=False)
             post.author = request.user
             post.save()
+            form.save_images()
 
             type_name = dict(Post.POST_TYPES).get(post.post_type, post.post_type)
             post_url = request.build_absolute_uri(reverse('blog:post_detail', args=[post.token]))

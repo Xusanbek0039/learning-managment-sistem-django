@@ -157,6 +157,34 @@
 .pd-author-name { font-weight:700; color:var(--pd-text); font-size:.95rem; }
 .pd-author-role { font-size:.78rem; color:var(--pd-muted); margin-top:1px; }
 
+/* Post image gallery (2–5 images) */
+.pd-gallery {
+  padding:1.75rem 1.75rem 0;
+  display:grid; gap:.6rem;
+  grid-template-columns:repeat(6,1fr);
+}
+.pd-gallery-item {
+  display:block; overflow:hidden; border-radius:12px;
+  border:1px solid rgba(255,255,255,.08); background:#000;
+  grid-column:span 3; aspect-ratio:4/3;
+}
+.pd-gallery[data-count="5"] .pd-gallery-item:nth-child(n+3) { grid-column:span 2; }
+.pd-gallery[data-count="3"] .pd-gallery-item:first-child { grid-column:span 6; aspect-ratio:16/9; }
+.pd-gallery-item img {
+  width:100%; height:100%; object-fit:cover; display:block;
+  transition:transform .4s;
+}
+.pd-gallery-item:hover img { transform:scale(1.05); }
+@media(max-width:600px){ .pd-gallery { padding:1.25rem 1.25rem 0; gap:.4rem; } }
+
+/* Post video */
+.pd-video { padding:1.75rem 1.75rem 0; }
+.pd-video video {
+  display:block; width:100%; max-height:70vh; border-radius:14px;
+  background:#000; border:1px solid rgba(255,255,255,.08);
+}
+@media(max-width:600px){ .pd-video { padding:1.25rem 1.25rem 0; } }
+
 /* Content body */
 .pd-body {
   padding:1.75rem;
@@ -400,6 +428,20 @@
       </div>
 
       <!-- Body -->
+      {% with imgs=post.all_images %}{% if imgs|length > 1 %}
+      <div class="pd-gallery" data-count="{{ imgs|length }}">
+        {% for img in imgs %}
+        <a href="{{ img.url }}" target="_blank" rel="noopener" class="pd-gallery-item">
+          <img src="{{ img.url }}" alt="{{ post.title }} — rasm {{ forloop.counter }}" loading="lazy" decoding="async">
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}{% endwith %}
+      {% if post.video %}
+      <div class="pd-video">
+        <video src="{{ post.video.url }}" controls preload="metadata" playsinline{% if post.image %} poster="{{ post.image.url }}"{% endif %}></video>
+      </div>
+      {% endif %}
       <div class="pd-body" data-no-i18n>{{ post.content|safe_html }}</div>
 
       <!-- Actions -->

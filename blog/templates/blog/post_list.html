@@ -176,6 +176,19 @@
   transition:transform .5s;
 }
 .bl-card:hover .bl-card-img img { transform:scale(1.07); }
+.bl-card-imgs-badge {
+  position:absolute; right:.75rem; top:.75rem; z-index:2; padding:.2rem .6rem; border-radius:99px;
+  background:rgba(0,0,0,.6); color:#fff; font-size:.72rem; font-weight:600;
+  backdrop-filter:blur(6px); pointer-events:none;
+}
+.bl-card-img video { width:100%; height:100%; object-fit:cover; pointer-events:none; background:#000; }
+.bl-card-video-badge {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:52px; height:52px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(0,0,0,.55); color:#fff; font-size:1.6rem;
+  backdrop-filter:blur(6px); pointer-events:none;
+}
 .bl-card-img-empty {
   width:100%; height:100%;
   display:flex; align-items:center; justify-content:center;
@@ -455,9 +468,13 @@
         <div class="bl-card-img">
           {% if post.image %}
           <img src="{{ post.image.url }}" alt="{{ post.title }}">
+          {% elif post.video %}
+          <video src="{{ post.video.url }}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video>
           {% else %}
           <div class="bl-card-img-empty"><i class="bi bi-journal-richtext"></i></div>
           {% endif %}
+          {% if post.video %}<div class="bl-card-video-badge"><i class="bi bi-play-fill"></i></div>{% endif %}
+          {% if post.list_gallery_count %}<div class="bl-card-imgs-badge"><i class="bi bi-images"></i> +{{ post.list_gallery_count }}</div>{% endif %}
           <div class="bl-card-badges">
             <span class="bl-type-badge type-{{ post.post_type }}">
               {% if post.post_type == 'news' %}<i class="bi bi-newspaper"></i> Yangilik

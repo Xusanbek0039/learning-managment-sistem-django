@@ -1,7 +1,7 @@
 from django.db.models import Count, IntegerField, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 
-from .models import Post, PostComment, PostLike
+from .models import Post, PostComment, PostImage, PostLike
 
 
 def published_posts_with_counts():
@@ -12,4 +12,5 @@ def published_posts_with_counts():
                                  output_field=IntegerField()), 0)
     return Post.objects.filter(is_published=True).select_related('author').annotate(
         list_likes_count=count_for(PostLike), list_comments_count=count_for(PostComment),
+        list_gallery_count=count_for(PostImage),
     )

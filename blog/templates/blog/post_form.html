@@ -268,6 +268,30 @@
     border-radius: var(--pf-radius-sm);
 }
 
+/* Multi-image preview + current images (edit mode) */
+.images-preview, .current-images {
+    margin-top: .75rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: .5rem;
+}
+.images-preview:empty { display: none; }
+.images-preview img, .current-thumb img {
+    width: 100%; aspect-ratio: 1; object-fit: cover;
+    border-radius: 8px; display: block;
+}
+.images-preview .first { outline: 2px solid var(--pf-success); outline-offset: 1px; }
+.current-thumb { position: relative; cursor: pointer; margin: 0; }
+.current-thumb:has(input:checked) img { opacity: .3; filter: grayscale(1); }
+.thumb-badge {
+    position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 99px;
+    background: rgba(0,0,0,.6); color: #fff; font-size: .68rem; font-weight: 600;
+}
+.thumb-remove {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    margin-top: 4px; font-size: .75rem; color: var(--pf-text-muted);
+}
+
 /* Current image (edit mode) */
 .current-image {
     margin-top: 0.75rem;
@@ -577,24 +601,70 @@
 
                 <div class="field-group">
                     <label class="field-label">
-                        <i class="bi bi-image"></i>
-                        Rasm
+                        <i class="bi bi-images"></i>
+                        Rasmlar <span style="font-weight:400;opacity:.7;">(5 tagaça, birinçisi muqova)</span>
                     </label>
                     <div class="file-upload-area" id="uploadArea">
-                        {{ form.image }}
+                        {{ form.images }}
                         <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
-                        <div class="upload-text">
-                            <strong>Rasm tanlang</strong> yoki bu yerga taşlang
+                        <div class="upload-text" id="imagesUploadText">
+                            <strong>Rasmlar tanlang</strong> yoki bu yerga taşlang
                         </div>
                     </div>
-                    {% if edit_mode and post.image %}
+                    <div class="field-error" id="imagesError"{% if not form.images.errors %} style="display:none;"{% endif %}>
+                        {% if form.images.errors %}<i class="bi bi-exclamation-circle"></i> {{ form.images.errors.0 }}{% endif %}
+                    </div>
+                    {% if edit_mode %}{% if post.image or post.gallery.exists %}
+                    <div class="current-images" id="currentImages">
+                        {% if post.image %}
+                        <label class="current-thumb">
+                            <img src="{{ post.image.url }}" alt="">
+                            <span class="thumb-badge">Muqova</span>
+                            <span class="thumb-remove"><input type="checkbox" name="remove_images" value="cover"> Öçiriş</span>
+                        </label>
+                        {% endif %}
+                        {% for g in post.gallery.all %}
+                        <label class="current-thumb">
+                            <img src="{{ g.image.url }}" alt="">
+                            <span class="thumb-remove"><input type="checkbox" name="remove_images" value="{{ g.pk }}"> Öçiriş</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    {% endif %}{% endif %}
+                    <div class="images-preview" id="imagePreview"></div>
+                </div>
+
+                <div class="field-group">
+                    <label class="field-label">
+                        <i class="bi bi-camera-video"></i>
+                        Video <span style="font-weight:400;opacity:.7;">(ixtiyoriy, 10 MB gaça)</span>
+                    </label>
+                    <div class="file-upload-area" id="videoUploadArea">
+                        <input type="file" name="video" id="id_video" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v">
+                        <div class="upload-icon"><i class="bi bi-film"></i></div>
+                        <div class="upload-text" id="videoUploadText">
+                            <strong>Video tanlang</strong> — mp4, webm, mov
+                        </div>
+                    </div>
+                    {% if form.video.errors %}
+                    <div class="field-error" id="videoError">
+                        <i class="bi bi-exclamation-circle"></i>
+                        {{ form.video.errors.0 }}
+                    </div>
+                    {% else %}
+                    <div class="field-error" id="videoError" style="display:none;"></div>
+                    {% endif %}
+                    {% if edit_mode and post.video %}
                     <div class="current-image">
-                        <img src="{{ post.image.url }}" alt="">
-                        <span>Joriy rasm yuklangan</span>
+                        <video src="{{ post.video.url }}" preload="metadata" muted style="width:60px;height:60px;object-fit:cover;border-radius:8px;"></video>
+                        <span>Joriy video yuklangan</span>
+                        <label style="margin-left:auto;display:flex;align-items:center;gap:.35rem;font-size:.82rem;cursor:pointer;">
+                            <input type="checkbox" name="video-clear" id="video-clear_id"> Öçiriş
+                        </label>
                     </div>
                     {% endif %}
-                    <div class="image-preview" id="imagePreview">
-                        <img id="previewImg" src="" alt="Preview">
+                    <div class="image-preview" id="videoPreview">
+                        <video id="previewVideo" controls muted playsinline style="width:100%;max-height:220px;border-radius:var(--pf-radius-sm);background:#000;"></video>
                     </div>
                 </div>
             </div>
@@ -686,27 +756,93 @@
         btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Yuborilmoqda...';
     };
 
-    // Image preview
+    // Multi-image preview, max 5 in total (existing kept + new)
+    var MAX_IMAGES = 5;
     var fileInput = document.querySelector('#uploadArea input[type="file"]');
-    if (fileInput) {
-        fileInput.addEventListener('change', function(e) {
-            var file = e.target.files[0];
-            var area = document.getElementById('uploadArea');
-            var preview = document.getElementById('imagePreview');
-            var previewImg = document.getElementById('previewImg');
+    function keptImageCount() {
+        var boxes = document.querySelectorAll('#currentImages input[name="remove_images"]');
+        var kept = 0;
+        boxes.forEach(function(b) { if (!b.checked) kept++; });
+        return kept;
+    }
+    function renderImagePreview() {
+        var area = document.getElementById('uploadArea');
+        var preview = document.getElementById('imagePreview');
+        var errBox = document.getElementById('imagesError');
+        var text = document.getElementById('imagesUploadText');
+        preview.querySelectorAll('img').forEach(function(img) { URL.revokeObjectURL(img.src); });
+        preview.innerHTML = '';
+        errBox.style.display = 'none';
 
-            if (file) {
-                area.classList.add('has-file');
-                var reader = new FileReader();
-                reader.onload = function(ev) {
-                    previewImg.src = ev.target.result;
-                    preview.classList.add('active');
-                };
-                reader.readAsDataURL(file);
-            } else {
+        var files = Array.prototype.slice.call(fileInput.files || []);
+        var allowed = MAX_IMAGES - keptImageCount();
+        if (files.length > allowed) {
+            fileInput.value = '';
+            area.classList.remove('has-file');
+            text.innerHTML = '<strong>Rasmlar tanlang</strong> yoki bu yerga taşlang';
+            errBox.innerHTML = '<i class="bi bi-exclamation-circle"></i> Eng köpi bilan ' + MAX_IMAGES +
+                ' ta rasm. Yana ' + Math.max(allowed, 0) + ' ta qöşiş mumkin, siz ' + files.length + ' ta tanladingiz.';
+            errBox.style.display = '';
+            return;
+        }
+        if (!files.length) {
+            area.classList.remove('has-file');
+            text.innerHTML = '<strong>Rasmlar tanlang</strong> yoki bu yerga taşlang';
+            return;
+        }
+        area.classList.add('has-file');
+        text.innerHTML = '<strong>' + files.length + ' ta rasm tanlandi</strong>';
+        var coverFree = keptImageCount() === 0 || !document.querySelector('#currentImages input[value="cover"]:not(:checked)');
+        files.forEach(function(file, i) {
+            var img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            if (i === 0 && coverFree) { img.className = 'first'; img.title = 'Muqova'; }
+            preview.appendChild(img);
+        });
+    }
+    if (fileInput) {
+        fileInput.addEventListener('change', renderImagePreview);
+        document.querySelectorAll('#currentImages input[name="remove_images"]').forEach(function(b) {
+            b.addEventListener('change', renderImagePreview);
+        });
+    }
+
+    // Video preview + 10 MB client-side check
+    var VIDEO_MAX = 10 * 1024 * 1024;
+    var videoInput = document.getElementById('id_video');
+    if (videoInput) {
+        videoInput.addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            var area = document.getElementById('videoUploadArea');
+            var preview = document.getElementById('videoPreview');
+            var previewVideo = document.getElementById('previewVideo');
+            var errBox = document.getElementById('videoError');
+            var text = document.getElementById('videoUploadText');
+
+            errBox.style.display = 'none';
+            if (previewVideo.dataset.url) {
+                URL.revokeObjectURL(previewVideo.dataset.url);
+                delete previewVideo.dataset.url;
+            }
+            if (!file) {
                 area.classList.remove('has-file');
                 preview.classList.remove('active');
+                return;
             }
+            if (file.size > VIDEO_MAX) {
+                videoInput.value = '';
+                area.classList.remove('has-file');
+                preview.classList.remove('active');
+                errBox.innerHTML = '<i class="bi bi-exclamation-circle"></i> Video hajmi 10 MB dan oşmasligi kerak (tanlangan: ' + (file.size / 1048576).toFixed(1) + ' MB).';
+                errBox.style.display = '';
+                return;
+            }
+            area.classList.add('has-file');
+            text.innerHTML = '<strong>' + file.name.replace(/[<>&"]/g, '') + '</strong> — ' + (file.size / 1048576).toFixed(1) + ' MB';
+            var url = URL.createObjectURL(file);
+            previewVideo.dataset.url = url;
+            previewVideo.src = url;
+            preview.classList.add('active');
         });
     }
 </script>
