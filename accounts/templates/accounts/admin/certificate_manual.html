@@ -3,121 +3,327 @@
 {% block title %}Sertifikat beriş - Admin Panel{% endblock %}
 
 {% block admin_content %}
-<div style="max-width:640px;margin:0 auto;">
+<style>
+    .mc-page { max-width: 1100px; margin: 0 auto; padding: 1rem .5rem 2rem; }
+    .mc-head { display:flex; align-items:center; gap:14px; margin-bottom:1.5rem; }
+    .mc-back {
+        width:42px; height:42px; border-radius:12px; flex-shrink:0;
+        border:1px solid var(--border-color,#e5e7eb); background:var(--card-bg,#fff);
+        display:flex; align-items:center; justify-content:center;
+        color:inherit; text-decoration:none; transition:all .2s;
+    }
+    .mc-back:hover { border-color:#f59e0b; color:#f59e0b; transform:translateX(-2px); }
+    .mc-head h4 { font-weight:800; margin:0; font-size:1.35rem; }
+    .mc-head small { color:var(--bs-secondary-color,#6c757d); }
 
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;">
-        <a href="{% url 'admin_certificates' %}" style="width:40px;height:40px;border-radius:12px;border:1px solid var(--border-color,#e5e7eb);display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none;">
-            <i class="bi bi-arrow-left"></i>
-        </a>
+    .mc-grid { display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); gap:1.5rem; align-items:start; }
+    @media (max-width: 900px) { .mc-grid { grid-template-columns: 1fr; } .mc-preview-wrap { order:-1; } }
+
+    .mc-card {
+        background:var(--card-bg,#fff); border:1px solid var(--border-color,#e5e7eb);
+        border-radius:18px; padding:1.5rem;
+    }
+    .mc-step { display:flex; align-items:center; gap:10px; margin-bottom:.85rem; }
+    .mc-step-num {
+        width:26px; height:26px; border-radius:50%; background:rgba(245,158,11,.15); color:#d97706;
+        font-weight:800; font-size:.8rem; display:flex; align-items:center; justify-content:center;
+    }
+    .mc-step-title { font-weight:700; font-size:.95rem; }
+    .mc-section + .mc-section { margin-top:1.5rem; padding-top:1.5rem; border-top:1px dashed var(--border-color,#e5e7eb); }
+
+    /* Segmented toggle */
+    .mc-seg {
+        display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin-bottom:1rem;
+        background:var(--bs-tertiary-bg,#f3f4f6); border-radius:12px;
+    }
+    .mc-seg button {
+        border:none; background:transparent; padding:.55rem .5rem; border-radius:9px;
+        font-weight:700; font-size:.85rem; color:var(--bs-secondary-color,#6c757d); transition:all .2s;
+    }
+    .mc-seg button.active { background:var(--card-bg,#fff); color:#d97706; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+
+    .mc-label { font-weight:700; font-size:.8rem; margin-bottom:.35rem; display:block; }
+    .mc-input { border-radius:10px !important; padding:.6rem .85rem !important; }
+    .mc-input:focus { border-color:#f59e0b !important; box-shadow:0 0 0 .2rem rgba(245,158,11,.18) !important; }
+
+    /* Student picker */
+    .mc-search { position:relative; }
+    .mc-search i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#9ca3af; }
+    .mc-search input { padding-left:2.2rem !important; }
+    .mc-list {
+        margin-top:.6rem; max-height:260px; overflow-y:auto;
+        border:1px solid var(--border-color,#e5e7eb); border-radius:12px;
+    }
+    .mc-item {
+        display:flex; align-items:center; gap:10px; padding:.55rem .8rem; cursor:pointer;
+        border-bottom:1px solid var(--border-color,#f1f1f1); transition:background .15s;
+    }
+    .mc-item:last-child { border-bottom:none; }
+    .mc-item:hover { background:rgba(245,158,11,.06); }
+    .mc-item.selected { background:rgba(245,158,11,.12); }
+    .mc-avatar {
+        width:34px; height:34px; border-radius:50%; flex-shrink:0;
+        background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff;
+        font-weight:800; font-size:.8rem; display:flex; align-items:center; justify-content:center;
+    }
+    .mc-item-name { font-weight:600; font-size:.88rem; line-height:1.2; }
+    .mc-item-user { font-size:.75rem; color:var(--bs-secondary-color,#6c757d); }
+    .mc-item .bi-check-circle-fill { margin-left:auto; color:#d97706; display:none; }
+    .mc-item.selected .bi-check-circle-fill { display:block; }
+    .mc-empty { padding:1.2rem; text-align:center; font-size:.85rem; color:var(--bs-secondary-color,#6c757d); display:none; }
+    .mc-hint { font-size:.76rem; color:var(--bs-secondary-color,#6c757d); margin-top:.5rem; display:flex; gap:6px; }
+
+    .mc-warn {
+        display:none; background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.25);
+        border-radius:10px; padding:.7rem 1rem; font-size:.82rem; color:#b45309; margin-top:.75rem;
+    }
+    .mc-warn a { color:#b45309; font-weight:700; }
+
+    .mc-submit {
+        width:100%; border:none; border-radius:12px; padding:.85rem; margin-top:1.5rem;
+        font-weight:800; font-size:.95rem; color:#fff;
+        background:linear-gradient(135deg,#f59e0b,#d97706); transition:all .25s;
+    }
+    .mc-submit:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 6px 18px rgba(245,158,11,.35); }
+    .mc-submit:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* Live preview */
+    .mc-preview-wrap { position:sticky; top:90px; }
+    .mc-preview-label { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--bs-secondary-color,#6c757d); margin-bottom:.6rem; display:flex; align-items:center; gap:6px; }
+    .mc-cert {
+        position:relative; aspect-ratio: 1.414 / 1; border-radius:14px; overflow:hidden;
+        background:#fffdf7; color:#1f2937; padding:7% 8%;
+        box-shadow:0 10px 30px rgba(0,0,0,.12);
+        display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    }
+    .mc-cert::before {
+        content:''; position:absolute; inset:10px; border:2px solid #f59e0b; border-radius:8px; pointer-events:none;
+    }
+    .mc-cert::after {
+        content:''; position:absolute; inset:16px; border:1px solid rgba(245,158,11,.4); border-radius:5px; pointer-events:none;
+    }
+    .mc-cert-badge { font-size:2rem; line-height:1; margin-bottom:.3rem; }
+    .mc-cert-title { font-family:Georgia,serif; font-weight:700; letter-spacing:.2em; font-size:clamp(.9rem,2.2vw,1.3rem); color:#b45309; }
+    .mc-cert-sub { font-size:.7rem; color:#6b7280; margin-top:.6rem; }
+    .mc-cert-name {
+        font-family:Georgia,serif; font-weight:700; font-size:clamp(1.1rem,3vw,1.7rem);
+        margin:.35rem 0 .2rem; padding:0 1rem .3rem; border-bottom:1px solid #e5e7eb; min-width:60%;
+        word-break:break-word;
+    }
+    .mc-cert-name.placeholder, .mc-cert-course.placeholder { color:#cbd5e1; background:none; opacity:1; }
+    .mc-cert-course { font-weight:700; font-size:clamp(.8rem,1.8vw,1rem); color:#374151; margin-top:.25rem; }
+    .mc-cert-foot {
+        position:absolute; left:8%; right:8%; bottom:8%;
+        display:flex; justify-content:space-between; font-size:.65rem; color:#6b7280;
+    }
+    .mc-cert-foot b { color:#1f2937; display:block; font-size:.72rem; }
+
+    .mc-checklist { margin-top:1rem; display:grid; gap:.4rem; }
+    .mc-check { display:flex; align-items:center; gap:8px; font-size:.83rem; color:var(--bs-secondary-color,#6c757d); }
+    .mc-check i { color:#d1d5db; }
+    .mc-check.ok { color:inherit; }
+    .mc-check.ok i { color:#10b981; }
+</style>
+
+<div class="mc-page">
+
+    <div class="mc-head">
+        <a href="{% url 'admin_certificates' %}" class="mc-back" title="Orqaga"><i class="bi bi-arrow-left"></i></a>
         <div>
-            <h4 style="font-weight:800;margin:0;">🎓 Sertifikat beriş</h4>
-            <small style="color:var(--bs-secondary-color,#6c757d);">Ism-familiya kiriting yoki öquvçini tanlang — sertifikat darhol tayyor böladi</small>
+            <h4>🎓 Sertifikat beriş</h4>
+            <small>Ism-familiya kiriting yoki öquvçini tanlang — sertifikat darhol tayyor böladi</small>
         </div>
     </div>
 
-    <div style="background:var(--card-bg,#fff);border:1px solid var(--border-color,#e5e7eb);border-radius:18px;padding:1.75rem;">
-        <form method="post" id="manualCertForm">
-            {% csrf_token %}
+    <div class="mc-grid">
+        <!-- ===== Forma ===== -->
+        <div class="mc-card">
+            <form method="post" id="manualCertForm" autocomplete="off">
+                {% csrf_token %}
+                <input type="hidden" name="student_id" id="studentId" value="">
 
-            <!-- Rejim tanlaş -->
-            <div style="display:flex;gap:8px;margin-bottom:1.25rem;">
-                <button type="button" id="modeManual" class="btn btn-sm btn-primary" style="flex:1;border-radius:10px;font-weight:700;">
-                    <i class="bi bi-pencil"></i> Ism kiritiş
-                </button>
-                <button type="button" id="modeStudent" class="btn btn-sm btn-outline-primary" style="flex:1;border-radius:10px;font-weight:700;">
-                    <i class="bi bi-person-check"></i> Öquvçini tanlaş
-                </button>
-            </div>
+                <!-- 1. Kimga -->
+                <div class="mc-section">
+                    <div class="mc-step"><span class="mc-step-num">1</span><span class="mc-step-title">Kimga beriladi?</span></div>
 
-            <!-- Qölda ism kiritiş -->
-            <div id="manualFields">
-                <div class="row g-3 mb-3">
-                    <div class="col-sm-6">
-                        <label class="form-label fw-bold" style="font-size:.85rem;">Ism</label>
-                        <input type="text" name="first_name" id="fnInput" class="form-control" placeholder="Masalan: Ozodbek" maxlength="75">
+                    <div class="mc-seg">
+                        <button type="button" id="modeManual" class="active"><i class="bi bi-pencil"></i> Ism kiritiş</button>
+                        <button type="button" id="modeStudent"><i class="bi bi-person-check"></i> Öquvçini tanlaş</button>
                     </div>
-                    <div class="col-sm-6">
-                        <label class="form-label fw-bold" style="font-size:.85rem;">Familiya</label>
-                        <input type="text" name="last_name" id="lnInput" class="form-control" placeholder="Masalan: Sattorov" maxlength="75">
+
+                    <div id="manualFields">
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label class="mc-label" for="fnInput">Ism</label>
+                                <input type="text" name="first_name" id="fnInput" class="form-control mc-input" placeholder="Masalan: Ozodbek" maxlength="75">
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="mc-label" for="lnInput">Familiya</label>
+                                <input type="text" name="last_name" id="lnInput" class="form-control mc-input" placeholder="Masalan: Sattorov" maxlength="75">
+                            </div>
+                        </div>
                     </div>
+
+                    <div id="studentFields" style="display:none;">
+                        <div class="mc-search">
+                            <i class="bi bi-search"></i>
+                            <input type="text" id="studentSearch" class="form-control mc-input" placeholder="Ism, familiya yoki username böyiça qidiring...">
+                        </div>
+                        <div class="mc-list" id="studentList">
+                            {% for s in students %}
+                            <div class="mc-item" data-id="{{ s.pk }}" data-name="{{ s.first_name }} {{ s.last_name }}" data-search="{{ s.first_name|lower }} {{ s.last_name|lower }} {{ s.username|lower }}">
+                                <div class="mc-avatar">{{ s.first_name|slice:":1"|upper }}{{ s.last_name|slice:":1"|upper }}</div>
+                                <div>
+                                    <div class="mc-item-name">{{ s.first_name }} {{ s.last_name }}</div>
+                                    <div class="mc-item-user">@{{ s.username }}</div>
+                                </div>
+                                <i class="bi bi-check-circle-fill"></i>
+                            </div>
+                            {% endfor %}
+                            <div class="mc-empty" id="studentEmpty" {% if not students %}style="display:block;"{% endif %}>
+                                <i class="bi bi-person-x"></i> Öquvçi topilmadi
+                            </div>
+                        </div>
+                        <div class="mc-hint"><i class="bi bi-info-circle"></i> Öquvçi tanlansa, sertifikat unga boğlanadi va xabar yuboriladi</div>
+                    </div>
+                </div>
+
+                <!-- 2. Kurs -->
+                <div class="mc-section">
+                    <div class="mc-step"><span class="mc-step-num">2</span><span class="mc-step-title">Kurs</span></div>
+                    <select name="profession_id" id="profSelect" class="form-select mc-input" required>
+                        <option value="">— Kursni tanlang —</option>
+                        {% for p in professions %}
+                        <option value="{{ p.obj.pk }}" data-name="{{ p.obj.name }}" data-series="{{ p.series_code }}" data-years="{{ p.validity_years }}">
+                            {{ p.obj.name }}{% if p.series_code %} — {{ p.series_code }} ({{ p.validity_years }} yil){% else %} — ⚠️ seriya sozlanmagan{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="mc-warn" id="seriesWarn">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        Bu kurs uçun seriya kodi sozlanmagan — avval
+                        <a href="{% url 'admin_certificates' %}">Sozlamalar</a> bölimida kiriting.
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn" class="mc-submit" disabled>
+                    <i class="bi bi-award"></i> Sertifikat yaratiş va yuklab oliş
+                </button>
+            </form>
+        </div>
+
+        <!-- ===== Jonli körinish ===== -->
+        <div class="mc-preview-wrap">
+            <div class="mc-preview-label"><i class="bi bi-eye"></i> Oldindan körinish</div>
+            <div class="mc-cert">
+                <div class="mc-cert-badge">🏆</div>
+                <div class="mc-cert-title">SERTIFIKAT</div>
+                <div class="mc-cert-sub">Ushbu sertifikat</div>
+                <div class="mc-cert-name placeholder" id="pvName">Ism Familiya</div>
+                <div class="mc-cert-sub" style="margin-top:.4rem;">quyidagi kursni muvaffaqiyatli tugatgani uçun berildi</div>
+                <div class="mc-cert-course placeholder" id="pvCourse">Kurs nomi</div>
+                <div class="mc-cert-foot">
+                    <div style="text-align:left;">Seriya<b id="pvSeries">—</b></div>
+                    <div style="text-align:center;">Sana<b id="pvDate"></b></div>
+                    <div style="text-align:right;">Amal qiladi<b id="pvValid">—</b></div>
                 </div>
             </div>
 
-            <!-- Öquvçini tanlaş -->
-            <div id="studentFields" style="display:none;" class="mb-3">
-                <label class="form-label fw-bold" style="font-size:.85rem;">Öquvçi</label>
-                <select name="student_id" id="studentSelect" class="form-select">
-                    <option value="">— Öquvçini tanlang —</option>
-                    {% for s in students %}
-                    <option value="{{ s.pk }}">{{ s.first_name }} {{ s.last_name }} (@{{ s.username }})</option>
-                    {% endfor %}
-                </select>
-                <small class="text-muted">Öquvçi tanlansa, sertifikat unga boğlanadi va xabar yuboriladi</small>
+            <div class="mc-card mc-checklist" style="padding:1rem 1.25rem;">
+                <div class="mc-check" id="ckName"><i class="bi bi-check-circle-fill"></i> Qabul qiluvçi kiritildi</div>
+                <div class="mc-check" id="ckCourse"><i class="bi bi-check-circle-fill"></i> Kurs tanlandi</div>
+                <div class="mc-check" id="ckSeries"><i class="bi bi-check-circle-fill"></i> Seriya kodi sozlangan</div>
             </div>
-
-            <!-- Kurs -->
-            <div class="mb-3">
-                <label class="form-label fw-bold" style="font-size:.85rem;">Kurs</label>
-                <select name="profession_id" id="profSelect" class="form-select" required>
-                    <option value="">— Kursni tanlang —</option>
-                    {% for p in professions %}
-                    <option value="{{ p.obj.pk }}" data-series="{{ p.series_code }}" data-years="{{ p.validity_years }}">
-                        {{ p.obj.name }}{% if p.series_code %} — {{ p.series_code }} ({{ p.validity_years }} yil){% else %} — ⚠️ seriya sozlanmagan{% endif %}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div id="seriesWarn" style="display:none;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:.7rem 1rem;font-size:.82rem;color:#b45309;margin-bottom:1rem;">
-                <i class="bi bi-exclamation-triangle"></i>
-                Bu kurs uçun seriya kodi sozlanmagan — avval
-                <a href="{% url 'admin_certificates' %}" style="color:#b45309;font-weight:700;">Sozlamalar</a> bölimida kiriting.
-            </div>
-
-            <button type="submit" id="submitBtn" class="btn btn-primary w-100" style="border-radius:12px;padding:.7rem;font-weight:800;">
-                <i class="bi bi-award"></i> Sertifikat yaratiş va yuklab oliş
-            </button>
-        </form>
+        </div>
     </div>
 </div>
 
 <script>
 (function(){
-    var modeManual = document.getElementById('modeManual');
-    var modeStudent = document.getElementById('modeStudent');
-    var manualFields = document.getElementById('manualFields');
-    var studentFields = document.getElementById('studentFields');
-    var fn = document.getElementById('fnInput');
-    var ln = document.getElementById('lnInput');
-    var sel = document.getElementById('studentSelect');
-    var prof = document.getElementById('profSelect');
-    var warn = document.getElementById('seriesWarn');
-    var btn = document.getElementById('submitBtn');
+    var $ = function(id){ return document.getElementById(id); };
+    var modeManual = $('modeManual'), modeStudent = $('modeStudent');
+    var manualFields = $('manualFields'), studentFields = $('studentFields');
+    var fn = $('fnInput'), ln = $('lnInput');
+    var studentId = $('studentId'), search = $('studentSearch'), empty = $('studentEmpty');
+    var items = Array.prototype.slice.call(document.querySelectorAll('#studentList .mc-item'));
+    var prof = $('profSelect'), warn = $('seriesWarn'), btn = $('submitBtn');
+    var pvName = $('pvName'), pvCourse = $('pvCourse'), pvSeries = $('pvSeries'), pvValid = $('pvValid');
+    var BTN_HTML = btn.innerHTML;
+    var manual = true, selectedName = '';
 
-    function setMode(manual){
-        manualFields.style.display = manual ? '' : 'none';
-        studentFields.style.display = manual ? 'none' : '';
-        modeManual.className = 'btn btn-sm ' + (manual ? 'btn-primary' : 'btn-outline-primary');
-        modeStudent.className = 'btn btn-sm ' + (manual ? 'btn-outline-primary' : 'btn-primary');
-        modeManual.style.flex = modeStudent.style.flex = '1';
-        modeManual.style.borderRadius = modeStudent.style.borderRadius = '10px';
-        if(manual){ sel.value = ''; } else { fn.value = ''; ln.value = ''; }
+    var now = new Date();
+    function fmt(d){ return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear(); }
+    $('pvDate').textContent = fmt(now);
+
+    function recipientName(){
+        return manual ? (fn.value.trim() + ' ' + ln.value.trim()).trim() : selectedName;
     }
+
+    function refresh(){
+        var name = recipientName();
+        pvName.textContent = name || 'Ism Familiya';
+        pvName.classList.toggle('placeholder', !name);
+
+        var opt = prof.options[prof.selectedIndex];
+        var hasCourse = !!prof.value;
+        var series = hasCourse ? (opt.dataset.series || '') : '';
+        var years = hasCourse ? parseInt(opt.dataset.years || '0', 10) : 0;
+        pvCourse.textContent = hasCourse ? opt.dataset.name : 'Kurs nomi';
+        pvCourse.classList.toggle('placeholder', !hasCourse);
+        pvSeries.textContent = series ? series + '-XXXX' : '—';
+        if (hasCourse && years) {
+            var until = new Date(now); until.setFullYear(until.getFullYear() + years);
+            pvValid.textContent = fmt(until);
+        } else { pvValid.textContent = '—'; }
+
+        warn.style.display = (hasCourse && !series) ? 'block' : 'none';
+        $('ckName').classList.toggle('ok', !!name);
+        $('ckCourse').classList.toggle('ok', hasCourse);
+        $('ckSeries').classList.toggle('ok', !!series);
+        btn.disabled = !(name && hasCourse && series);
+    }
+
+    function setMode(m){
+        manual = m;
+        manualFields.style.display = m ? '' : 'none';
+        studentFields.style.display = m ? 'none' : '';
+        modeManual.classList.toggle('active', m);
+        modeStudent.classList.toggle('active', !m);
+        if (m) { selectStudent(null); } else { fn.value = ''; ln.value = ''; search.focus(); }
+        refresh();
+    }
+
+    function selectStudent(el){
+        items.forEach(function(i){ i.classList.remove('selected'); });
+        if (el) { el.classList.add('selected'); studentId.value = el.dataset.id; selectedName = el.dataset.name.trim(); }
+        else { studentId.value = ''; selectedName = ''; }
+        refresh();
+    }
+
     modeManual.onclick = function(){ setMode(true); };
     modeStudent.onclick = function(){ setMode(false); };
+    fn.oninput = ln.oninput = refresh;
+    prof.onchange = refresh;
+    items.forEach(function(el){ el.onclick = function(){ selectStudent(el); }; });
 
-    prof.onchange = function(){
-        var opt = prof.options[prof.selectedIndex];
-        var hasSeries = opt && opt.dataset.series;
-        warn.style.display = (prof.value && !hasSeries) ? '' : 'none';
-        btn.disabled = !!(prof.value && !hasSeries);
+    search.oninput = function(){
+        var q = search.value.trim().toLowerCase(), shown = 0;
+        items.forEach(function(el){
+            var hit = !q || el.dataset.search.indexOf(q) !== -1;
+            el.style.display = hit ? '' : 'none';
+            if (hit) shown++;
+        });
+        empty.style.display = shown ? 'none' : 'block';
     };
 
-    document.getElementById('manualCertForm').onsubmit = function(){
+    $('manualCertForm').onsubmit = function(e){
+        if (btn.disabled) { e.preventDefault(); return; }
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Yaratilmoqda...';
-        setTimeout(function(){ btn.disabled = false; btn.innerHTML = '<i class="bi bi-award"></i> Sertifikat yaratiş va yuklab oliş'; }, 6000);
+        setTimeout(function(){ btn.innerHTML = BTN_HTML; refresh(); }, 6000);
     };
+
+    refresh();
 })();
 </script>
 {% endblock %}
