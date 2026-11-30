@@ -138,3 +138,6 @@ desktop.ini
 # Local-only security audit (contains internal findings, never commit)
 /SECURITY_AUDIT.md
 *.tmp.py
+
+# Uchinchi tomon hujjatlari (tarqatish huquqi yo'q)
+docs/inPAY API v2*
