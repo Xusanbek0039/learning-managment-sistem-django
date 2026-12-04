@@ -1,5 +1,5 @@
 {% extends 'accounts/admin/base_admin.html' %}
-{% load custom_filters %}
+{% load custom_filters static %}
 
 {% block title %}Onlayn tölov nazorati | Admin{% endblock %}
 {% block page_title %}Onlayn tölov nazorati{% endblock %}
@@ -67,6 +67,26 @@
     color: #dc2626;
     border: 1px solid rgba(239, 68, 68, 0.3);
 }
+
+/* Tölov provayderlari (yoqiş/öçiriş) */
+.tz-gw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem; margin-bottom: 1.4rem; }
+.tz-gw-card { background: var(--card-bg); border: 1px solid var(--border-color); border-left: 4px solid #22c55e; border-radius: 16px; padding: 1.1rem 1.2rem; }
+.tz-gw-card.off { border-left-color: #ef4444; }
+.tz-gw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.tz-gw-name { font-weight: 800; font-size: 1.1rem; color: var(--text-color); }
+.tz-gw-state { font-size: .82rem; font-weight: 600; color: #16a34a; margin-top: 2px; }
+.tz-gw-card.off .tz-gw-state { color: #dc2626; }
+.tz-gw-methods { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .9rem; }
+.tz-gw-card.off .tz-gw-methods { opacity: .45; filter: grayscale(1); }
+.tz-gw-method { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .65rem; border-radius: 10px; border: 1px solid var(--border-color); font-size: .8rem; font-weight: 600; color: var(--text-color); }
+.tz-gw-method img { height: 18px; max-width: 44px; object-fit: contain; border-radius: 4px; background: #fff; padding: 2px; }
+.tz-switch { position: relative; width: 54px; height: 30px; border-radius: 999px; border: none; background: #cbd5e1; cursor: pointer; transition: background .2s; flex-shrink: 0; }
+.tz-switch .knob { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: left .2s; }
+.tz-switch.is-on { background: #22c55e; }
+.tz-switch.is-on .knob { left: 27px; }
+[data-bs-theme="dark"] .tz-switch { background: #475569; }
+[data-bs-theme="dark"] .tz-switch.is-on { background: #22c55e; }
+@media (max-width: 768px) { .tz-gw-grid { grid-template-columns: 1fr; } }
 
 /* KPI Metrik kartalari */
 .tz-stats-grid {
@@ -444,12 +464,48 @@
                     <i class="bi bi-exclamation-triangle-fill"></i> API kalitlari yoki Webhook töliq emas
                 </span>
             {% endif %}
-            {% for name, ready in gateway_status %}
-                <span class="tz-badge-pill {% if ready %}active{% else %}warning{% endif %}">
-                    <i class="bi {% if ready %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %}"></i> {{ name }}: {% if ready %}işlayapti{% else %}sozlanmagan{% endif %}
-                </span>
-            {% endfor %}
         </div>
+    </div>
+
+    <!-- 1b. Tölov provayderlari: yoqiş / öçiriş -->
+    <div class="tz-gw-grid">
+        {% for gw in gateways %}
+        <div class="tz-gw-card {% if gw.enabled and gw.configured %}on{% else %}off{% endif %}">
+            <div class="tz-gw-head">
+                <div>
+                    <div class="tz-gw-name">{{ gw.name }}</div>
+                    <div class="tz-gw-state">
+                        {% if not gw.configured %}
+                            <i class="bi bi-exclamation-triangle-fill"></i> API kalitlari sozlanmagan
+                        {% elif gw.enabled %}
+                            <i class="bi bi-check-circle-fill"></i> Yoqilgan — tölov qabul qilinmoqda
+                        {% else %}
+                            <i class="bi bi-pause-circle-fill"></i> Öçirilgan — bu orqali tölov qilib bölmaydi
+                        {% endif %}
+                    </div>
+                </div>
+                {% if can_toggle_gateways %}
+                <form method="POST" action="{% url 'admin_toggle_payment_gateway' %}"
+                      onsubmit="return confirm('{% if gw.enabled %}{{ gw.name }} öçirilsinmi? U orqali barça sahifalarda tölov qiliş yopiladi.{% else %}{{ gw.name }} yoqilsinmi?{% endif %}')">
+                    {% csrf_token %}
+                    <input type="hidden" name="gateway" value="{{ gw.code }}">
+                    <input type="hidden" name="enabled" value="{% if gw.enabled %}0{% else %}1{% endif %}">
+                    <button type="submit" class="tz-switch {% if gw.enabled %}is-on{% endif %}" role="switch" aria-checked="{% if gw.enabled %}true{% else %}false{% endif %}" title="{% if gw.enabled %}Öçiriş{% else %}Yoqiş{% endif %}">
+                        <span class="knob"></span>
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            <div class="tz-gw-methods">
+                {% for code, label, g, logo, icon in gw.methods %}
+                <span class="tz-gw-method">
+                    {% if logo %}<img src="{% static 'img/payments/'|add:logo %}" alt="" loading="lazy">{% else %}<i class="bi {{ icon }}"></i>{% endif %}
+                    {{ label }}
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
     </div>
 
     <!-- 2. KPI Statistik metrikalar -->

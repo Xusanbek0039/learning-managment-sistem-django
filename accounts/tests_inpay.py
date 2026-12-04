@@ -155,8 +155,8 @@ class GatewayRoutingTests(TestCase):
     def test_uzum_listed_with_tezcheck_only(self):
         # Uzum Bank Tezcheck orqali: inPAY öçiq bölsa ham tugma körinadi
         methods = available_methods()
-        self.assertEqual([m['code'] for m in methods], ['card', 'click', 'payme', 'uzum'])
-        uzum = methods[-1]
+        self.assertEqual([m['code'] for m in methods], ['card', 'click', 'payme', 'uzum', 'xazna'])
+        uzum = methods[3]
         self.assertEqual((uzum['label'], uzum['gateway'], uzum['logo']), ('Uzum Bank', 'tezcheck', 'uzum.svg'))
 
     @override_settings(TEZCHECK_API_TOKEN='')

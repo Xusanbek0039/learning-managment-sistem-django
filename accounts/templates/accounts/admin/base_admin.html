@@ -531,11 +531,6 @@
                 <span>Sörovlar</span>
                 {% if admin_pending_enrollments %}<span class="sidebar-badge">{{ admin_pending_enrollments }}</span>{% endif %}
             </a>
-            <a href="{% url 'admin_unenroll_requests' %}" class="nav-link {% if request.resolver_match.url_name == 'admin_unenroll_requests' %}active{% endif %}" data-title="Çiqiş sörovlari">
-                <div class="nav-icon-wrap"><i class="bi bi-box-arrow-right"></i></div>
-                <span>Çiqiş sörovlari</span>
-                {% if admin_pending_unenrollments %}<span class="sidebar-badge" style="background:#ef4444;">{{ admin_pending_unenrollments }}</span>{% endif %}
-            </a>
             <a href="{% url 'teacher:admin_actions' %}" class="nav-link {% if request.resolver_match.url_name == 'admin_actions' %}active{% endif %}" data-title="Öqituvçi amallari">
                 <div class="nav-icon-wrap"><i class="bi bi-journal-text"></i></div>
                 <span>Öqituvçi amallari</span>

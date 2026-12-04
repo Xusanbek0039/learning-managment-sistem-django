@@ -1,7 +1,7 @@
 """Payment buttons and the provider each one opens.
 
-Tezcheck is the main provider: Karta, Click, Payme and Uzum Bank open Tezcheck and are
-listed first; the remaining buttons open inPAY. Checkout code
+Tezcheck is the main provider: Karta, Click, Payme, Uzum Bank and Xazna open Tezcheck and
+are listed first; the remaining buttons open inPAY. Checkout code
 calls ``create_bill``/``fetch_bill`` here, which dispatch on ``order.gateway``.
 """
 from django.conf import settings
@@ -18,6 +18,7 @@ PAYMENT_METHODS = [
     ('click', 'Click', TEZCHECK, 'click.svg', ''),
     ('payme', 'Payme', TEZCHECK, 'payme.png', ''),
     ('uzum', 'Uzum Bank', TEZCHECK, 'uzum.svg', ''),
+    ('xazna', 'Xazna', TEZCHECK, 'xazna.png', ''),
     ('paynet', 'Paynet', INPAY, 'paynet.svg', ''),
     ('alif', 'Alif', INPAY, 'alif.png', ''),
     ('anorbank', 'AnorBank', INPAY, 'anorbank.png', ''),
@@ -32,6 +33,7 @@ METHOD_STYLE = {
     'click': ('#0095ff', 'Click ilovasi'),
     'payme': ('#00b7c2', 'Payme ilovasi'),
     'uzum': ('#7000ff', 'Uzum Bank ilovasi'),
+    'xazna': ('#2e7d57', 'Xazna ilovasi'),
     'paynet': ('#16a34a', 'Paynet ilovasi'),
     'alif': ('#10b981', 'Alif mobi'),
     'anorbank': ('#d61f45', 'Anor ilovasi'),
@@ -44,11 +46,28 @@ class PaymentMethodError(TezCheckError):
     """Unknown or currently disabled payment button."""
 
 
-def gateway_ready(gateway):
+def gateway_configured(gateway):
+    """API kalitlari .env da bormi (admin kalitidan qat'i nazar)."""
     if gateway == INPAY:
         return inpay.configured() and bool(settings.INPAY_WEBHOOK_SECRET)
     return bool(settings.TEZCHECK_API_TOKEN and settings.TEZCHECK_CASH_DESK_CODE
                 and settings.TEZCHECK_WEBHOOK_SECRET)
+
+
+def gateway_enabled(gateway):
+    """Admin "Online tölovlar" sahifasida provayderni yoqib qöyganmi."""
+    from django.db import DatabaseError
+    from .models import PaymentGatewaySettings
+    try:
+        return PaymentGatewaySettings.enabled_map().get(gateway, True)
+    except DatabaseError:
+        # Migratsiya hali qöllanmagan bölsa — avvalgidek yoqilgan deb hisoblaymiz.
+        return True
+
+
+def gateway_ready(gateway):
+    """Yangi tölov boşlaş mumkinmi: kalitlar sozlangan VA admin yoqib qöygan."""
+    return gateway_configured(gateway) and gateway_enabled(gateway)
 
 
 def any_gateway_ready():
@@ -69,7 +88,10 @@ def selected_method(request):
     """
     method = (request.POST.get('payment_method') or '').strip()
     if not method:
-        return '', TEZCHECK
+        for gateway in (TEZCHECK, INPAY):
+            if gateway_ready(gateway):
+                return '', gateway
+        raise PaymentMethodError('Online tölov hozirça vaqtinça öçirilgan. Keyinroq urinib köring.')
     gateway = METHOD_GATEWAY.get(method)
     if gateway is None:
         raise PaymentMethodError('Noma\u2019lum tölov usuli. Sahifani yangilab, qayta tanlang.')

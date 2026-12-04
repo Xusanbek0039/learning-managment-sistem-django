@@ -3855,6 +3855,11 @@ def enroll_course(request, pk):
         })
 
     # Pullik kurs - sörov yuboriş
+    from .models import RequestSpamBlock
+    if RequestSpamBlock.is_blocked(request.user):
+        messages.error(request, "Siz kurs sörovlarini yuboriş imkoniyatidan vaqtinça çeklangansiz. Savollar bölsa, administratorga murojaat qiling.")
+        return redirect('profession_detail', pk=pk)
+
     existing_request = CourseEnrollmentRequest.objects.filter(user=request.user, profession=profession).first()
     
     if existing_request:
@@ -3902,6 +3907,11 @@ def unenroll_course(request, pk):
         messages.error(request, f"'{profession.name}' majburiy kurs — undan çiqiş mumkin emas!")
         return redirect('profession_detail', pk=pk)
     
+    from .models import RequestSpamBlock
+    if RequestSpamBlock.is_blocked(request.user):
+        messages.error(request, "Siz kurs sörovlarini yuboriş imkoniyatidan vaqtinça çeklangansiz. Savollar bölsa, administratorga murojaat qiling.")
+        return redirect('profession_detail', pk=pk)
+
     # Allaqaçon kutilayotgan sörov bormi?
     existing = CourseUnenrollRequest.objects.filter(user=request.user, profession=profession, status='pending').first()
     if existing:
@@ -14029,72 +14039,97 @@ def generate_report_pdf(report):
 
 @login_required
 def admin_enrollment_requests(request):
-    """Admin: Kursga yoziliş sörovlarini köriş"""
+    """Admin: Kursga kiriş / çiqiş sörovlari va spam bloklar — bitta sahifada"""
     if not request.user.is_admin:
         messages.error(request, "Sizda bu sahifaga kiriş huquqi yöq!")
         return redirect('home')
-    
+
+    from django.core.paginator import Paginator
+    from django.db.models import Count
+    from .models import RequestSpamBlock
+
+    tab = request.GET.get('tab', 'enroll')
+    if tab not in ('enroll', 'unenroll', 'spam'):
+        tab = 'enroll'
     status_filter = request.GET.get('status', 'pending')
-    profession_filter = request.GET.get('profession')
-    search = request.GET.get('q')
-    
-    tab = request.GET.get('tab', 'enroll')  # 'enroll' yoki 'unenroll'
-    
-    requests_qs = CourseEnrollmentRequest.objects.select_related('user', 'profession')
-    
-    if status_filter:
-        requests_qs = requests_qs.filter(status=status_filter)
-    
-    if profession_filter:
-        requests_qs = requests_qs.filter(profession_id=profession_filter)
-    
+    if status_filter not in ('', 'pending', 'approved', 'rejected'):
+        status_filter = 'pending'
+    profession_filter = request.GET.get('profession') or ''
+    search = (request.GET.get('q') or '').strip()
+
+    user_q = Q()
     if search:
-        requests_qs = requests_qs.filter(
+        user_q = (
             Q(user__first_name__icontains=search) |
             Q(user__last_name__icontains=search) |
+            Q(user__username__icontains=search) |
             Q(user__phone__icontains=search)
         )
-    
-    # Kursdan çiqiş sörovlari
-    unenroll_qs = CourseUnenrollRequest.objects.select_related('user', 'profession')
-    if status_filter:
-        unenroll_qs = unenroll_qs.filter(status=status_filter)
-    if profession_filter:
-        unenroll_qs = unenroll_qs.filter(profession_id=profession_filter)
-    if search:
-        unenroll_qs = unenroll_qs.filter(
-            Q(user__first_name__icontains=search) |
-            Q(user__last_name__icontains=search) |
-            Q(user__phone__icontains=search)
+
+    blocked_ids = set(RequestSpamBlock.objects.values_list('user_id', flat=True))
+
+    page_obj = None
+    if tab == 'spam':
+        qs = RequestSpamBlock.objects.select_related('user', 'blocked_by')
+        if search:
+            qs = qs.filter(user_q)
+        page_obj = Paginator(qs, 20).get_page(request.GET.get('page'))
+    else:
+        model = CourseEnrollmentRequest if tab == 'enroll' else CourseUnenrollRequest
+        qs = model.objects.select_related('user', 'profession', 'reviewed_by').prefetch_related('profession__teachers')
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        if profession_filter.isdigit():
+            qs = qs.filter(profession_id=profession_filter)
+        if search:
+            qs = qs.filter(user_q)
+        page_obj = Paginator(qs, 20).get_page(request.GET.get('page'))
+        items = list(page_obj.object_list)
+
+        # Har bir öquvçi nechta sörov yuborgan (spamni aniqlaş uçun)
+        user_ids = {r.user_id for r in items}
+        totals = dict(
+            model.objects.filter(user_id__in=user_ids)
+            .values('user_id').annotate(n=Count('id')).values_list('user_id', 'n')
         )
-    
-    professions = Profession.objects.all()
-    pending_count = CourseEnrollmentRequest.objects.filter(status='pending').count()
-    approved_count = CourseEnrollmentRequest.objects.filter(status='approved').count()
-    rejected_count = CourseEnrollmentRequest.objects.filter(status='rejected').count()
-    
-    unenroll_pending = CourseUnenrollRequest.objects.filter(status='pending').count()
-    unenroll_approved = CourseUnenrollRequest.objects.filter(status='approved').count()
-    unenroll_rejected = CourseUnenrollRequest.objects.filter(status='rejected').count()
-    
-    from .study_groups import attach_group_options
+        for r in items:
+            r.user_request_total = totals.get(r.user_id, 1)
+            r.is_spam_blocked = r.user_id in blocked_ids
+
+        if tab == 'enroll':
+            from .study_groups import attach_group_options
+            items = attach_group_options(items, request.user)
+        page_obj.object_list = items
+
+    def _counts(model):
+        rows = dict(model.objects.values('status').annotate(n=Count('id')).values_list('status', 'n'))
+        return {s: rows.get(s, 0) for s in ('pending', 'approved', 'rejected')}
+
+    enroll_counts = _counts(CourseEnrollmentRequest)
+    unenroll_counts = _counts(CourseUnenrollRequest)
 
     context = {
-        'enrollment_requests': attach_group_options(list(requests_qs), request.user),
-        'unenroll_requests': unenroll_qs,
-        'professions': professions,
+        'tab': tab,
+        'page_obj': page_obj,
+        'professions': Profession.objects.order_by('name'),
         'status_filter': status_filter,
         'profession_filter': profession_filter,
         'search': search,
-        'tab': tab,
-        'pending_count': pending_count,
-        'approved_count': approved_count,
-        'rejected_count': rejected_count,
-        'unenroll_pending': unenroll_pending,
-        'unenroll_approved': unenroll_approved,
-        'unenroll_rejected': unenroll_rejected,
+        'enroll_counts': enroll_counts,
+        'unenroll_counts': unenroll_counts,
+        'counts': enroll_counts if tab == 'enroll' else unenroll_counts,
+        'spam_count': len(blocked_ids),
     }
     return render(request, 'accounts/admin/enrollment_requests.html', context)
+
+
+def _requests_redirect(request, default_tab):
+    """Amaldan keyin foydalanuvçini avvalgi tab/filtrga qaytariş."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+    nxt = request.POST.get('next') or ''
+    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        return redirect(nxt)
+    return redirect(f"{reverse('admin_enrollment_requests')}?tab={default_tab}")
 
 
 @login_required
@@ -14103,9 +14138,9 @@ def approve_enrollment_request(request, pk):
     if not request.user.is_admin:
         messages.error(request, "Sizda bu sahifaga kiriş huquqi yöq!")
         return redirect('home')
-    
+
     enrollment_request = get_object_or_404(CourseEnrollmentRequest, pk=pk)
-    
+
     if request.method == 'POST':
         from .course_membership import approve_enrollment
         from .study_groups import resolve_group
@@ -14116,8 +14151,8 @@ def approve_enrollment_request(request, pk):
             messages.success(request, f"{enrollment_request.user.full_name} - {enrollment_request.profession.name} kursiga qabul qilindi va «{group.name}» guruhiga qöşildi!")
         else:
             messages.info(request, "Bu sörov allaqaçon körib çiqilgan.")
-    
-    return redirect('admin_enrollment_requests')
+
+    return _requests_redirect(request, 'enroll')
 
 
 @login_required
@@ -14126,9 +14161,9 @@ def reject_enrollment_request(request, pk):
     if not request.user.is_admin:
         messages.error(request, "Sizda bu sahifaga kiriş huquqi yöq!")
         return redirect('home')
-    
+
     enrollment_request = get_object_or_404(CourseEnrollmentRequest, pk=pk)
-    
+
     if request.method == 'POST':
         from .course_membership import reject_enrollment
         admin_message = request.POST.get('admin_message', '').strip()
@@ -14136,35 +14171,14 @@ def reject_enrollment_request(request, pk):
             messages.warning(request, f"{enrollment_request.user.full_name} - {enrollment_request.profession.name} sörovi rad etildi!")
         else:
             messages.info(request, "Bu sörov allaqaçon körib çiqilgan.")
-    
-    return redirect('admin_enrollment_requests')
+
+    return _requests_redirect(request, 'enroll')
 
 
 @login_required
 def admin_unenroll_requests(request):
-    """Admin: Kursdan çiqiş sörovlari"""
-    if not request.user.is_admin:
-        messages.error(request, "Sizda bu sahifaga kiriş huquqi yöq!")
-        return redirect('home')
-
-    status_filter = request.GET.get('status', 'pending')
-    requests_qs = CourseUnenrollRequest.objects.select_related('user', 'profession')
-
-    if status_filter:
-        requests_qs = requests_qs.filter(status=status_filter)
-
-    pending_count = CourseUnenrollRequest.objects.filter(status='pending').count()
-    approved_count = CourseUnenrollRequest.objects.filter(status='approved').count()
-    rejected_count = CourseUnenrollRequest.objects.filter(status='rejected').count()
-
-    context = {
-        'unenroll_requests': requests_qs,
-        'status_filter': status_filter,
-        'pending_count': pending_count,
-        'approved_count': approved_count,
-        'rejected_count': rejected_count,
-    }
-    return render(request, 'accounts/admin/unenroll_requests.html', context)
+    """Eski "Çiqiş sörovlari" sahifasi — endi Sörovlar sahifasining tabi."""
+    return redirect(f"{reverse('admin_enrollment_requests')}?tab=unenroll")
 
 
 @login_required
@@ -14184,7 +14198,7 @@ def approve_unenroll_request(request, pk):
             coin_msg = f" ({total_coins_earned} coin ayirildi)" if total_coins_earned > 0 else ""
             messages.success(request, f"{unenroll_req.user.full_name} - {unenroll_req.profession.name} kursidan çiqarildi!{coin_msg}")
 
-    return redirect('admin_unenroll_requests')
+    return _requests_redirect(request, 'unenroll')
 
 
 @login_required
@@ -14203,7 +14217,55 @@ def reject_unenroll_request(request, pk):
         else:
             messages.info(request, "Bu sörov allaqaçon körib çiqilgan.")
 
-    return redirect('admin_unenroll_requests')
+    return _requests_redirect(request, 'unenroll')
+
+
+@login_required
+def admin_request_spam_block(request, user_id):
+    """Admin: Öquvçini spam deb belgilaş — kutilayotgan sörovlari rad etiladi,
+    yangi kiriş/çiqiş sörovi yuborolmaydi."""
+    if not request.user.is_admin:
+        return redirect('home')
+    if request.method != 'POST':
+        return _requests_redirect(request, 'spam')
+
+    from .course_membership import reject_enrollment, reject_unenroll
+    from .models import RequestSpamBlock
+
+    student = get_object_or_404(CustomUser, pk=user_id)
+    reason = (request.POST.get('reason') or '').strip()[:255]
+    _, created = RequestSpamBlock.objects.get_or_create(
+        user=student, defaults={'reason': reason, 'blocked_by': request.user},
+    )
+
+    rejected = 0
+    if request.POST.get('reject_pending') == '1':
+        msg = "Sörovlar spam sifatida belgilandi."
+        for req in CourseEnrollmentRequest.objects.filter(user=student, status='pending').select_related('profession'):
+            rejected += bool(reject_enrollment(req, request.user, msg))
+        for req in CourseUnenrollRequest.objects.filter(user=student, status='pending').select_related('profession'):
+            rejected += bool(reject_unenroll(req, request.user, msg))
+
+    if created:
+        extra = f" {rejected} ta kutilayotgan sörovi rad etildi." if rejected else ""
+        messages.warning(request, f"{student.full_name} spamga qöşildi — endi kurs sörovi yuborolmaydi.{extra}")
+    else:
+        messages.info(request, f"{student.full_name} allaqaçon spamda.")
+    return _requests_redirect(request, 'spam')
+
+
+@login_required
+def admin_request_spam_unblock(request, user_id):
+    """Admin: Öquvçini spamdan çiqariş."""
+    if not request.user.is_admin:
+        return redirect('home')
+    if request.method == 'POST':
+        from .models import RequestSpamBlock
+        student = get_object_or_404(CustomUser, pk=user_id)
+        deleted, _ = RequestSpamBlock.objects.filter(user=student).delete()
+        if deleted:
+            messages.success(request, f"{student.full_name} spamdan çiqarildi — yana sörov yuborişi mumkin.")
+    return _requests_redirect(request, 'spam')
 
 
 def password_reset_request_view(request):

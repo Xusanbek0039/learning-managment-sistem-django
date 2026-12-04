@@ -701,6 +701,34 @@ class CourseUnenrollRequest(models.Model):
         return f"{self.user.full_name} - {self.profession.name} ({self.get_status_display()})"
 
 
+class RequestSpamBlock(models.Model):
+    """Spam qilgan öquvçi — kursga kiriş/çiqiş sörovi yuborolmaydi.
+
+    Admin "Spam" deb belgilaydi; blokdan çiqariş = yozuvni öçiriş.
+    """
+    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name='request_spam_block')
+    reason = models.CharField(max_length=255, blank=True, verbose_name="Sabab")
+    blocked_by = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Sörov spam bloki"
+        verbose_name_plural = "Sörov spam bloklari"
+
+    def __str__(self):
+        return f"{self.user.full_name} (spam)"
+
+    @classmethod
+    def is_blocked(cls, user):
+        from django.db import DatabaseError
+        try:
+            return cls.objects.filter(user=user).exists()
+        except DatabaseError:
+            # Migratsiya hali qöllanmagan bölsa — yoziliş oqimini buzmaymiz.
+            return False
+
+
 def daily_limit_active(user, profession):
     """Şu öquvçi uçun kunlik çeklov kuçdami.
 
@@ -4260,3 +4288,44 @@ class NewYearDraw(models.Model):
 
     def __str__(self):
         return f"{self.year}: {self.winners} ğolib"
+
+
+class PaymentGatewaySettings(models.Model):
+    """Online tölov provayderlarini admin tomonidan yoqiş/öçiriş (bitta yozuv).
+
+    Öçirilgan provayder orqali yangi tölov boşlanmaydi va uning tugmalari
+    hamma joyda (oylik tölov, kurs, imtihon, market, ota-ona portali) yaşiriladi.
+    Allaqaçon tölangan hisoblar uçun webhook işlayveradi.
+    """
+    CACHE_KEY = 'payment_gateway_settings_v1'
+
+    tezcheck_enabled = models.BooleanField(default=True, verbose_name="Tezcheck yoqilgan")
+    inpay_enabled = models.BooleanField(default=True, verbose_name="inPAY yoqilgan")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        verbose_name = "Tölov provayderlari sozlamasi"
+        verbose_name_plural = "Tölov provayderlari sozlamasi"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+        from django.core.cache import cache
+        cache.delete(self.CACHE_KEY)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @classmethod
+    def enabled_map(cls):
+        """{'tezcheck': bool, 'inpay': bool} — qisqa keş bilan (har sahifada çaqiriladi)."""
+        from django.core.cache import cache
+        data = cache.get(cls.CACHE_KEY)
+        if data is None:
+            row = cls.objects.filter(pk=1).values('tezcheck_enabled', 'inpay_enabled').first() or {}
+            data = {'tezcheck': row.get('tezcheck_enabled', True), 'inpay': row.get('inpay_enabled', True)}
+            cache.set(cls.CACHE_KEY, data, 30)
+        return data

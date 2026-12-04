@@ -3,1154 +3,369 @@
 {% block title %}Sörovlar - Admin Panel{% endblock %}
 
 {% block extra_css %}
-<style>.egs-select{min-width:210px;max-width:280px}.egs-none{font-size:.78rem;font-weight:600;color:#dc2626}</style>
 <style>
-    /* ===== Stat Summary Cards ===== */
-    .enroll-stats {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-bottom: 24px;
+    .egs-select{min-width:200px;max-width:280px}
+    .egs-none{font-size:.78rem;font-weight:600;color:#dc2626}
+
+    /* ===== Tabs ===== */
+    .rq-tabs{display:flex;gap:6px;background:var(--bg-color,#f0f2f5);border-radius:14px;padding:5px;margin-bottom:18px;overflow-x:auto}
+    .rq-tab{flex:1;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:10px;font-weight:600;font-size:.9rem;color:#6c757d;text-decoration:none;transition:all .2s}
+    .rq-tab:hover{color:var(--text-color);background:rgba(0,0,0,.04)}
+    .rq-tab.active{background:var(--card-bg,#fff);color:var(--text-color);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+    [data-bs-theme="dark"] .rq-tab.active{box-shadow:0 2px 10px rgba(0,0,0,.3)}
+    .rq-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:11px;font-size:.72rem;font-weight:700;color:#fff;background:#94a3b8}
+    .rq-count.warn{background:#f59e0b}.rq-count.danger{background:#ef4444}.rq-count.dark{background:#475569}
+
+    /* ===== Toolbar ===== */
+    .rq-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .rq-status{display:flex;flex-wrap:wrap;gap:6px}
+    .rq-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-color);font-size:.84rem;font-weight:600;text-decoration:none;transition:all .15s}
+    .rq-chip:hover{border-color:var(--primary-blue);color:var(--primary-blue)}
+    .rq-chip.active{background:var(--primary-blue,#2563eb);border-color:var(--primary-blue,#2563eb);color:#fff}
+    .rq-chip .n{opacity:.75;font-weight:700}
+    .rq-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .rq-filters .form-select,.rq-filters .form-control{border-radius:10px;font-size:.88rem;height:38px}
+    .rq-filters .form-select{min-width:170px}
+    .rq-search{position:relative}
+    .rq-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8}
+    .rq-search .form-control{padding-left:34px;min-width:230px}
+
+    /* ===== Request card ===== */
+    .rq-list{display:flex;flex-direction:column;gap:10px}
+    .rq-card{display:grid;grid-template-columns:minmax(220px,1.2fr) minmax(200px,1.5fr) auto;gap:16px;align-items:center;background:var(--card-bg);border:1px solid var(--border-color);border-left:4px solid #94a3b8;border-radius:14px;padding:14px 16px;transition:box-shadow .2s}
+    .rq-card:hover{box-shadow:0 6px 20px rgba(0,0,0,.06)}
+    .rq-card.s-pending{border-left-color:#f59e0b}
+    .rq-card.s-approved{border-left-color:#10b981}
+    .rq-card.s-rejected{border-left-color:#ef4444}
+    .rq-card.is-spam{background:repeating-linear-gradient(135deg,transparent 0 12px,rgba(239,68,68,.035) 12px 24px),var(--card-bg)}
+
+    .rq-user{display:flex;align-items:center;gap:12px;min-width:0}
+    .rq-ava{width:46px;height:46px;border-radius:12px;object-fit:cover;flex-shrink:0}
+    .rq-ava-init{width:46px;height:46px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:700;font-size:.85rem}
+    .rq-name{font-weight:700;font-size:.95rem;color:var(--text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rq-sub{font-size:.78rem;color:#6c757d;display:flex;flex-wrap:wrap;gap:4px 10px}
+    .rq-sub a{color:inherit;text-decoration:none}
+    .rq-flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+    .rq-flag{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:.7rem;font-weight:700}
+    .rq-flag.many{background:rgba(245,158,11,.14);color:#b45309}
+    .rq-flag.spam{background:rgba(239,68,68,.14);color:#dc2626}
+    [data-bs-theme="dark"] .rq-flag.many{color:#fbbf24}
+    [data-bs-theme="dark"] .rq-flag.spam{color:#f87171}
+
+    .rq-body{min-width:0}
+    .rq-course{display:inline-block;padding:4px 10px;border-radius:8px;font-size:.8rem;font-weight:700;background:rgba(13,110,253,.1);color:var(--primary-blue)}
+    [data-bs-theme="dark"] .rq-course{background:rgba(13,110,253,.2);color:#60a5fa}
+    .rq-meta{font-size:.76rem;color:#6c757d;margin-top:5px;display:flex;flex-wrap:wrap;gap:4px 12px}
+    .rq-reason{margin-top:6px;font-size:.84rem;color:var(--text-color);background:var(--bg-color);border-radius:8px;padding:6px 10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+    .rq-reason.open{-webkit-line-clamp:unset}
+    .rq-reason .lbl{font-weight:700;color:#6c757d;font-size:.72rem;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}
+    .rq-answer{margin-top:6px;font-size:.8rem;color:#6c757d}
+
+    .rq-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+    .rq-actions form.approve{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+    .rq-btns{display:flex;gap:6px}
+    .rq-actions .btn{border-radius:10px;font-weight:600;font-size:.82rem;padding:7px 14px;white-space:nowrap}
+    .rq-actions .btn-spam{color:#6b7280;border:1px solid var(--border-color);background:transparent}
+    .rq-actions .btn-spam:hover{color:#dc2626;border-color:#dc2626;background:rgba(239,68,68,.06)}
+    .rq-status-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:8px;font-weight:700;font-size:.78rem}
+    .rq-status-badge.approved{background:rgba(16,185,129,.12);color:#059669}
+    .rq-status-badge.rejected{background:rgba(239,68,68,.12);color:#dc2626}
+    .rq-status-badge.pending{background:rgba(245,158,11,.12);color:#d97706}
+    .rq-reviewer{font-size:.74rem;color:#6c757d;text-align:right}
+
+    /* ===== Empty ===== */
+    .rq-empty{text-align:center;padding:56px 20px;background:var(--card-bg);border:1px dashed var(--border-color);border-radius:16px}
+    .rq-empty .ic{width:76px;height:76px;border-radius:50%;background:var(--bg-color);display:inline-flex;align-items:center;justify-content:center;font-size:2rem;color:#94a3b8;margin-bottom:12px}
+    .rq-empty h5{font-weight:700;margin-bottom:4px}
+    .rq-empty p{color:#6c757d;font-size:.9rem;margin:0}
+
+    .rq-hint{font-size:.82rem;color:#6c757d;background:var(--card-bg);border:1px solid var(--border-color);border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;gap:8px;align-items:flex-start}
+
+    .rq-modal .modal-content{border-radius:16px;border:none}
+    .rq-modal .who{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--bg-color);margin-bottom:14px}
+
+    @media (max-width: 992px){
+        .rq-card{grid-template-columns:1fr;gap:12px}
+        .rq-actions{align-items:stretch}
+        .rq-actions form.approve{justify-content:stretch}
+        .rq-actions form.approve .egs-select{flex:1;max-width:none}
+        .rq-btns{width:100%}
+        .rq-btns>*{flex:1}
+        .rq-reviewer{text-align:left}
+        .rq-toolbar{flex-direction:column;align-items:stretch}
+        .rq-filters>*{flex:1}
+        .rq-search .form-control{min-width:0;width:100%}
     }
-
-    .enroll-stat-card {
-        background: var(--card-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 14px;
-        padding: 20px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        transition: all 0.3s ease;
-    }
-
-    .enroll-stat-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
-    }
-
-    .enroll-stat-icon {
-        width: 50px;
-        height: 50px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.3rem;
-        flex-shrink: 0;
-    }
-
-    .enroll-stat-icon.pending {
-        background: linear-gradient(135deg, #f59e0b, #d97706);
-        color: #fff;
-    }
-
-    .enroll-stat-icon.approved {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: #fff;
-    }
-
-    .enroll-stat-icon.rejected {
-        background: linear-gradient(135deg, #ef4444, #dc2626);
-        color: #fff;
-    }
-
-    .enroll-stat-number {
-        font-size: 1.6rem;
-        font-weight: 700;
-        color: var(--text-color);
-        line-height: 1;
-    }
-
-    .enroll-stat-label {
-        font-size: 0.8rem;
-        color: #6c757d;
-        margin-top: 2px;
-    }
-
-    /* ===== Filter Card ===== */
-    .filter-card {
-        background: var(--card-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-
-    .filter-card .filter-title {
-        font-weight: 600;
-        font-size: 0.85rem;
-        color: #6c757d;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 14px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .filter-toggle-btn {
-        display: none;
-        width: 100%;
-        padding: 12px 16px;
-        background: var(--card-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 12px;
-        color: var(--text-color);
-        font-weight: 600;
-        font-size: 0.9rem;
-        cursor: pointer;
-        margin-bottom: 12px;
-        transition: all 0.2s ease;
-    }
-
-    .filter-toggle-btn:hover {
-        border-color: var(--primary-blue);
-        color: var(--primary-blue);
-    }
-
-    .filter-toggle-btn i {
-        transition: transform 0.3s ease;
-    }
-
-    .filter-toggle-btn.active i {
-        transform: rotate(180deg);
-    }
-
-    /* ===== Mobile Cards (hidden on desktop) ===== */
-    .mobile-cards {
-        display: none;
-    }
-
-    .enroll-mobile-card {
-        background: var(--card-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 14px;
-        padding: 16px;
-        margin-bottom: 12px;
-        transition: all 0.2s ease;
-    }
-
-    .enroll-mobile-card:hover {
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
-    }
-
-    .enroll-mobile-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 12px;
-    }
-
-    .enroll-mobile-user {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex: 1;
-        min-width: 0;
-    }
-
-    .enroll-mobile-avatar {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        object-fit: cover;
-        flex-shrink: 0;
-    }
-
-    .enroll-mobile-avatar-placeholder {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #2563eb, #7c3aed);
-        color: #fff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-size: 0.85rem;
-        flex-shrink: 0;
-    }
-
-    .enroll-mobile-name {
-        font-weight: 600;
-        font-size: 0.95rem;
-        color: var(--text-color);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .enroll-mobile-username {
-        font-size: 0.8rem;
-        color: #6c757d;
-    }
-
-    .enroll-mobile-details {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        padding: 10px 0;
-        border-top: 1px solid var(--border-color);
-        border-bottom: 1px solid var(--border-color);
-        margin-bottom: 12px;
-    }
-
-    .enroll-mobile-detail {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    .enroll-mobile-detail-label {
-        font-size: 0.7rem;
-        color: #6c757d;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-        font-weight: 600;
-    }
-
-    .enroll-mobile-detail-value {
-        font-size: 0.85rem;
-        color: var(--text-color);
-        font-weight: 500;
-    }
-
-    .enroll-mobile-actions {
-        display: flex;
-        gap: 8px;
-    }
-
-    .enroll-mobile-actions .btn {
-        flex: 1;
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 0.85rem;
-        padding: 8px 12px;
-    }
-
-    /* ===== Empty State ===== */
-    .enroll-empty {
-        text-align: center;
-        padding: 60px 20px;
-    }
-
-    .enroll-empty-icon {
-        width: 80px;
-        height: 80px;
-        border-radius: 50%;
-        background: var(--bg-color);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 2rem;
-        color: #6c757d;
-        margin-bottom: 16px;
-    }
-
-    .enroll-empty h4 {
-        font-weight: 600;
-        color: var(--text-color);
-        margin-bottom: 6px;
-    }
-
-    .enroll-empty p {
-        color: #6c757d;
-        font-size: 0.9rem;
-    }
-
-    /* ===== Responsive ===== */
-    @media (max-width: 768px) {
-        .enroll-stats {
-            grid-template-columns: 1fr;
-            gap: 10px;
-        }
-
-        .enroll-stat-card {
-            padding: 14px 16px;
-        }
-
-        .enroll-stat-icon {
-            width: 42px;
-            height: 42px;
-            font-size: 1.1rem;
-        }
-
-        .enroll-stat-number {
-            font-size: 1.3rem;
-        }
-
-        .filter-toggle-btn {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .filter-card {
-            display: none;
-        }
-
-        .filter-card.show {
-            display: block;
-            animation: filterSlideDown 0.3s ease;
-        }
-
-        @keyframes filterSlideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Hide table, show cards */
-        .desktop-table {
-            display: none !important;
-        }
-
-        .mobile-cards {
-            display: block;
-        }
-
-        .top-bar .page-title {
-            font-size: 1.15rem;
-        }
-    }
-
-    @media (min-width: 769px) and (max-width: 992px) {
-        .enroll-stats {
-            grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
-        }
-
-        .enroll-stat-card {
-            padding: 16px;
-        }
-    }
-
-    /* ===== Table Enhancements ===== */
-    .enrollment-table .user-cell {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .enrollment-table .user-avatar-img {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        object-fit: cover;
-    }
-
-    .enrollment-table .user-avatar-init {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #2563eb, #7c3aed);
-        color: #fff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-size: 0.8rem;
-        flex-shrink: 0;
-    }
-
-    .enrollment-table .user-name {
-        font-weight: 600;
-        font-size: 0.9rem;
-        color: var(--text-color);
-    }
-
-    .enrollment-table .user-sub {
-        font-size: 0.78rem;
-        color: #6c757d;
-    }
-
-    .enrollment-table .btn-group .btn {
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 0.8rem;
-        padding: 6px 14px;
-    }
-
-    .enrollment-table .btn-group .btn:first-child {
-        border-top-right-radius: 0;
-        border-bottom-right-radius: 0;
-    }
-
-    .enrollment-table .btn-group .btn:last-child {
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
-    }
-
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 5px 12px;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 0.78rem;
-    }
-
-    .status-badge.pending {
-        background: rgba(245, 158, 11, 0.12);
-        color: #d97706;
-    }
-
-    .status-badge.approved {
-        background: rgba(16, 185, 129, 0.12);
-        color: #059669;
-    }
-
-    .status-badge.rejected {
-        background: rgba(239, 68, 68, 0.12);
-        color: #dc2626;
-    }
-
-    [data-bs-theme="dark"] .status-badge.pending {
-        background: rgba(245, 158, 11, 0.18);
-        color: #fbbf24;
-    }
-
-    [data-bs-theme="dark"] .status-badge.approved {
-        background: rgba(16, 185, 129, 0.18);
-        color: #34d399;
-    }
-
-    [data-bs-theme="dark"] .status-badge.rejected {
-        background: rgba(239, 68, 68, 0.18);
-        color: #f87171;
-    }
-
-    .profession-badge {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 8px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        background: rgba(13, 110, 253, 0.1);
-        color: var(--primary-blue);
-    }
-
-    [data-bs-theme="dark"] .profession-badge {
-        background: rgba(13, 110, 253, 0.2);
-        color: #60a5fa;
-    }
-
-    /* ===== Tab Navigation ===== */
-    .enroll-tabs {
-        display: flex;
-        gap: 4px;
-        margin-bottom: 20px;
-        background: var(--bg-color, #f0f2f5);
-        border-radius: 12px;
-        padding: 4px;
-    }
-    .enroll-tab {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 10px 16px;
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 0.88rem;
-        color: #6c757d;
-        text-decoration: none;
-        transition: all 0.2s;
-        border: none;
-        background: transparent;
-        cursor: pointer;
-    }
-    .enroll-tab:hover { color: var(--text-color); background: rgba(0,0,0,0.04); }
-    .enroll-tab.active { background: var(--card-bg, #fff); color: var(--text-color); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-    [data-bs-theme="dark"] .enroll-tab.active { box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
-    .enroll-tab .tab-badge {
-        display: inline-flex; align-items: center; justify-content: center;
-        min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px;
-        font-size: 0.7rem; font-weight: 700; color: #fff;
-    }
-    .enroll-tab .tab-badge.bg-warning { background: #f59e0b !important; }
-    .enroll-tab .tab-badge.bg-danger { background: #ef4444 !important; }
-
-    .reason-text {
-        font-size: 0.82rem;
-        color: #6c757d;
-        max-width: 200px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    @media (max-width: 576px){
+        .rq-tab{min-width:0;padding:9px 6px;gap:5px;font-size:.8rem}
+        .rq-tab>i{display:none}
+        .rq-count{min-width:19px;height:19px;padding:0 5px;font-size:.68rem}
     }
 </style>
 {% endblock %}
 
 {% block admin_content %}
+{% with next_url=request.get_full_path %}
 <div class="top-bar">
     <h1 class="page-title">
-        <i class="bi bi-person-plus me-2"></i>Sörovlar
-        {% if pending_count > 0 or unenroll_pending > 0 %}
-        <span class="badge bg-danger ms-2">{{ pending_count|add:unenroll_pending }}</span>
-        {% endif %}
+        <i class="bi bi-inboxes me-2"></i>Sörovlar
+        {% with total=enroll_counts.pending|add:unenroll_counts.pending %}{% if total %}<span class="badge bg-danger ms-2">{{ total }}</span>{% endif %}{% endwith %}
     </h1>
 </div>
 
 <!-- Tabs -->
-<div class="enroll-tabs">
-    <a href="?tab=enroll{% if status_filter %}&status={{ status_filter }}{% endif %}" class="enroll-tab {% if tab == 'enroll' %}active{% endif %}">
-        <i class="bi bi-person-plus"></i> Yoziliş sörovlari
-        {% if pending_count > 0 %}<span class="tab-badge bg-warning">{{ pending_count }}</span>{% endif %}
+<nav class="rq-tabs">
+    <a href="?tab=enroll" class="rq-tab {% if tab == 'enroll' %}active{% endif %}">
+        <i class="bi bi-box-arrow-in-right"></i> Kursga kiriş
+        <span class="rq-count {% if enroll_counts.pending %}warn{% endif %}">{{ enroll_counts.pending }}</span>
     </a>
-    <a href="?tab=unenroll{% if status_filter %}&status={{ status_filter }}{% endif %}" class="enroll-tab {% if tab == 'unenroll' %}active{% endif %}">
-        <i class="bi bi-box-arrow-right"></i> Çiqiş sörovlari
-        {% if unenroll_pending > 0 %}<span class="tab-badge bg-danger">{{ unenroll_pending }}</span>{% endif %}
+    <a href="?tab=unenroll" class="rq-tab {% if tab == 'unenroll' %}active{% endif %}">
+        <i class="bi bi-box-arrow-right"></i> Kursdan çiqiş
+        <span class="rq-count {% if unenroll_counts.pending %}danger{% endif %}">{{ unenroll_counts.pending }}</span>
     </a>
+    <a href="?tab=spam" class="rq-tab {% if tab == 'spam' %}active{% endif %}">
+        <i class="bi bi-shield-slash"></i> Spam
+        <span class="rq-count {% if spam_count %}dark{% endif %}">{{ spam_count }}</span>
+    </a>
+</nav>
+
+{% if tab == 'spam' %}
+<!-- ============ SPAM ============ -->
+<div class="rq-hint">
+    <i class="bi bi-info-circle mt-1"></i>
+    <div>Bu yerdagi öquvçilar kursga kiriş va kursdan çiqiş sörovlarini yuborolmaydi. «Spamdan çiqariş» tugmasi bilan çeklovni olib taşlaşingiz mumkin.</div>
 </div>
 
-{% if tab == 'enroll' %}
-<!-- ============ YOZILIŞ SÖROVLARI ============ -->
-
-<!-- Stats Summary -->
-<div class="enroll-stats">
-    <div class="enroll-stat-card">
-        <div class="enroll-stat-icon pending">
-            <i class="bi bi-clock-history"></i>
-        </div>
-        <div>
-            <div class="enroll-stat-number">{{ pending_count|default:"0" }}</div>
-            <div class="enroll-stat-label">Kutilmoqda</div>
-        </div>
-    </div>
-    <div class="enroll-stat-card">
-        <div class="enroll-stat-icon approved">
-            <i class="bi bi-check-circle"></i>
-        </div>
-        <div>
-            <div class="enroll-stat-number">{{ approved_count|default:"0" }}</div>
-            <div class="enroll-stat-label">Qabul qilingan</div>
-        </div>
-    </div>
-    <div class="enroll-stat-card">
-        <div class="enroll-stat-icon rejected">
-            <i class="bi bi-x-circle"></i>
-        </div>
-        <div>
-            <div class="enroll-stat-number">{{ rejected_count|default:"0" }}</div>
-            <div class="enroll-stat-label">Rad etilgan</div>
-        </div>
-    </div>
-</div>
-
-<!-- Mobile Filter Toggle -->
-<button class="filter-toggle-btn" id="filterToggle" type="button">
-    <span><i class="bi bi-funnel me-2"></i>Filtrlaş</span>
-    <i class="bi bi-chevron-down"></i>
-</button>
-
-<!-- Filters -->
-<div class="filter-card" id="filterCard">
-    <div class="filter-title">
-        <i class="bi bi-funnel"></i> Filtrlaş
-    </div>
-    <form method="GET">
-        <input type="hidden" name="tab" value="{{ tab }}">
-        <div class="row g-3">
-            <div class="col-md-3 col-6">
-                <label class="form-label small fw-semibold">Holat</label>
-                <select name="status" class="form-select">
-                    <option value="">Barçasi</option>
-                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Kutilmoqda</option>
-                    <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Qabul qilingan</option>
-                    <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rad etilgan</option>
-                </select>
-            </div>
-            <div class="col-md-3 col-6">
-                <label class="form-label small fw-semibold">Kurs</label>
-                <select name="profession" class="form-select">
-                    <option value="">Barça kurslar</option>
-                    {% for prof in professions %}
-                    <option value="{{ prof.pk }}" {% if profession_filter == prof.pk|stringformat:"s" %}selected{% endif %}>{{ prof.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-4 col-12">
-                <label class="form-label small fw-semibold">Qidiruv</label>
-                <input type="text" name="q" class="form-control" placeholder="Ism, familiya, telefon..." value="{{ search|default:'' }}">
-            </div>
-            <div class="col-md-2 col-12 d-flex align-items-end">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-search me-1"></i>Qidiriş
-                </button>
-            </div>
+<div class="rq-toolbar">
+    <div></div>
+    <form method="GET" class="rq-filters">
+        <input type="hidden" name="tab" value="spam">
+        <div class="rq-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="q" class="form-control" placeholder="Ism, username, telefon..." value="{{ search }}">
         </div>
     </form>
 </div>
 
-<!-- Desktop Table -->
-<div class="card desktop-table">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0 enrollment-table">
-                <thead>
-                    <tr>
-                        <th>Öquvçi</th>
-                        <th>Telefon</th>
-                        <th>Kurs</th>
-                        <th>Sana</th>
-                        <th>Holat</th>
-                        <th class="text-center">Amallar</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for req in enrollment_requests %}
-                    <tr>
-                        <td>
-                            <div class="user-cell">
-                                {% if req.user.photo %}
-                                <img src="{{ req.user.photo.url }}" alt="" class="user-avatar-img">
-                                {% else %}
-                                <div class="user-avatar-init">
-                                    {{ req.user.get_initials }}
-                                </div>
-                                {% endif %}
-                                <div>
-                                    <div class="user-name">{{ req.user.full_name }}</div>
-                                    <div class="user-sub">{{ req.user.username }}</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td>{{ req.user.phone }}</td>
-                        <td>
-                            <span class="profession-badge">{{ req.profession.name }}</span>
-                            {% with ts=req.profession.teachers.all %}{% if ts %}<div class="small text-muted mt-1"><i class="bi bi-person-workspace"></i> {% for t in ts %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endwith %}
-                        </td>
-                        <td>
-                            <span class="text-nowrap">{{ req.created_at|date:"d.m.Y" }}</span>
-                            <br>
-                            <small class="text-muted">{{ req.created_at|date:"H:i" }}</small>
-                        </td>
-                        <td>
-                            {% if req.status == 'pending' %}
-                            <span class="status-badge pending">
-                                <i class="bi bi-clock"></i> Kutilmoqda
-                            </span>
-                            {% elif req.status == 'approved' %}
-                            <span class="status-badge approved">
-                                <i class="bi bi-check-circle"></i> Qabul qilingan
-                            </span>
-                            {% else %}
-                            <span class="status-badge rejected">
-                                <i class="bi bi-x-circle"></i> Rad etilgan
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td class="text-center">
-                            {% if req.status == 'pending' %}
-                            <div class="btn-group">
-                                <form method="POST" action="{% url 'approve_enrollment_request' req.pk %}" class="d-inline-flex gap-1 align-items-center">
-                                    {% csrf_token %}
-                                    {% url 'admin_study_group_create' as create_url %}{% include 'partials/_enroll_group_select.html' with show_teacher=True %}
-                                    <button type="submit" class="btn btn-success btn-sm" title="Qabul qiliş" {% if not req.group_options %}disabled{% endif %}>
-                                        <i class="bi bi-check-lg"></i> Qabul
-                                    </button>
-                                </form>
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectModal{{ req.pk }}" title="Rad etiş">
-                                    <i class="bi bi-x-lg"></i> Rad
-                                </button>
-                            </div>
-
-                            <!-- Reject Modal -->
-                            <div class="modal fade" id="rejectModal{{ req.pk }}" tabindex="-1">
-                                <div class="modal-dialog modal-dialog-centered">
-                                    <div class="modal-content" style="border-radius: 16px; border: none;">
-                                        <form method="POST" action="{% url 'reject_enrollment_request' req.pk %}">
-                                            {% csrf_token %}
-                                            <div class="modal-header border-0 pb-0">
-                                                <h5 class="modal-title fw-bold">
-                                                    <i class="bi bi-x-circle text-danger me-2"></i>Sörovni rad etiş
-                                                </h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <div class="modal-body text-start">
-                                                <div class="d-flex align-items-center gap-3 p-3 rounded-3 mb-3" style="background: var(--bg-color);">
-                                                    {% if req.user.photo %}
-                                                    <img src="{{ req.user.photo.url }}" alt="" class="rounded-3" style="width: 44px; height: 44px; object-fit: cover;">
-                                                    {% else %}
-                                                    <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; font-weight: 700; font-size: 0.85rem;">
-                                                        {{ req.user.get_initials }}
-                                                    </div>
-                                                    {% endif %}
-                                                    <div>
-                                                        <div class="fw-semibold">{{ req.user.full_name }}</div>
-                                                        <span class="profession-badge">{{ req.profession.name }}</span>
-                            {% with ts=req.profession.teachers.all %}{% if ts %}<div class="small text-muted mt-1"><i class="bi bi-person-workspace"></i> {% for t in ts %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endwith %}
-                                                    </div>
-                                                </div>
-                                                <div class="mb-3">
-                                                    <label class="form-label fw-semibold">Rad etiş sababi (ixtiyoriy)</label>
-                                                    <textarea name="admin_message" class="form-control" rows="3" placeholder="Sababni kiriting..."></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="modal-footer border-0 pt-0">
-                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius: 10px;">Bekor qiliş</button>
-                                                <button type="submit" class="btn btn-danger" style="border-radius: 10px;">
-                                                    <i class="bi bi-x-circle me-1"></i>Rad etiş
-                                                </button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-                            {% else %}
-                            <span class="text-muted small">
-                                {% if req.reviewed_by %}
-                                {{ req.reviewed_by.full_name }} ({{ req.reviewed_by.get_role_display }})
-                                {% endif %}
-                            </span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="6">
-                            <div class="enroll-empty">
-                                <div class="enroll-empty-icon">
-                                    <i class="bi bi-inbox"></i>
-                                </div>
-                                <h4>Sörovlar yöq</h4>
-                                <p>Hozirça kursga yoziliş sörovlari mavjud emas</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<div class="rq-list">
+    {% for b in page_obj %}
+    <div class="rq-card is-spam s-rejected">
+        <div class="rq-user">
+            {% if b.user.photo %}<img src="{{ b.user.photo.url }}" alt="" class="rq-ava">{% else %}<div class="rq-ava-init">{{ b.user.get_initials }}</div>{% endif %}
+            <div style="min-width:0">
+                <div class="rq-name">{{ b.user.full_name }}</div>
+                <div class="rq-sub"><span>@{{ b.user.username }}</span>{% if b.user.phone %}<a href="tel:{{ b.user.phone }}"><i class="bi bi-telephone"></i> {{ b.user.phone }}</a>{% endif %}</div>
+            </div>
         </div>
-    </div>
-
-    {% with page_obj=enrollment_requests %}{% include 'accounts/admin/includes/pagination.html' %}{% endwith %}
-</div>
-
-<!-- Mobile Cards -->
-<div class="mobile-cards">
-    {% for req in enrollment_requests %}
-    <div class="enroll-mobile-card">
-        <div class="enroll-mobile-header">
-            <div class="enroll-mobile-user">
-                {% if req.user.photo %}
-                <img src="{{ req.user.photo.url }}" alt="" class="enroll-mobile-avatar">
-                {% else %}
-                <div class="enroll-mobile-avatar-placeholder">
-                    {{ req.user.get_initials }}
-                </div>
-                {% endif %}
-                <div style="min-width: 0;">
-                    <div class="enroll-mobile-name">{{ req.user.full_name }}</div>
-                    <div class="enroll-mobile-username">@{{ req.user.username }}</div>
-                </div>
+        <div class="rq-body">
+            <span class="rq-flag spam"><i class="bi bi-shield-slash"></i> Spam</span>
+            <div class="rq-meta">
+                <span><i class="bi bi-calendar3"></i> {{ b.created_at|date:"d.m.Y H:i" }}</span>
+                {% if b.blocked_by %}<span><i class="bi bi-person-check"></i> {{ b.blocked_by.full_name }}</span>{% endif %}
             </div>
-            {% if req.status == 'pending' %}
-            <span class="status-badge pending">
-                <i class="bi bi-clock"></i> Kutilmoqda
-            </span>
-            {% elif req.status == 'approved' %}
-            <span class="status-badge approved">
-                <i class="bi bi-check-circle"></i> Qabul
-            </span>
-            {% else %}
-            <span class="status-badge rejected">
-                <i class="bi bi-x-circle"></i> Rad
-            </span>
-            {% endif %}
+            {% if b.reason %}<div class="rq-reason"><span class="lbl">Sabab</span>{{ b.reason }}</div>{% endif %}
         </div>
-
-        <div class="enroll-mobile-details">
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Kurs</span>
-                <span class="enroll-mobile-detail-value">{{ req.profession.name }}</span>
-            </div>
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Sana</span>
-                <span class="enroll-mobile-detail-value">{{ req.created_at|date:"d.m.Y H:i" }}</span>
-            </div>
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Telefon</span>
-                <span class="enroll-mobile-detail-value">{{ req.user.phone|default:"—" }}</span>
-            </div>
-            {% if req.reviewed_by %}
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Körib çiqdi</span>
-                <span class="enroll-mobile-detail-value">{{ req.reviewed_by.full_name }} ({{ req.reviewed_by.get_role_display }})</span>
-            </div>
-            {% endif %}
-        </div>
-
-        {% if req.status == 'pending' %}
-        <div class="enroll-mobile-actions">
-            <form method="POST" action="{% url 'approve_enrollment_request' req.pk %}" class="flex-fill d-grid gap-1">
+        <div class="rq-actions">
+            <form method="POST" action="{% url 'admin_request_spam_unblock' b.user_id %}">
                 {% csrf_token %}
-                {% url 'admin_study_group_create' as create_url %}{% include 'partials/_enroll_group_select.html' with show_teacher=True %}
-                <button type="submit" class="btn btn-success w-100" {% if not req.group_options %}disabled{% endif %}>
-                    <i class="bi bi-check-lg me-1"></i>Qabul
-                </button>
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <button type="submit" class="btn btn-outline-success"><i class="bi bi-unlock me-1"></i>Spamdan çiqariş</button>
             </form>
-            <button type="button" class="btn btn-danger flex-fill" data-bs-toggle="modal" data-bs-target="#rejectModal{{ req.pk }}">
-                <i class="bi bi-x-lg me-1"></i>Rad etiş
-            </button>
         </div>
-        {% endif %}
     </div>
     {% empty %}
-    <div class="enroll-empty">
-        <div class="enroll-empty-icon">
-            <i class="bi bi-inbox"></i>
-        </div>
-        <h4>Sörovlar yöq</h4>
-        <p>Hozirça kursga yoziliş sörovlari mavjud emas</p>
+    <div class="rq-empty">
+        <div class="ic"><i class="bi bi-shield-check"></i></div>
+        <h5>Spam röyxati böş</h5>
+        <p>Hozirça heç kim spam deb belgilanmagan</p>
     </div>
     {% endfor %}
-
-    {% with page_obj=enrollment_requests %}{% include 'accounts/admin/includes/pagination.html' %}{% endwith %}
 </div>
 
 {% else %}
-<!-- ============ ÇIQIŞ SÖROVLARI ============ -->
-
-<!-- Stats Summary -->
-<div class="enroll-stats">
-    <div class="enroll-stat-card">
-        <div class="enroll-stat-icon pending">
-            <i class="bi bi-clock-history"></i>
-        </div>
-        <div>
-            <div class="enroll-stat-number">{{ unenroll_pending|default:"0" }}</div>
-            <div class="enroll-stat-label">Kutilmoqda</div>
-        </div>
+<!-- ============ KIRIŞ / ÇIQIŞ SÖROVLARI ============ -->
+<div class="rq-toolbar">
+    <div class="rq-status">
+        <a href="?tab={{ tab }}&status=pending{% if profession_filter %}&profession={{ profession_filter }}{% endif %}{% if search %}&q={{ search|urlencode }}{% endif %}" class="rq-chip {% if status_filter == 'pending' %}active{% endif %}"><i class="bi bi-clock"></i> Kutilmoqda <span class="n">{{ counts.pending }}</span></a>
+        <a href="?tab={{ tab }}&status=approved{% if profession_filter %}&profession={{ profession_filter }}{% endif %}{% if search %}&q={{ search|urlencode }}{% endif %}" class="rq-chip {% if status_filter == 'approved' %}active{% endif %}"><i class="bi bi-check-circle"></i> {% if tab == 'enroll' %}Qabul qilingan{% else %}Tasdiqlangan{% endif %} <span class="n">{{ counts.approved }}</span></a>
+        <a href="?tab={{ tab }}&status=rejected{% if profession_filter %}&profession={{ profession_filter }}{% endif %}{% if search %}&q={{ search|urlencode }}{% endif %}" class="rq-chip {% if status_filter == 'rejected' %}active{% endif %}"><i class="bi bi-x-circle"></i> Rad etilgan <span class="n">{{ counts.rejected }}</span></a>
+        <a href="?tab={{ tab }}&status={% if profession_filter %}&profession={{ profession_filter }}{% endif %}{% if search %}&q={{ search|urlencode }}{% endif %}" class="rq-chip {% if not status_filter %}active{% endif %}"><i class="bi bi-list-ul"></i> Barçasi</a>
     </div>
-    <div class="enroll-stat-card">
-        <div class="enroll-stat-icon approved">
-            <i class="bi bi-check-circle"></i>
-        </div>
-        <div>
-            <div class="enroll-stat-number">{{ unenroll_approved|default:"0" }}</div>
-            <div class="enroll-stat-label">Tasdiqlangan</div>
-        </div>
-    </div>
-    <div class="enroll-stat-card">
-        <div class="enroll-stat-icon rejected">
-            <i class="bi bi-x-circle"></i>
-        </div>
-        <div>
-            <div class="enroll-stat-number">{{ unenroll_rejected|default:"0" }}</div>
-            <div class="enroll-stat-label">Rad etilgan</div>
-        </div>
-    </div>
-</div>
-
-<!-- Mobile Filter Toggle -->
-<button class="filter-toggle-btn" id="filterToggleUnenroll" type="button">
-    <span><i class="bi bi-funnel me-2"></i>Filtrlaş</span>
-    <i class="bi bi-chevron-down"></i>
-</button>
-
-<!-- Filters -->
-<div class="filter-card" id="filterCardUnenroll">
-    <div class="filter-title">
-        <i class="bi bi-funnel"></i> Filtrlaş
-    </div>
-    <form method="GET">
-        <input type="hidden" name="tab" value="unenroll">
-        <div class="row g-3">
-            <div class="col-md-3 col-6">
-                <label class="form-label small fw-semibold">Holat</label>
-                <select name="status" class="form-select">
-                    <option value="">Barçasi</option>
-                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Kutilmoqda</option>
-                    <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Tasdiqlangan</option>
-                    <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rad etilgan</option>
-                </select>
-            </div>
-            <div class="col-md-3 col-6">
-                <label class="form-label small fw-semibold">Kurs</label>
-                <select name="profession" class="form-select">
-                    <option value="">Barça kurslar</option>
-                    {% for prof in professions %}
-                    <option value="{{ prof.pk }}" {% if profession_filter == prof.pk|stringformat:"s" %}selected{% endif %}>{{ prof.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-4 col-12">
-                <label class="form-label small fw-semibold">Qidiruv</label>
-                <input type="text" name="q" class="form-control" placeholder="Ism, familiya, telefon..." value="{{ search|default:'' }}">
-            </div>
-            <div class="col-md-2 col-12 d-flex align-items-end">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-search me-1"></i>Qidiriş
-                </button>
-            </div>
+    <form method="GET" class="rq-filters" id="rqFilterForm">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input type="hidden" name="status" value="{{ status_filter }}">
+        <select name="profession" class="form-select" onchange="this.form.submit()" aria-label="Kurs">
+            <option value="">Barça kurslar</option>
+            {% for prof in professions %}
+            <option value="{{ prof.pk }}" {% if profession_filter == prof.pk|stringformat:"s" %}selected{% endif %}>{{ prof.name }}</option>
+            {% endfor %}
+        </select>
+        <div class="rq-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="q" class="form-control" placeholder="Ism, username, telefon..." value="{{ search }}">
         </div>
     </form>
 </div>
 
-<!-- Desktop Table -->
-<div class="card desktop-table">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0 enrollment-table">
-                <thead>
-                    <tr>
-                        <th>Öquvçi</th>
-                        <th>Telefon</th>
-                        <th>Kurs</th>
-                        <th>Sabab</th>
-                        <th>Sana</th>
-                        <th>Holat</th>
-                        <th class="text-center">Amallar</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for req in unenroll_requests %}
-                    <tr>
-                        <td>
-                            <div class="user-cell">
-                                {% if req.user.photo %}
-                                <img src="{{ req.user.photo.url }}" alt="" class="user-avatar-img">
-                                {% else %}
-                                <div class="user-avatar-init">
-                                    {{ req.user.get_initials }}
-                                </div>
-                                {% endif %}
-                                <div>
-                                    <div class="user-name">{{ req.user.full_name }}</div>
-                                    <div class="user-sub">{{ req.user.username }}</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td>{{ req.user.phone }}</td>
-                        <td>
-                            <span class="profession-badge">{{ req.profession.name }}</span>
-                            {% with ts=req.profession.teachers.all %}{% if ts %}<div class="small text-muted mt-1"><i class="bi bi-person-workspace"></i> {% for t in ts %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endwith %}
-                        </td>
-                        <td>
-                            <span class="reason-text" title="{{ req.reason }}">{{ req.reason|truncatewords:8 }}</span>
-                        </td>
-                        <td>
-                            <span class="text-nowrap">{{ req.created_at|date:"d.m.Y" }}</span>
-                            <br>
-                            <small class="text-muted">{{ req.created_at|date:"H:i" }}</small>
-                        </td>
-                        <td>
-                            {% if req.status == 'pending' %}
-                            <span class="status-badge pending">
-                                <i class="bi bi-clock"></i> Kutilmoqda
-                            </span>
-                            {% elif req.status == 'approved' %}
-                            <span class="status-badge approved">
-                                <i class="bi bi-check-circle"></i> Tasdiqlangan
-                            </span>
-                            {% else %}
-                            <span class="status-badge rejected">
-                                <i class="bi bi-x-circle"></i> Rad etilgan
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td class="text-center">
-                            {% if req.status == 'pending' %}
-                            <div class="btn-group">
-                                <form method="POST" action="{% url 'approve_unenroll_request' req.pk %}" class="d-inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-success btn-sm" title="Tasdiqlaş"
-                                            onclick="return confirm('{{ req.user.full_name }} ni {{ req.profession.name }} kursidan çiqarişni tasdiqlaysizmi?')">
-                                        <i class="bi bi-check-lg"></i> Tasdiqlaş
-                                    </button>
-                                </form>
-                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectUnenrollModal{{ req.pk }}" title="Rad etiş">
-                                    <i class="bi bi-x-lg"></i> Rad
-                                </button>
-                            </div>
-
-                            <!-- Reject Modal -->
-                            <div class="modal fade" id="rejectUnenrollModal{{ req.pk }}" tabindex="-1">
-                                <div class="modal-dialog modal-dialog-centered">
-                                    <div class="modal-content" style="border-radius: 16px; border: none;">
-                                        <form method="POST" action="{% url 'reject_unenroll_request' req.pk %}">
-                                            {% csrf_token %}
-                                            <div class="modal-header border-0 pb-0">
-                                                <h5 class="modal-title fw-bold">
-                                                    <i class="bi bi-x-circle text-danger me-2"></i>Çiqiş sörovini rad etiş
-                                                </h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                            </div>
-                                            <div class="modal-body text-start">
-                                                <div class="d-flex align-items-center gap-3 p-3 rounded-3 mb-3" style="background: var(--bg-color);">
-                                                    {% if req.user.photo %}
-                                                    <img src="{{ req.user.photo.url }}" alt="" class="rounded-3" style="width: 44px; height: 44px; object-fit: cover;">
-                                                    {% else %}
-                                                    <div class="rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; font-weight: 700; font-size: 0.85rem;">
-                                                        {{ req.user.get_initials }}
-                                                    </div>
-                                                    {% endif %}
-                                                    <div>
-                                                        <div class="fw-semibold">{{ req.user.full_name }}</div>
-                                                        <span class="profession-badge">{{ req.profession.name }}</span>
-                            {% with ts=req.profession.teachers.all %}{% if ts %}<div class="small text-muted mt-1"><i class="bi bi-person-workspace"></i> {% for t in ts %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endwith %}
-                                                    </div>
-                                                </div>
-                                                <div class="p-3 rounded-3 mb-3" style="background: rgba(239,68,68,0.06);">
-                                                    <small class="fw-semibold text-muted">Çiqiş sababi:</small>
-                                                    <p class="mb-0 mt-1" style="font-size: 0.9rem;">{{ req.reason }}</p>
-                                                </div>
-                                                <div class="mb-3">
-                                                    <label class="form-label fw-semibold">Rad etiş sababi (ixtiyoriy)</label>
-                                                    <textarea name="admin_message" class="form-control" rows="3" placeholder="Sababni kiriting..."></textarea>
-                                                </div>
-                                            </div>
-                                            <div class="modal-footer border-0 pt-0">
-                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius: 10px;">Bekor qiliş</button>
-                                                <button type="submit" class="btn btn-danger" style="border-radius: 10px;">
-                                                    <i class="bi bi-x-circle me-1"></i>Rad etiş
-                                                </button>
-                                            </div>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-                            {% else %}
-                            <span class="text-muted small">
-                                {% if req.reviewed_by %}
-                                {{ req.reviewed_by.full_name }} ({{ req.reviewed_by.get_role_display }})
-                                {% endif %}
-                            </span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="enroll-empty">
-                                <div class="enroll-empty-icon">
-                                    <i class="bi bi-inbox"></i>
-                                </div>
-                                <h4>Sörovlar yöq</h4>
-                                <p>Hozirça kursdan çiqiş sörovlari mavjud emas</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {% with page_obj=unenroll_requests %}{% include 'accounts/admin/includes/pagination.html' %}{% endwith %}
-</div>
-
-<!-- Mobile Cards for Unenroll -->
-<div class="mobile-cards">
-    {% for req in unenroll_requests %}
-    <div class="enroll-mobile-card">
-        <div class="enroll-mobile-header">
-            <div class="enroll-mobile-user">
-                {% if req.user.photo %}
-                <img src="{{ req.user.photo.url }}" alt="" class="enroll-mobile-avatar">
-                {% else %}
-                <div class="enroll-mobile-avatar-placeholder">
-                    {{ req.user.get_initials }}
+<div class="rq-list">
+    {% for req in page_obj %}
+    <div class="rq-card s-{{ req.status }}{% if req.is_spam_blocked %} is-spam{% endif %}">
+        <!-- Öquvçi -->
+        <div class="rq-user">
+            {% if req.user.photo %}<img src="{{ req.user.photo.url }}" alt="" class="rq-ava">{% else %}<div class="rq-ava-init">{{ req.user.get_initials }}</div>{% endif %}
+            <div style="min-width:0">
+                <div class="rq-name" title="{{ req.user.full_name }}">{{ req.user.full_name }}</div>
+                <div class="rq-sub"><span>@{{ req.user.username }}</span>{% if req.user.phone %}<a href="tel:{{ req.user.phone }}"><i class="bi bi-telephone"></i> {{ req.user.phone }}</a>{% endif %}</div>
+                {% if req.user_request_total > 1 or req.is_spam_blocked %}
+                <div class="rq-flags">
+                    {% if req.user_request_total > 1 %}<span class="rq-flag many" title="Bu öquvçining jami sörovlari"><i class="bi bi-layers"></i> {{ req.user_request_total }} ta sörov</span>{% endif %}
+                    {% if req.is_spam_blocked %}<span class="rq-flag spam"><i class="bi bi-shield-slash"></i> Spamda</span>{% endif %}
                 </div>
                 {% endif %}
-                <div style="min-width: 0;">
-                    <div class="enroll-mobile-name">{{ req.user.full_name }}</div>
-                    <div class="enroll-mobile-username">@{{ req.user.username }}</div>
-                </div>
             </div>
+        </div>
+
+        <!-- Kurs va sabab -->
+        <div class="rq-body">
+            <span class="rq-course">{{ req.profession.name }}</span>
+            <div class="rq-meta">
+                <span title="{{ req.created_at|date:'d.m.Y H:i' }}"><i class="bi bi-clock-history"></i> {{ req.created_at|timesince }} oldin</span>
+                {% with ts=req.profession.teachers.all %}{% if ts %}<span><i class="bi bi-person-workspace"></i> {% for t in ts %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% endwith %}
+            </div>
+            {% if req.reason %}<div class="rq-reason" title="Bosing — töliq köriş"><span class="lbl">{% if tab == 'enroll' %}Izoh{% else %}Sabab{% endif %}</span>{{ req.reason }}</div>{% endif %}
+            {% if req.status != 'pending' and req.admin_message %}<div class="rq-answer"><i class="bi bi-reply"></i> {{ req.admin_message }}</div>{% endif %}
+        </div>
+
+        <!-- Amallar -->
+        <div class="rq-actions">
             {% if req.status == 'pending' %}
-            <span class="status-badge pending">
-                <i class="bi bi-clock"></i> Kutilmoqda
-            </span>
-            {% elif req.status == 'approved' %}
-            <span class="status-badge approved">
-                <i class="bi bi-check-circle"></i> Tasdiqlandi
-            </span>
+                {% if tab == 'enroll' %}
+                <form method="POST" action="{% url 'approve_enrollment_request' req.pk %}" class="approve">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    {% url 'admin_study_group_create' as create_url %}{% include 'partials/_enroll_group_select.html' with show_teacher=True %}
+                    <button type="submit" class="btn btn-success" {% if not req.group_options %}disabled{% endif %}><i class="bi bi-check-lg me-1"></i>Qabul</button>
+                </form>
+                {% else %}
+                <form method="POST" action="{% url 'approve_unenroll_request' req.pk %}" class="approve" onsubmit="return confirm('{{ req.user.full_name|escapejs }} ni «{{ req.profession.name|escapejs }}» kursidan çiqarişni tasdiqlaysizmi? Kursdan olingan coinlar ayiriladi.')">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <button type="submit" class="btn btn-success"><i class="bi bi-check-lg me-1"></i>Tasdiqlaş</button>
+                </form>
+                {% endif %}
+                <div class="rq-btns">
+                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal{{ req.pk }}"><i class="bi bi-x-lg me-1"></i>Rad etiş</button>
+                    {% if not req.is_spam_blocked %}
+                    <button type="button" class="btn btn-spam" data-bs-toggle="modal" data-bs-target="#spamModal{{ req.pk }}" title="Spam deb belgilaş"><i class="bi bi-shield-slash me-1"></i>Spam</button>
+                    {% endif %}
+                </div>
             {% else %}
-            <span class="status-badge rejected">
-                <i class="bi bi-x-circle"></i> Rad
-            </span>
+                {% if req.status == 'approved' %}
+                <span class="rq-status-badge approved"><i class="bi bi-check-circle"></i> {% if tab == 'enroll' %}Qabul qilingan{% else %}Tasdiqlangan{% endif %}</span>
+                {% else %}
+                <span class="rq-status-badge rejected"><i class="bi bi-x-circle"></i> Rad etilgan</span>
+                {% endif %}
+                {% if req.reviewed_by %}<div class="rq-reviewer">{{ req.reviewed_by.full_name }} · {{ req.reviewed_by.get_role_display }}</div>{% endif %}
+                {% if not req.is_spam_blocked %}
+                <button type="button" class="btn btn-spam btn-sm" data-bs-toggle="modal" data-bs-target="#spamModal{{ req.pk }}"><i class="bi bi-shield-slash me-1"></i>Spam</button>
+                {% endif %}
             {% endif %}
-        </div>
-
-        <div class="enroll-mobile-details">
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Kurs</span>
-                <span class="enroll-mobile-detail-value">{{ req.profession.name }}</span>
-            </div>
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Sana</span>
-                <span class="enroll-mobile-detail-value">{{ req.created_at|date:"d.m.Y H:i" }}</span>
-            </div>
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Telefon</span>
-                <span class="enroll-mobile-detail-value">{{ req.user.phone|default:"—" }}</span>
-            </div>
-            <div class="enroll-mobile-detail" style="grid-column: 1 / -1;">
-                <span class="enroll-mobile-detail-label">Sabab</span>
-                <span class="enroll-mobile-detail-value">{{ req.reason|truncatewords:15 }}</span>
-            </div>
-            {% if req.reviewed_by %}
-            <div class="enroll-mobile-detail">
-                <span class="enroll-mobile-detail-label">Körib çiqdi</span>
-                <span class="enroll-mobile-detail-value">{{ req.reviewed_by.full_name }} ({{ req.reviewed_by.get_role_display }})</span>
-            </div>
-            {% endif %}
-        </div>
-
-        {% if req.status == 'pending' %}
-        <div class="enroll-mobile-actions">
-            <form method="POST" action="{% url 'approve_unenroll_request' req.pk %}" class="flex-fill">
+            {% if req.is_spam_blocked %}
+            <form method="POST" action="{% url 'admin_request_spam_unblock' req.user_id %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-success w-100"
-                        onclick="return confirm('{{ req.user.full_name }} ni kursdan çiqarişni tasdiqlaysizmi?')">
-                    <i class="bi bi-check-lg me-1"></i>Tasdiqlaş
-                </button>
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-unlock me-1"></i>Spamdan çiqariş</button>
             </form>
-            <button type="button" class="btn btn-danger flex-fill" data-bs-toggle="modal" data-bs-target="#rejectUnenrollModal{{ req.pk }}">
-                <i class="bi bi-x-lg me-1"></i>Rad etiş
-            </button>
+            {% endif %}
         </div>
-        {% endif %}
     </div>
     {% empty %}
-    <div class="enroll-empty">
-        <div class="enroll-empty-icon">
-            <i class="bi bi-inbox"></i>
-        </div>
-        <h4>Sörovlar yöq</h4>
-        <p>Hozirça kursdan çiqiş sörovlari mavjud emas</p>
+    <div class="rq-empty">
+        <div class="ic"><i class="bi bi-inbox"></i></div>
+        <h5>Sörovlar yöq</h5>
+        <p>{% if status_filter == 'pending' %}Hozirça kutilayotgan {% if tab == 'enroll' %}kursga kiriş{% else %}kursdan çiqiş{% endif %} sörovlari yöq 🎉{% else %}Tanlangan filtr böyiça sörov topilmadi{% endif %}</p>
     </div>
     {% endfor %}
-
-    {% with page_obj=unenroll_requests %}{% include 'accounts/admin/includes/pagination.html' %}{% endwith %}
 </div>
-
 {% endif %}
+
+{% include 'accounts/admin/includes/pagination.html' %}
+
+<!-- ============ MODALLAR (yaşirin konteynerlardan taşqarida) ============ -->
+{% if tab != 'spam' %}
+{% for req in page_obj %}
+    {% if req.status == 'pending' %}
+    <div class="modal fade rq-modal" id="rejectModal{{ req.pk }}" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="POST" action="{% if tab == 'enroll' %}{% url 'reject_enrollment_request' req.pk %}{% else %}{% url 'reject_unenroll_request' req.pk %}{% endif %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title fw-bold"><i class="bi bi-x-circle text-danger me-2"></i>{% if tab == 'enroll' %}Kiriş{% else %}Çiqiş{% endif %} sörovini rad etiş</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="who">
+                            {% if req.user.photo %}<img src="{{ req.user.photo.url }}" alt="" class="rq-ava">{% else %}<div class="rq-ava-init">{{ req.user.get_initials }}</div>{% endif %}
+                            <div><div class="fw-semibold">{{ req.user.full_name }}</div><span class="rq-course">{{ req.profession.name }}</span></div>
+                        </div>
+                        {% if req.reason %}<div class="p-3 rounded-3 mb-3" style="background:rgba(239,68,68,.06)"><small class="fw-semibold text-muted">{% if tab == 'enroll' %}Izoh{% else %}Çiqiş sababi{% endif %}:</small><p class="mb-0 mt-1" style="font-size:.9rem">{{ req.reason }}</p></div>{% endif %}
+                        <label class="form-label fw-semibold">Rad etiş sababi (ixtiyoriy)</label>
+                        <textarea name="admin_message" class="form-control" rows="3" placeholder="Öquvçiga yuboriladi..."></textarea>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius:10px">Bekor qiliş</button>
+                        <button type="submit" class="btn btn-danger" style="border-radius:10px"><i class="bi bi-x-circle me-1"></i>Rad etiş</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if not req.is_spam_blocked %}
+    <div class="modal fade rq-modal" id="spamModal{{ req.pk }}" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="POST" action="{% url 'admin_request_spam_block' req.user_id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    <div class="modal-header border-0 pb-0">
+                        <h5 class="modal-title fw-bold"><i class="bi bi-shield-slash text-danger me-2"></i>Spam deb belgilaş</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="who">
+                            {% if req.user.photo %}<img src="{{ req.user.photo.url }}" alt="" class="rq-ava">{% else %}<div class="rq-ava-init">{{ req.user.get_initials }}</div>{% endif %}
+                            <div><div class="fw-semibold">{{ req.user.full_name }}</div><small class="text-muted">@{{ req.user.username }}</small></div>
+                        </div>
+                        <p class="small text-muted mb-3">Bu öquvçi boşqa <b>kursga kiriş</b> ham, <b>kursdan çiqiş</b> sörovini ham yuborolmaydi. Keyinçalik «Spam» tabidan çeklovni olib taşlaşingiz mumkin.</p>
+                        <label class="form-label fw-semibold">Sabab (ixtiyoriy)</label>
+                        <input type="text" name="reason" maxlength="255" class="form-control mb-3" placeholder="Masalan: qayta-qayta sörov yuboryapti">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="reject_pending" value="1" id="rp{{ req.pk }}" checked>
+                            <label class="form-check-label small" for="rp{{ req.pk }}">Kutilayotgan barça sörovlarini rad etiş</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius:10px">Bekor qiliş</button>
+                        <button type="submit" class="btn btn-danger" style="border-radius:10px"><i class="bi bi-shield-slash me-1"></i>Spamga qöşiş</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
+{% endif %}
+{% endwith %}
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    // Mobile filter toggle
-    document.querySelectorAll('[id^="filterToggle"]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            var cardId = btn.id.replace('Toggle', 'Card');
-            var card = document.getElementById(cardId);
-            if (card) {
-                btn.classList.toggle('active');
-                card.classList.toggle('show');
-            }
-        });
+    // Sabab matnini bosganda töliq oçiş
+    document.querySelectorAll('.rq-reason').forEach(function (el) {
+        el.addEventListener('click', function () { el.classList.toggle('open'); });
     });
 </script>
 {% endblock %}

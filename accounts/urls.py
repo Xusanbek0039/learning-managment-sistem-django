@@ -341,6 +341,8 @@ urlpatterns = [
     path('dashboard/unenroll-requests/', views.admin_unenroll_requests, name='admin_unenroll_requests'),
     path('dashboard/unenroll-requests/<int:pk>/approve/', views.approve_unenroll_request, name='approve_unenroll_request'),
     path('dashboard/unenroll-requests/<int:pk>/reject/', views.reject_unenroll_request, name='reject_unenroll_request'),
+    path('dashboard/requests/spam/<int:user_id>/block/', views.admin_request_spam_block, name='admin_request_spam_block'),
+    path('dashboard/requests/spam/<int:user_id>/unblock/', views.admin_request_spam_unblock, name='admin_request_spam_unblock'),
     
     # Parol tiklaş
     path('password-reset-request/', views.password_reset_request_view, name='password_reset_request'),
@@ -450,6 +452,7 @@ urlpatterns = [
     # Oylik tölovlar
     path('dashboard/tezcheck/', tezcheck_views.admin_tezcheck_payments, name='admin_tezcheck_payments'),
     path('dashboard/tezcheck/<int:pk>/sync/', tezcheck_views.admin_sync_tezcheck_payment, name='admin_sync_tezcheck_payment'),
+    path('dashboard/tezcheck/gateway-toggle/', tezcheck_views.admin_toggle_payment_gateway, name='admin_toggle_payment_gateway'),
 
     # Yordamçi admin — alohida sahifalar
 ]

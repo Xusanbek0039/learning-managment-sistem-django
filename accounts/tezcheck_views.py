@@ -21,7 +21,7 @@ from .models import (
     TezCheckPaymentOrder, TezCheckWebhookEvent,
 )
 from .tezcheck import TezCheckError, TezCheckBillUnavailable, webhook_signature_error
-from .payment_gateways import create_bill, fetch_bill, gateway_ready, selected_method
+from .payment_gateways import create_bill, fetch_bill, gateway_configured, gateway_ready, selected_method
 from .checkout_lifecycle import checkout_expired, validate_bill, store_bill, retire_checkout
 
 logger = logging.getLogger(__name__)
@@ -495,8 +495,8 @@ def admin_tezcheck_payments(request):
         'status_choices': TezCheckPaymentOrder.STATUS_CHOICES,
         'gateway_filter': gateway_filter,
         'gateway_choices': TezCheckPaymentOrder.GATEWAY_CHOICES,
-        'gateway_status': [('Tezcheck (Click, Payme)', gateway_ready('tezcheck')),
-                           ('inPAY (Karta, Paynet, Alif, AnorBank, Visa/MC, Plum)', gateway_ready('inpay'))],
+        'gateways': _gateway_rows(),
+        'can_toggle_gateways': request.user.is_admin,
         'recent_events': recent_events,
         'stats': {
             'total_count': stats['total_count'] or 0,
@@ -508,8 +508,56 @@ def admin_tezcheck_payments(request):
             'total_webhooks': total_webhooks,
             'failed_webhooks': failed_webhooks,
         },
-        'integration_configured': gateway_ready('tezcheck') and gateway_ready('inpay'),
+        'integration_configured': gateway_configured('tezcheck') and gateway_configured('inpay'),
     })
+
+
+def _gateway_rows():
+    from .payment_gateways import INPAY, PAYMENT_METHODS, TEZCHECK, gateway_enabled
+    rows = []
+    for code, name in ((TEZCHECK, 'Tezcheck'), (INPAY, 'inPAY')):
+        rows.append({
+            'code': code,
+            'name': name,
+            'methods': [m for m in PAYMENT_METHODS if m[2] == code],
+            'configured': gateway_configured(code),
+            'enabled': gateway_enabled(code),
+        })
+    return rows
+
+
+@login_required
+@require_POST
+def admin_toggle_payment_gateway(request):
+    """Admin: Tezcheck yoki inPAY ni yoqiş/öçiriş. Öçirilsa — yangi tölov boşlanmaydi."""
+    if not request.user.is_admin:
+        messages.error(request, "Bu amalga faqat administrator ruxsatiga ega.")
+        return redirect('admin_tezcheck_payments')
+    from .models import PaymentGatewaySettings
+    code = request.POST.get('gateway')
+    field = {'tezcheck': 'tezcheck_enabled', 'inpay': 'inpay_enabled'}.get(code)
+    if field is None:
+        messages.error(request, "Noma\u2019lum tölov provayderi.")
+        return redirect('admin_tezcheck_payments')
+    enable = request.POST.get('enabled') == '1'
+    obj = PaymentGatewaySettings.load()
+    setattr(obj, field, enable)
+    obj.updated_by = request.user
+    obj.save()
+    name = 'Tezcheck' if code == 'tezcheck' else 'inPAY'
+    AssistantActionLog.objects.create(
+        user=request.user,
+        action_code='payments.gateway_toggle',
+        target_type='PaymentGatewaySettings',
+        target_id='1',
+        description=f"{name} {'yoqildi' if enable else 'öçirildi'}.",
+        extra={'gateway': code, 'enabled': enable},
+    )
+    if enable:
+        messages.success(request, f"{name} yoqildi — u orqali tölov qiliş yana işlaydi.")
+    else:
+        messages.warning(request, f"{name} öçirildi — u orqali tölov qiliş barça sahifalarda yopildi.")
+    return redirect('admin_tezcheck_payments')
 
 
 @login_required
