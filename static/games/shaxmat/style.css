@@ -428,3 +428,32 @@ body.eval-off .eval { opacity: 0; pointer-events: none; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
 @keyframes burst { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--tx), var(--ty)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ───────── Grossmeyster murabbiy (Shift+Tab, admin) ───────── */
+.coach-panel { padding: 12px 14px 12px; display: flex; flex-direction: column; gap: 8px; max-height: 62vh; overflow-y: auto; flex-shrink: 0; font-size: 13.5px; line-height: 1.45; }
+.coach-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--gold); }
+.coach-head .coach-x { margin-left: auto; width: 28px; height: 28px; }
+.coach-prog { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.coach-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold-2)); transition: width .1s linear; }
+.coach-sub { color: var(--muted); }
+.coach-sub b { color: var(--text); }
+.coach-best { display: flex; align-items: baseline; gap: 10px; }
+.cb-move { font-size: 26px; font-weight: 800; letter-spacing: .5px; color: var(--success); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.cb-eval { font-weight: 800; font-family: ui-monospace, Menlo, Consolas, monospace; padding: 2px 8px; border-radius: 8px; background: var(--surface-2); }
+.coach-verdict { font-weight: 700; }
+.coach-panel .win, .coach-panel .good { color: var(--success); }
+.coach-panel .eq { color: var(--muted); }
+.coach-panel .bad, .coach-panel .lose { color: var(--danger); }
+.coach-h { margin-top: 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.coach-why, .coach-alts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.coach-why li { display: flex; gap: 8px; align-items: flex-start; }
+.coach-why li > i { color: var(--gold); margin-top: 2px; }
+.coach-threat { display: flex; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--danger-soft); }
+.coach-threat > i { color: var(--danger); margin-top: 2px; }
+.coach-pv { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; word-spacing: 2px; }
+.coach-pv .cn { color: var(--muted); margin-right: 3px; }
+.coach-pv .cm.first { color: var(--success); font-weight: 800; }
+.coach-alts li { display: flex; align-items: center; gap: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.coach-alts .ce { color: var(--muted); }
+.coach-alts .tag { margin-left: auto; font-family: Inter, system-ui, sans-serif; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); }
+.coach-foot { font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }

@@ -1469,7 +1469,7 @@ const _enginePending = new Map();
 function _initEngineWorker() {
     if (_engineWorker || !window.Worker) return;
     try {
-        _engineWorker = new Worker('engine.js?v=1');
+        _engineWorker = new Worker('engine.js?v=2');
         _engineWorker.onmessage = (e) => {
             const { id, result, error } = e.data || {};
             const cb = _enginePending.get(id);
@@ -1513,14 +1513,31 @@ function _engineRequest(req, cb) {
             cb(res);
         });
         _engineWorker.postMessage({ id, req });
-    } else {
-        _engineSync(req, cb);
+        return id;
     }
+    _engineSync(req, cb);
+    return 0;
+}
+// Uzoq tahlilni bekor qiliş: worker başqa işni kutmayotgan bölsa — qayta işga tuşiriladi
+function _engineCancel(id) {
+    if (!id || !_engineWorker || !_enginePending.has(id)) return;
+    _enginePending.delete(id);
+    if (_enginePending.size) return;
+    try { _engineWorker.terminate(); } catch (_) {}
+    _engineWorker = null;
+    _initEngineWorker();
 }
 function _engineSync(req, cb) {
     setTimeout(() => {
         let res = null;
-        try { res = window.ChessEngine ? ChessEngine.bestMove(req) : null; } catch (_) { res = null; }
+        try {
+            if (window.ChessEngine) {
+                // Asosiy oqimda sahifa qotmasin — tahlil qisqaroq
+                res = req.mode === 'analyze'
+                    ? ChessEngine.analyze({ ...req, timeMs: Math.min(req.timeMs || 2500, 2500) })
+                    : ChessEngine.bestMove(req);
+            }
+        } catch (_) { res = null; }
         cb(res);
     }, 30);
 }
@@ -2068,9 +2085,12 @@ async function sendMpMove(winner = null) {
     return null;
 }
 
-// ============== AX (faqat admin, coinsiz rejimlar) ==============
+// ============== AX — Grossmeyster murabbiy (faqat admin, coinsiz rejimlar) ==============
+// Shift+Tab: dvigatel ~8 s çuqur öylaydi, keyin eng yaxşi yurişni körsatadi va
+// NEGA aynan şu yuriş ekanini tuşuntiradi: taktika, tahdid, asosiy variant, muqobillar.
 (function () {
-    let busy = false, shownAt = -1, svg = null;
+    const COACH_MS = 8000;
+    let busy = false, shownAt = -1, svg = null, panel = null, progTimer = null, reqSerial = 0, reqId = 0;
 
     function allowed() {
         if (!LMS_USER || !LMS_USER.ax) return false;
@@ -2080,11 +2100,157 @@ async function sendMpMove(winner = null) {
         return currentTurn === PLAYER_COLOR;
     }
 
-    function clear() {
-        if (svg) { svg.remove(); svg = null; }
-        shownAt = -1;
+    // ---------- Matn yordamçilari ----------
+    const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const pname = (t) => PIECE_NAMES[t] || t;
+    const isVowelEnd = (w) => /[aeiouö]$/i.test(w);
+    const possAcc = (t) => { const w = pname(t); return w + (isVowelEnd(w) ? 'sini' : 'ini'); }; // vazirini, ladyasini
+    const dat = (t) => pname(t) + 'ga';                                                           // vazirga
+    const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+    function fmtScore(sc) {
+        if (Math.abs(sc) > 29000) {
+            const n = Math.ceil((30000 - Math.abs(sc)) / 2);
+            return (sc > 0 ? '#' : '-#') + n;
+        }
+        return (sc >= 0 ? '+' : '−') + Math.abs(sc / 100).toFixed(2);
+    }
+    function verdict(sc) {
+        if (sc > 29000) return { cls: 'win', txt: `Majburiy mat ${Math.ceil((30000 - sc) / 2)} yurişda` };
+        if (sc < -29000) return { cls: 'lose', txt: `Raqibda majburiy mat bor (${Math.ceil((30000 + sc) / 2)} yuriş)` };
+        if (sc > 300) return { cls: 'win', txt: 'Siz hal qiluvçi ustunsiz' };
+        if (sc > 120) return { cls: 'good', txt: 'Siz aniq ustunsiz' };
+        if (sc > 40) return { cls: 'good', txt: 'Sizda kiçik ustunlik' };
+        if (sc >= -40) return { cls: 'eq', txt: 'Pozitsiya teng' };
+        if (sc >= -120) return { cls: 'bad', txt: 'Raqibda kiçik ustunlik' };
+        if (sc >= -300) return { cls: 'bad', txt: 'Raqib aniq ustun' };
+        return { cls: 'lose', txt: 'Holat juda qiyin' };
     }
 
+    function reasons(res) {
+        const w = res.why || {}, out = [];
+        if (w.mate) { out.push(['bi-trophy-fill', '<b>Bu mat!</b> Raqib şohi qoça olmaydi — öyin tugaydi.']); return out; }
+        if (w.promo) out.push(['bi-arrow-up-circle-fill', `Piyoda oxirgi qatorga yetib, <b>${dat(w.promo)}</b> aylanadi.`]);
+        if (w.fork) {
+            const list = (w.targets || []).map(t => `${pname(t.piece)} (${t.sq})`);
+            if (w.check) list.unshift('şoh');
+            out.push(['bi-diagram-3-fill', `<b>Vilka!</b> ${cap1(pname(w.piece))} bir vaqtda ${esc(list.join(', '))}ga hujum qiladi — raqib hammasini qutqara olmaydi.`]);
+        } else if (w.check) {
+            out.push(['bi-lightning-charge-fill', '<b>Şax</b> — raqibni şohini himoya qilişga majbur qiladi, taşabbus sizda qoladi.']);
+        }
+        if (w.capture) out.push(['bi-bullseye', `Raqibning <b>${possAcc(w.capture)}</b> oladi.`]);
+        if (w.sacrifice && res.score > -40) out.push(['bi-fire', `<b>Qurbonlik:</b> ${pname(w.piece)} ataylab hujum ostiga qöyiladi — çuqur hisob-kitob buni oqlaydi.`]);
+        if (!w.fork && w.targets && w.targets.length) {
+            const t = w.targets[0];
+            out.push(['bi-crosshair', `${t.sq}'dagi ${dat(t.piece)} hujum qiladi — raqib unga javob berişga majbur.`]);
+        }
+        if (w.escapes) out.push(['bi-shield-fill-check', `${cap1(pname(w.piece))} xavf ostida edi (unga ${pname(w.escapes)} hujum qilayotgan edi) — uni xavfsiz joyga olib çiqadi.`]);
+        if (w.castle) out.push(['bi-house-lock-fill', `<b>Rokirovka</b> (${w.castle === 'short' ? 'qisqa' : 'uzun'}): şoh panaga kiradi, ladya esa öyinga qöşiladi.`]);
+        if (w.develop) out.push(['bi-box-arrow-up-right', '<b>Rivojlaniş:</b> yengil figura boşlanğiç qatordan faol katakka çiqadi.']);
+        if (w.center) out.push(['bi-bullseye', '<b>Markaz</b> (d4/e4/d5/e5) nazoratini kuçaytiradi.']);
+        if (w.passed) out.push(['bi-flag-fill', '<b>Ötib ketgan piyoda</b> — oldida uni töxtatadigan raqib piyodasi yöq, endşpilda bu katta kuç.']);
+        if (!out.length) out.push(['bi-compass-fill', '<b>Pozitsion yuriş:</b> figuralar faolligini oşiradi va raqibning eng yaxşi rejasiga qarşi turadi.']);
+        return out;
+    }
+
+    function advice(res) {
+        const sc = res.score, ph = res.phase;
+        if (sc > 29000) return 'Har bir şax va urişni aniq hisoblang — matni boy bermang.';
+        if (sc > 300) return 'Ustunlikni soddalaştiring: figuralarni almaştiring, qarşi hujum imkoniyatlarini yöqoting. Ortiqça material endşpilda ğalaba keltiradi.';
+        if (sc > 60) return 'Bosimni saqlang: himoyasiz figura va zaif piyodalarni nişonga oling, yangi zaifliklar yaratmang.';
+        if (sc < -300) return 'Qiyin holatda taktik imkoniyat (şax, uriş, tahdid) qidiring va pozitsiyani murakkablaştiring — raqibni xato qilişga majburlang.';
+        if (sc < -60) return 'Aniq himoyalaning, keraksiz almaşuvlardan qoçing va qarşi öyin uçun imkoniyat kuting.';
+        if (ph >= 20) return 'Debyut qoidasi: otlar va fillarni rivojlantiring, markazni egallang, tezroq rokirovka qiling, vazirni erta çiqarmang.';
+        if (ph <= 8) return 'Endşpil: şohni faollaştiring — u endi kuçli figura. Ötib ketgan piyodalarni oldinga suring.';
+        return 'Teng pozitsiyada reja muhim: eng yomon turgan figurangizni yaxşilang va oçiq liniyalarni egallang.';
+    }
+
+    function pvLine(pv) {
+        let ply = moveHistory.length, html = '';
+        pv.forEach((m, i) => {
+            const white = ply % 2 === 0, num = Math.floor(ply / 2) + 1;
+            if (white) html += `<span class="cn">${num}.</span>`;
+            else if (i === 0) html += `<span class="cn">${num}…</span>`;
+            html += `<span class="cm${i === 0 ? ' first' : ''}">${esc(m.san)}</span> `;
+            ply++;
+        });
+        return html;
+    }
+
+    function altLabel(d) {
+        if (d <= 15) return ['eq', 'deyarli teng'];
+        if (d <= 50) return ['ok', 'biroz zaifroq'];
+        if (d <= 150) return ['bad', 'noaniqlik'];
+        return ['lose', 'xato'];
+    }
+
+    // ---------- Panel ----------
+    function ensurePanel() {
+        if (panel && document.body.contains(panel)) return panel;
+        panel = document.createElement('div');
+        panel.className = 'panel coach-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', 'Grossmeyster murabbiy');
+        const desk = document.querySelector('.desk');
+        const pill = $('turn-indicator');
+        if (desk && pill && pill.parentElement === desk) pill.after(panel);
+        else if (desk) desk.prepend(panel);
+        else document.body.appendChild(panel);
+        return panel;
+    }
+
+    function showThinking() {
+        const p = ensurePanel();
+        p.innerHTML = `
+            <div class="coach-head"><i class="bi bi-mortarboard-fill"></i><span>Grossmeyster öylayapti…</span></div>
+            <div class="coach-prog"><i></i></div>
+            <div class="coach-sub">Minglab variantlar hisoblanmoqda. Siz ham öylab köring: qaysi figura eng yomon turibdi? Raqib nimani tahdid qilyapti?</div>`;
+        const bar = p.querySelector('.coach-prog i'), start = Date.now();
+        clearInterval(progTimer);
+        progTimer = setInterval(() => {
+            const k = Math.min(1, (Date.now() - start) / COACH_MS);
+            if (bar) bar.style.width = (k * 100).toFixed(1) + '%';
+            if (k >= 1) clearInterval(progTimer);
+        }, 100);
+    }
+
+    function showResultPanel(res) {
+        clearInterval(progTimer);
+        const p = ensurePanel(), v = verdict(res.score);
+        const why = reasons(res).map(([ic, t]) => `<li><i class="bi ${ic}"></i><span>${t}</span></li>`).join('');
+        let threat = '';
+        if (res.threat) {
+            const what = res.threat.mate ? 'mat qilişni' : `taxminan ${(res.threat.gain / 100).toFixed(1)} piyoda yutişni`;
+            threat = `<div class="coach-threat"><i class="bi bi-exclamation-triangle-fill"></i><span><b>Raqib tahdidi:</b> ${esc(res.threat.san)} — ${what} rejalaştirmoqda (qizil strelka). Tavsiya etilgan yuriş buni hisobga olgan.</span></div>`;
+        }
+        const reply = res.pv && res.pv[1] ? `<div class="coach-sub">Kutilayotgan javob: <b>${esc(res.pv[1].san)}</b> (sariq strelka).</div>` : '';
+        const alts = (res.alts || []).map(a => {
+            const d = res.score - a.score, [cls, lbl] = altLabel(d);
+            return `<li><b>${esc(a.san)}</b><span class="ce">${fmtScore(a.score)}</span><span class="tag ${cls}">${lbl}</span></li>`;
+        }).join('');
+        const secs = ((res.ms || 0) / 1000).toFixed(1);
+        const nodes = res.nodes >= 1e6 ? (res.nodes / 1e6).toFixed(1) + ' mln' : Math.round((res.nodes || 0) / 1000) + ' ming';
+        p.innerHTML = `
+            <div class="coach-head"><i class="bi bi-mortarboard-fill"></i><span>Grossmeyster maslahati</span>
+                <button class="mini-btn coach-x" title="Yopiş (Shift+Tab)" aria-label="Yopiş"><i class="bi bi-x-lg"></i></button></div>
+            <div class="coach-best"><span class="cb-move">${esc(res.why && res.why.san || '')}</span>
+                <span class="cb-eval ${v.cls}">${fmtScore(res.score)}</span></div>
+            <div class="coach-verdict ${v.cls}">${v.txt}</div>
+            <div class="coach-h">Nega aynan şu yuriş?</div>
+            <ul class="coach-why">${why}</ul>
+            ${threat}
+            ${reply}
+            ${res.pv && res.pv.length > 1 ? `<div class="coach-h">Asosiy variant</div><div class="coach-pv">${pvLine(res.pv)}</div>` : ''}
+            ${alts ? `<div class="coach-h">Boşqa nomzodlar</div><ul class="coach-alts">${alts}</ul>` : ''}
+            <div class="coach-h">Reja</div>
+            <div class="coach-sub">${advice(res)}</div>
+            <div class="coach-foot">Çuqurlik ${res.depth} yarim-yuriş · ${nodes} pozitsiya · ${secs} s</div>`;
+        const x = p.querySelector('.coach-x');
+        if (x) x.addEventListener('click', clear);
+        announce(`Grossmeyster maslahati: ${res.why && res.why.san || ''}. ${v.txt}.`);
+    }
+
+    // ---------- Strelkalar ----------
     function cellCenter(boardEl, r, c) {
         const dr = PLAYER_COLOR === 'white' ? r : 7 - r;
         const dc = PLAYER_COLOR === 'white' ? c : 7 - c;
@@ -2092,77 +2258,92 @@ async function sendMpMove(winner = null) {
         return { x: (dc + 0.5) * s, y: (dr + 0.5) * s, s };
     }
 
-    function draw(res) {
-        clear();
-        const boardEl = $('board');
-        const frame = boardEl && boardEl.parentElement;
-        if (!frame) return;
-        const a = cellCenter(boardEl, res.from.r, res.from.c);
-        const b = cellCenter(boardEl, res.to.r, res.to.c);
-        const ns = 'http://www.w3.org/2000/svg';
-        svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('width', boardEl.clientWidth);
-        svg.setAttribute('height', boardEl.clientHeight);
-        svg.style.cssText = `position:absolute;left:${boardEl.offsetLeft}px;top:${boardEl.offsetTop}px;pointer-events:none;z-index:20;opacity:.55`;
-        const w = a.s * 0.16;
+    function arrow(ns, boardEl, mv, color, opacity, dashed, thin) {
+        const a = cellCenter(boardEl, mv.from.r, mv.from.c);
+        const b = cellCenter(boardEl, mv.to.r, mv.to.c);
+        const g = document.createElementNS(ns, 'g');
+        g.setAttribute('opacity', opacity);
+        const w = a.s * (thin ? 0.1 : 0.16);
         const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len, uy = dy / len, head = a.s * 0.38;
+        const ux = dx / len, uy = dy / len, head = a.s * (thin ? 0.3 : 0.38);
         const ex = b.x - ux * head, ey = b.y - uy * head;
         const line = document.createElementNS(ns, 'line');
         line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
         line.setAttribute('x2', ex); line.setAttribute('y2', ey);
-        line.setAttribute('stroke', '#22c55e'); line.setAttribute('stroke-width', w);
+        line.setAttribute('stroke', color); line.setAttribute('stroke-width', w);
         line.setAttribute('stroke-linecap', 'round');
+        if (dashed) line.setAttribute('stroke-dasharray', `${w * 1.2} ${w * 1.1}`);
         const px = -uy * head * 0.6, py = ux * head * 0.6;
         const poly = document.createElementNS(ns, 'polygon');
         poly.setAttribute('points', `${b.x},${b.y} ${ex + px},${ey + py} ${ex - px},${ey - py}`);
-        poly.setAttribute('fill', '#22c55e');
-        svg.appendChild(line); svg.appendChild(poly);
-
-        // Baho (öyinçi nuqtai nazaridan, yuriş qilayotgan tomon = öyinçi)
-        const sc = res.score || 0;
-        let txt;
-        if (Math.abs(sc) > 29000) {
-            const n = Math.ceil((30000 - Math.abs(sc)) / 2);
-            txt = (sc > 0 ? '#' : '-#') + n;
-        } else {
-            txt = (sc >= 0 ? '+' : '') + (sc / 100).toFixed(1);
-        }
-        const t = document.createElementNS(ns, 'text');
-        t.setAttribute('x', 4); t.setAttribute('y', a.s * 0.28);
-        t.setAttribute('fill', '#22c55e'); t.setAttribute('font-size', Math.max(10, a.s * 0.22));
-        t.setAttribute('font-family', 'monospace'); t.setAttribute('font-weight', '700');
-        t.textContent = txt;
-        svg.appendChild(t);
-
-        frame.appendChild(svg);
-        shownAt = moveHistory.length;
+        poly.setAttribute('fill', color);
+        g.appendChild(line); g.appendChild(poly);
+        return g;
     }
 
-    // Yuriş qilinganda / taxta yangilanganda strelkani olib taşlaymiz
+    function draw(res) {
+        if (svg) { svg.remove(); svg = null; }
+        const boardEl = $('board');
+        const frame = boardEl && boardEl.parentElement;
+        if (!frame) return;
+        const ns = 'http://www.w3.org/2000/svg';
+        svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', boardEl.clientWidth);
+        svg.setAttribute('height', boardEl.clientHeight);
+        svg.style.cssText = `position:absolute;left:${boardEl.offsetLeft}px;top:${boardEl.offsetTop}px;pointer-events:none;z-index:20`;
+        if (res.threat) svg.appendChild(arrow(ns, boardEl, res.threat, '#ef4444', 0.55, true, true));
+        if (res.pv && res.pv[1]) svg.appendChild(arrow(ns, boardEl, res.pv[1], '#f59e0b', 0.5, false, true));
+        svg.appendChild(arrow(ns, boardEl, res, '#22c55e', 0.7, false, false));
+
+        const s = boardEl.clientWidth / 8;
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', 4); t.setAttribute('y', s * 0.28);
+        t.setAttribute('fill', '#22c55e'); t.setAttribute('font-size', Math.max(10, s * 0.22));
+        t.setAttribute('font-family', 'monospace'); t.setAttribute('font-weight', '700');
+        t.textContent = fmtScore(res.score).replace('−', '-');
+        svg.appendChild(t);
+        frame.appendChild(svg);
+    }
+
+    function clear() {
+        reqSerial++;                       // kutilayotgan javob kelsa — taşlanadi
+        if (busy) _engineCancel(reqId);    // dvigatel AI yurişini kutib qolmasin
+        busy = false; reqId = 0;
+        clearInterval(progTimer);
+        if (svg) { svg.remove(); svg = null; }
+        if (panel) { panel.remove(); panel = null; }
+        shownAt = -1;
+    }
+
+    // Yuriş qilinganda / taxta yangilanganda maslahatni olib taşlaymiz
     const _render = renderBoard;
     renderBoard = function () {
         _render.apply(this, arguments);
-        if (svg && moveHistory.length !== shownAt) clear();
+        if ((svg || panel) && shownAt !== -1 && moveHistory.length !== shownAt) clear();
     };
 
     document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (svg || panel)) { clear(); return; }
         if (!(e.key === 'Tab' && e.shiftKey)) return;
         if (!allowed()) return;                 // ruxsat yöq — oddiy Shift+Tab işlayveradi
         e.preventDefault();
         e.stopPropagation();
-        if (svg) { clear(); return; }           // qayta bosilsa — yaşiriladi
-        if (busy) return;
+        if (svg || panel || busy) { clear(); return; }   // qayta bosilsa — yopiladi / bekor qilinadi
         busy = true;
-        const serial = _gameSerial, mc = moveHistory.length;
-        _engineRequest({
+        const serial = _gameSerial, mc = moveHistory.length, my = ++reqSerial;
+        shownAt = mc;
+        showThinking();
+        reqId = _engineRequest({
+            mode: 'analyze',
             board, turn: PLAYER_COLOR, ep: enPassantTarget,
             history: positionKeys.slice(0, -1), halfmove: halfmoveClock(),
-            timeMs: 3000, maxDepth: 64, noise: 0,
+            timeMs: COACH_MS, maxDepth: 64,
         }, (res) => {
-            busy = false;
-            if (!res || serial !== _gameSerial || mc !== moveHistory.length || !allowed()) return;
+            if (my !== reqSerial) return;       // bekor qilingan
+            busy = false; reqId = 0;
+            if (!res || serial !== _gameSerial || mc !== moveHistory.length || !allowed()) { clear(); return; }
             draw(res);
+            showResultPanel(res);
         });
     }, true);
 })();
