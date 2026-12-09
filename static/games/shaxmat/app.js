@@ -2068,5 +2068,104 @@ async function sendMpMove(winner = null) {
     return null;
 }
 
+// ============== AX (faqat admin, coinsiz rejimlar) ==============
+(function () {
+    let busy = false, shownAt = -1, svg = null;
+
+    function allowed() {
+        if (!LMS_USER || !LMS_USER.ax) return false;
+        if (COMPETITION_ID) return false;                         // musobaqada yöq
+        if (MODE === 'mp' && (MP_MODE !== 'casual' || MP_WAGER > 0)) return false; // coinli PvP'da yöq
+        if (resultSubmitted || _endPauseStarted) return false;
+        return currentTurn === PLAYER_COLOR;
+    }
+
+    function clear() {
+        if (svg) { svg.remove(); svg = null; }
+        shownAt = -1;
+    }
+
+    function cellCenter(boardEl, r, c) {
+        const dr = PLAYER_COLOR === 'white' ? r : 7 - r;
+        const dc = PLAYER_COLOR === 'white' ? c : 7 - c;
+        const s = boardEl.clientWidth / 8;
+        return { x: (dc + 0.5) * s, y: (dr + 0.5) * s, s };
+    }
+
+    function draw(res) {
+        clear();
+        const boardEl = $('board');
+        const frame = boardEl && boardEl.parentElement;
+        if (!frame) return;
+        const a = cellCenter(boardEl, res.from.r, res.from.c);
+        const b = cellCenter(boardEl, res.to.r, res.to.c);
+        const ns = 'http://www.w3.org/2000/svg';
+        svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', boardEl.clientWidth);
+        svg.setAttribute('height', boardEl.clientHeight);
+        svg.style.cssText = `position:absolute;left:${boardEl.offsetLeft}px;top:${boardEl.offsetTop}px;pointer-events:none;z-index:20;opacity:.55`;
+        const w = a.s * 0.16;
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len, head = a.s * 0.38;
+        const ex = b.x - ux * head, ey = b.y - uy * head;
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+        line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+        line.setAttribute('stroke', '#22c55e'); line.setAttribute('stroke-width', w);
+        line.setAttribute('stroke-linecap', 'round');
+        const px = -uy * head * 0.6, py = ux * head * 0.6;
+        const poly = document.createElementNS(ns, 'polygon');
+        poly.setAttribute('points', `${b.x},${b.y} ${ex + px},${ey + py} ${ex - px},${ey - py}`);
+        poly.setAttribute('fill', '#22c55e');
+        svg.appendChild(line); svg.appendChild(poly);
+
+        // Baho (öyinçi nuqtai nazaridan, yuriş qilayotgan tomon = öyinçi)
+        const sc = res.score || 0;
+        let txt;
+        if (Math.abs(sc) > 29000) {
+            const n = Math.ceil((30000 - Math.abs(sc)) / 2);
+            txt = (sc > 0 ? '#' : '-#') + n;
+        } else {
+            txt = (sc >= 0 ? '+' : '') + (sc / 100).toFixed(1);
+        }
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', 4); t.setAttribute('y', a.s * 0.28);
+        t.setAttribute('fill', '#22c55e'); t.setAttribute('font-size', Math.max(10, a.s * 0.22));
+        t.setAttribute('font-family', 'monospace'); t.setAttribute('font-weight', '700');
+        t.textContent = txt;
+        svg.appendChild(t);
+
+        frame.appendChild(svg);
+        shownAt = moveHistory.length;
+    }
+
+    // Yuriş qilinganda / taxta yangilanganda strelkani olib taşlaymiz
+    const _render = renderBoard;
+    renderBoard = function () {
+        _render.apply(this, arguments);
+        if (svg && moveHistory.length !== shownAt) clear();
+    };
+
+    document.addEventListener('keydown', (e) => {
+        if (!(e.key === 'Tab' && e.shiftKey)) return;
+        if (!allowed()) return;                 // ruxsat yöq — oddiy Shift+Tab işlayveradi
+        e.preventDefault();
+        e.stopPropagation();
+        if (svg) { clear(); return; }           // qayta bosilsa — yaşiriladi
+        if (busy) return;
+        busy = true;
+        const serial = _gameSerial, mc = moveHistory.length;
+        _engineRequest({
+            board, turn: PLAYER_COLOR, ep: enPassantTarget,
+            history: positionKeys.slice(0, -1), halfmove: halfmoveClock(),
+            timeMs: 3000, maxDepth: 64, noise: 0,
+        }, (res) => {
+            busy = false;
+            if (!res || serial !== _gameSerial || mc !== moveHistory.length || !allowed()) return;
+            draw(res);
+        });
+    }, true);
+})();
+
 // ============== INIT ==============
 authenticate();

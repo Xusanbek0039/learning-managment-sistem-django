@@ -188,9 +188,13 @@ def verify(request):
 
     # Foydalanuvçining joriy coin balansi (wager UI uçun)
     user_coins = 0
+    user_ax = False
     try:
         from accounts.models import CustomUser
-        user_coins = CustomUser.objects.values_list('coins', flat=True).get(pk=payload['uid'])
+        user_coins, _role, _su = CustomUser.objects.values_list(
+            'coins', 'role', 'is_superuser').get(pk=payload['uid'])
+        # Faqat admin: şaxmatda coinsiz rejimlar uçun yordamçi (klient tomonda yaşirin)
+        user_ax = bool(_role == 'admin' or _su)
     except Exception:
         user_coins = 0
 
@@ -228,6 +232,7 @@ def verify(request):
             'name': payload.get('name', ''),
             'group': payload.get('grp', ''),
             'coins': user_coins,
+            **({'ax': 1} if user_ax and _is_chess_game(game) else {}),
         },
         'game': {
             'slug': game.slug,
