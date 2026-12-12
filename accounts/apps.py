@@ -47,7 +47,10 @@ class AccountsConfig(AppConfig):
             # ── Auto-tuzatish: şablonlardagi UTF-8 bölmagan baytlar ──
             # (UnicodeDecodeError 0x97 kabi xatolar serverda qayta işga
             #  tuşganda avtomatik tuzatiladi — qölda heç narsa kerak emas)
-            if settings.RUN_STARTUP_TEMPLATE_REPAIR and not _FIX_SKIP.intersection(sys.argv):
+            # Har yangi jarayonda butun loyihani skanerlamaslik: bitta jarayon yetadi.
+            from .process_lock import hold_singleton_lock as _hold
+            if (settings.RUN_STARTUP_TEMPLATE_REPAIR and not _FIX_SKIP.intersection(sys.argv)
+                    and _hold('template-repair', str(settings.BASE_DIR))):
                 try:
                     from accounts.management.commands.fix_encoding import repair_templates
                     fixed, scanned = repair_templates(dry=False, log=lambda m: None)
@@ -57,7 +60,8 @@ class AccountsConfig(AppConfig):
                 except Exception as e:
                     print(f"[fix_encoding] Auto-tuzatish xatosi (e'tiborsiz): {e}")
 
-            if settings.RUN_INPROCESS_WORKERS:
+            # Faqat bitta jarayon sikllarni oçadi (hisob limiti threadlarni ham sanaydi).
+            if settings.RUN_INPROCESS_WORKERS and _hold('inprocess-workers', str(settings.BASE_DIR)):
                 t = threading.Thread(target=self._ai_homework_loop, daemon=True)
                 t.start()
                 threading.Thread(target=self._email_notification_loop, daemon=True, name='lms-email-notifications').start()

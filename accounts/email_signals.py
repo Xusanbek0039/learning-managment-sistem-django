@@ -32,7 +32,9 @@ def remember_block_transition(sender, instance, raw=False, update_fields=None, *
 @receiver(post_save, sender=CustomUser)
 def notify_block_transition(sender, instance, raw=False, **kwargs):
     if not raw and getattr(instance, '_email_newly_blocked', False):
-        queue_email(instance, 'blocked', 'blocked:' + str(instance.pk) + ':' + uuid.uuid4().hex)
+        # immediate=False: bloklaş middleware içida (foydalanuvçi sörovida) böladi —
+        # SMTP 15s gaça sörovni uşlab qolmasin; xatni fon worker yuboradi.
+        queue_email(instance, 'blocked', 'blocked:' + str(instance.pk) + ':' + uuid.uuid4().hex, immediate=False)
 
 
 @receiver(post_save, sender=Certificate)

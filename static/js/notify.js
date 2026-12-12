@@ -19,8 +19,8 @@
   var cfg = window.ITC_NOTIFY || {};
   if (!cfg.feedUrl) return;
 
-  var POLL_ACTIVE = 15000;     // tab oçiq — 15s (rate-limit: 20 sörov/60s)
-  var POLL_IDLE = 45000;       // foydalanuvçi harakatsiz — sekinroq
+  var POLL_ACTIVE = 45000;     // tab oçiq — 45s (har tab serverni band qilmasin)
+  var POLL_IDLE = 120000;      // foydalanuvçi harakatsiz — 2 daqiqa
   var IDLE_AFTER = 120000;     // 2 daqiqa harakatsizlik
   var TOAST_LIFE = 6000;
   var MUTE_KEY = 'itc_notify_muted';

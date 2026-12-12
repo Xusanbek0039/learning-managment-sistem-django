@@ -131,6 +131,9 @@ class EmailLifecycleTests(TestCase):
             self.user.is_blocked = True
             self.user.save(update_fields=['is_blocked'])
             self.user.save(update_fields=['is_blocked'])
+        # Xat sörov içida yuborilmaydi — fon worker yuboradi.
+        self.assertEqual(len(mail.outbox), 0)
+        self._run_email_worker()
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('Ваш аккаунт заблокирован', mail.outbox[0].body)
         self.user.is_blocked = False
@@ -138,7 +141,12 @@ class EmailLifecycleTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.user.is_blocked = True
             self.user.save(update_fields=['is_blocked'])
+        self._run_email_worker()
         self.assertEqual(len(mail.outbox), 2)
+
+    def _run_email_worker(self):
+        from io import StringIO
+        call_command('send_email_notifications', stdout=StringIO())
 
     @override_settings(TEZCHECK_LATE_GRACE_DAYS=0)
     def test_automatic_payment_block_also_sends_email(self):
@@ -148,6 +156,8 @@ class EmailLifecycleTests(TestCase):
             BlockedUserMiddleware._check_auto_block(self.user)
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_blocked)
+        self.assertEqual(len(mail.outbox), 0)
+        self._run_email_worker()
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('Akkauntingiz bloklandi', mail.outbox[0].body)
 

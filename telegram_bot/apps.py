@@ -84,6 +84,18 @@ class TelegramBotConfig(AppConfig):
 
         webhook_url = f"{site_url}/telegrambotlms/webhook/"
 
+        # Har yangi Passenger jarayonida Telegram'ga so'rov yubormaslik:
+        # bir xil URL+secret 12 soat içida allaqaçon örnatilgan bölsa — ötkaziladi.
+        import hashlib
+        import tempfile
+        marker = os.path.join(tempfile.gettempdir(), 'lms-tg-webhook-' + hashlib.sha256(
+            f'{bot_token}:{webhook_url}:{secret}'.encode()).hexdigest()[:16])
+        try:
+            if time.time() - os.path.getmtime(marker) < 12 * 3600:
+                return
+        except OSError:
+            pass
+
         for attempt in range(3):
             try:
                 # `setWebhook` ATAYLAB har işga tuşişda qayta çaqiriladi:
@@ -106,6 +118,11 @@ class TelegramBotConfig(AppConfig):
                 result = resp.json()
                 if result.get('ok'):
                     print(f"Telegram webhook örnatildi: {webhook_url}")
+                    try:
+                        with open(marker, 'w'):
+                            pass
+                    except OSError:
+                        pass
                     return
                 if result.get('error_code') == 429:
                     wait = (result.get('parameters', {}) or {}).get('retry_after', 1) + 1

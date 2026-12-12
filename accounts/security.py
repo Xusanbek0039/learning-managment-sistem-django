@@ -880,6 +880,8 @@ def sanitize_text(text: str, max_length: int = 10000) -> str:
 
 _log_lock   = threading.Lock()
 _EVENT_TTL  = 60 * 60 * 24 * 7   # 7 kun
+_EVENT_WRITERS = 2
+_event_writer_slots = threading.BoundedSemaphore(_EVENT_WRITERS)
 
 
 def _log_security_event(
@@ -904,8 +906,15 @@ def _log_security_event(
         event_type, ip, user_id or "-", detail[:200],
     )
 
-    # DB ga asinxron yoziş
+    # DB ga asinxron yoziş. Bir vaqtda ko'pi bilan _EVENT_WRITERS ta thread:
+    # hujum paytida har hodisaga yangi thread hisob limitini (NPROC) töldirib,
+    # butun saytni "Resource Limit Is Reached" holatiga tuşirardi.
+    # Limit band bölsa yozuv faqat log faylda qoladi.
+    if not _event_writer_slots.acquire(blocking=False):
+        return
+
     def _db_write():
+        from django.db import connection
         try:
             from accounts.models import SecurityEvent
             SecurityEvent.objects.create(
@@ -917,8 +926,14 @@ def _log_security_event(
             )
         except Exception as exc:
             logger.debug("SecurityEvent DB write failed: %s", exc)
+        finally:
+            connection.close()  # thread ulanişi oçiq qolib ketmasin
+            _event_writer_slots.release()
 
-    threading.Thread(target=_db_write, daemon=True).start()
+    try:
+        threading.Thread(target=_db_write, daemon=True).start()
+    except RuntimeError:
+        _event_writer_slots.release()
 
 
 def log_security_event(
