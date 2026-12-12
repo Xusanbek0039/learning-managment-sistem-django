@@ -241,6 +241,17 @@
 
   /* ARIZA */
   #ariza{padding-bottom:40px}
+  .host{border-radius:36px;padding:60px;display:grid;grid-template-columns:1.05fr .95fr;gap:50px;align-items:center;position:relative;overflow:hidden}
+  .host h2{font-size:clamp(36px,4.4vw,60px)}
+  .host .sub b{color:var(--ink)}
+  .host-cta{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap}
+  .host-list{display:grid;gap:12px}
+  .host-list .hi{display:flex;gap:14px;align-items:center;padding:14px 18px;border-radius:18px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,transparent)}
+  .host-list .hi>i{font-size:22px;color:var(--acc);width:28px;text-align:center}
+  .host-list b{display:block;font-size:16px}
+  .host-list small{color:var(--muted);font-size:13px}
+  @media(max-width:960px){.host{grid-template-columns:1fr;padding:30px;gap:30px}}
+  @media(max-width:600px){.host{padding:24px 18px;border-radius:26px}}
   .apply{border-radius:36px;padding:70px;display:grid;grid-template-columns:1.1fr .9fr;gap:60px;align-items:center;overflow:hidden;position:relative}
   .apply h2{font-size:clamp(40px,5vw,68px)}
   .apply form{display:grid;gap:12px}
@@ -326,7 +337,7 @@
 
 <nav><div class="wrap">
   <div class="navbox"><a class="logo" href="#hero">&lt;<b>it</b>creative /&gt;</a></div>
-  <div class="navbox links"><a href="#yonalishlar">Yönalişlar</a>{% if paid_courses %}<a href="#pullik">Pullik kurslar</a>{% endif %}<a href="#coin">Coin</a><a href="#imkoniyat">Platforma</a>{% if posts %}<a href="#yangiliklar">Yangiliklar</a>{% endif %}</div>
+  <div class="navbox links"><a href="#yonalishlar">Yönalişlar</a>{% if paid_courses %}<a href="#pullik">Pullik kurslar</a>{% endif %}<a href="#coin">Coin</a><a href="#imkoniyat">Platforma</a><a href="#hosting">Hosting</a>{% if posts %}<a href="#yangiliklar">Yangiliklar</a>{% endif %}</div>
   <div class="navbox">
     <button class="btn ico-btn mag" id="themeBtn" title="Dark / Light"><i class="bi bi-sun i-sun"></i><i class="bi bi-moon-stars i-moon"></i></button>
     <a class="btn btn-acc btn-sm mag" href="{% url 'login' %}">Kiriş <i class="bi bi-arrow-right"></i></a>
@@ -453,9 +464,28 @@
     </div>
   </div></section>
 
-  <!-- ═════════ 5. QADAMLAR ═════════ -->
+  <!-- ═════════ 5. BEPUL HOSTING (itc-host.uz) ═════════ -->
+  <section id="hosting"><div class="wrap">
+    <div class="host glass rv">
+      <div>
+        <div class="lbl">05 — Bepul hosting</div>
+        <h2>Loyihangizni <em>internetga</em> çiqaring</h2>
+        <p class="sub"><b>itc-host.uz</b> — IT Creative Academy'ning öz hosting xizmati. Akademiyamizda öqiyotgan har bir öquvçi uçun <b>mutlaqo bepul</b>: web sayt, Telegram bot va istalgan boşqa loyihangizni bemalol deploy qiling.</p>
+        <div class="host-cta"><a class="btn btn-acc mag" href="https://itc-host.uz" target="_blank" rel="noopener">itc-host.uz ga ötiş <i class="bi bi-arrow-up-right"></i></a></div>
+      </div>
+      <div class="host-list">
+        <div class="hi"><i class="bi bi-gift"></i><div><b>Öquvçilar uçun bepul</b><small>ITC Academy talabalariga hech qanday tölovsiz</small></div></div>
+        <div class="hi"><i class="bi bi-github"></i><div><b>Faqat GitHub profil kerak</b><small>Boşqa hech narsa talab qilinmaydi</small></div></div>
+        <div class="hi"><i class="bi bi-globe2"></i><div><b>Web saytlar</b><small>Portfolio, landing, Django / Node loyihalar</small></div></div>
+        <div class="hi"><i class="bi bi-telegram"></i><div><b>Telegram botlar</b><small>Botingiz 24/7 işlab turadi</small></div></div>
+        <div class="hi"><i class="bi bi-rocket-takeoff"></i><div><b>Istalgan loyiha</b><small>Örganganingizni real loyihada sinang</small></div></div>
+      </div>
+    </div>
+  </div></section>
+
+  <!-- ═════════ 6. QADAMLAR ═════════ -->
   <section id="qadamlar"><div class="wrap">
-    <div class="lbl rv">05 — Boşlaş</div>
+    <div class="lbl rv">06 — Boşlaş</div>
     <h2 class="rv">4 qadamda <em>boşlang</em></h2>
     <div class="steps" id="steps">
       <div class="line"><i id="sline"></i></div>
@@ -469,7 +499,7 @@
   {% if posts %}
   <!-- ═════════ 6. YANGILIKLAR (blog Post) ═════════ -->
   <section id="yangiliklar"><div class="wrap">
-    <div class="news-head"><div><div class="lbl rv">06 — Blog</div><h2 class="rv">IT dunyosidan <em>yangiliklar</em></h2></div><a class="btn mag rv" href="{% url 'blog:post_list' %}">Barça postlar <i class="bi bi-arrow-up-right"></i></a></div>
+    <div class="news-head"><div><div class="lbl rv">07 — Blog</div><h2 class="rv">IT dunyosidan <em>yangiliklar</em></h2></div><a class="btn mag rv" href="{% url 'blog:post_list' %}">Barça postlar <i class="bi bi-arrow-up-right"></i></a></div>
     <div class="posts">
       {% for post in posts %}
       <a class="post glass rv" href="{% url 'blog:post_detail' post.token %}"><div class="img"><div style="{% if post.image %}background:url('{{ post.image.url }}') center/cover{% else %}background:linear-gradient(135deg,{% cycle '#0e7490,#7c3aed' '#be185d,#f59e0b' '#15803d,#22d3ee' %}){% endif %}">{% if not post.image %}<i class="bi bi-journal-richtext"></i>{% endif %}</div></div>
@@ -481,11 +511,12 @@
 
   <!-- ═════════ 7. FAQ ═════════ -->
   <section id="faq"><div class="wrap faq">
-    <div><div class="lbl rv">07 — Savollar</div><h2 class="rv">Köp beriladigan <em>savollar</em></h2></div>
+    <div><div class="lbl rv">08 — Savollar</div><h2 class="rv">Köp beriladigan <em>savollar</em></h2></div>
     <div>
       <div class="qa rv"><button>Dasturlaşni bilmasam ham böladimi? <i class="bi bi-plus-lg"></i></button><div class="ans"><p>Ha. Kurslar noldan boşlanadi, har kuni bitta bölim oçiladi va ustoz har bir vazifani tekşiradi.</p></div></div>
       <div class="qa rv"><button>Pullik va oddiy kurslar farqi nima? <i class="bi bi-plus-lg"></i></button><div class="ans"><p>Pullik kurslar bir martalik tölov bilan darhol oçiladi. Boşqa kurslarga ariza orqali yozilasiz.</p></div></div>
       <div class="qa rv"><button>Coin'ni nima qilsa böladi? <i class="bi bi-plus-lg"></i></button><div class="ans"><p>Dökondan sovğa oliş, premium, AI yordamçi, qayta topşiriş, öyinlar, döstga ötkaziş va kurslarga çegirma uçun işlatiladi.</p></div></div>
+      <div class="qa rv"><button>Loyihalarimni qayerga joylaştiraman? <i class="bi bi-plus-lg"></i></button><div class="ans"><p>ITC Academy öquvçilari uçun <a href="https://itc-host.uz" target="_blank" rel="noopener" style="color:var(--acc)">itc-host.uz</a> hostingi mutlaqo bepul. Faqat GitHub profilingiz bölsa kifoya — web sayt, Telegram bot va boşqa loyihalarni deploy qilasiz.</p></div></div>
       <div class="qa rv"><button>Ota-onam natijalarimni köradimi? <i class="bi bi-plus-lg"></i></button><div class="ans"><p>Ha, ota-ona paneli orqali davomat, baholar va uy vazifalari real vaqtda körinadi.</p></div></div>
     </div>
   </div></section>
@@ -493,7 +524,7 @@
   <!-- ═════════ 8. ARIZA (CourseApplication) ═════════ -->
   <section id="ariza"><div class="wrap">
     <div class="apply glass rv">
-      <div><div class="lbl">08 — Ariza</div><h2>Birinçi qadamni <em>hozir</em> qöying</h2><p class="sub">Ma'lumot qoldiring — menejerimiz boğlanadi va mos yönalişni tanlaşda yordam beradi.</p></div>
+      <div><div class="lbl">09 — Ariza</div><h2>Birinçi qadamni <em>hozir</em> qöying</h2><p class="sub">Ma'lumot qoldiring — menejerimiz boğlanadi va mos yönalişni tanlaşda yordam beradi.</p></div>
       {% if success %}
       <div class="ok-msg"><i class="bi bi-check-circle-fill"></i><h3>Arizangiz qabul qilindi! 🎉</h3><p>24 soat içida mutaxassislarimiz siz bilan boğlanadi.</p></div>
       {% else %}
