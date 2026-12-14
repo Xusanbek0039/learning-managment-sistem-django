@@ -173,13 +173,54 @@
 .lv-wait i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: lvWait 1.2s infinite; }
 .lv-wait i:nth-child(2) { animation-delay: .2s; } .lv-wait i:nth-child(3) { animation-delay: .4s; }
 @keyframes lvWait { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.lv-idle-demo { position: relative; }
-.lv-demo-frame { padding: 10px; border-radius: 18px; background: linear-gradient(145deg, #6b4423, #3e2512 55%, #6b4423); box-shadow: 0 20px 40px rgba(0, 0, 0, .25); }
-.lv-demo-frame .bv-board { border-radius: 6px; }
-.lv-demo-badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 4; white-space: nowrap; padding: .3rem .8rem; border-radius: 999px; font-size: .72rem; font-weight: 800; background: var(--ds-surface, #fff); color: var(--ds-text, #0f172a); border: 1px solid var(--ds-border, rgba(15, 23, 42, .12)); box-shadow: 0 6px 16px rgba(15, 23, 42, .12); }
-.lv-demo-cap { margin-top: .7rem; text-align: center; font-size: .82rem; color: var(--ds-text-muted, #64748b); min-height: 1.3em; }
-.lv-demo-cap b { color: var(--ds-text, #0f172a); font-family: var(--ds-font-mono, ui-monospace, monospace); }
-.lv-demo-cap .mate { color: #dc2626; font-weight: 900; }
+.lv-idle-demo { width: 100%; }
+.lv-tv {
+    border-radius: 22px; overflow: hidden; color: #e2e8f0;
+    background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);
+    border: 1px solid rgba(255, 255, 255, .08);
+    box-shadow: 0 24px 50px rgba(15, 23, 42, .35), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.lv-tv-head { display: flex; align-items: center; gap: .7rem; padding: .8rem .9rem .7rem; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.lv-tv-rec { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .55rem; border-radius: 6px; background: rgba(245, 158, 11, .15); color: #fbbf24; font-size: .64rem; font-weight: 900; letter-spacing: .12em; }
+.lv-tv-rec i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: lvBlink 1.4s infinite; }
+.lv-tv-title { flex: 1; min-width: 0; line-height: 1.2; }
+.lv-tv-title b { display: block; color: #fff; font-size: .95rem; }
+.lv-tv-title small { color: #94a3b8; font-size: .72rem; }
+.lv-tv-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: #fff; display: grid; place-items: center; cursor: pointer; transition: .15s; }
+.lv-tv-btn:hover { background: rgba(255, 255, 255, .14); }
+.lv-tv-pl { display: flex; align-items: center; gap: .6rem; padding: .55rem .9rem; font-size: .84rem; }
+.lv-tv-pl .lv-av { width: 30px; height: 30px; font-size: .75rem; flex-shrink: 0; }
+.lv-tv-pl .who { flex: 1; min-width: 0; line-height: 1.15; }
+.lv-tv-pl .who b { display: block; color: #f1f5f9; }
+.lv-tv-pl .who small { color: #94a3b8; font-size: .7rem; }
+.lv-tv-turn { font-size: .66rem; font-weight: 800; letter-spacing: .06em; padding: .18rem .5rem; border-radius: 999px; background: rgba(34, 197, 94, .16); color: #4ade80; opacity: 0; transition: opacity .25s; }
+.lv-tv-pl.on .lv-tv-turn { opacity: 1; }
+.lv-tv-pl.win .lv-tv-turn { opacity: 1; background: rgba(245, 158, 11, .2); color: #fbbf24; }
+.lv-tv-stage { position: relative; margin: 0 .9rem; padding: 8px; border-radius: 12px; background: linear-gradient(145deg, #6b4423, #3e2512 55%, #6b4423); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 10px 24px rgba(0, 0, 0, .35); }
+.lv-tv-stage .bv-board { border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); }
+.lv-tv-stage .bv-sq.to::after { background: rgba(250, 204, 21, .55); }
+.lv-tv-stage.great .bv-sq.to::after { background: rgba(56, 189, 248, .6); box-shadow: inset 0 0 0 3px #38bdf8; }
+.lv-tv-toast {
+    position: absolute; left: 50%; top: 50%; z-index: 5; pointer-events: none; white-space: nowrap;
+    transform: translate(-50%, -50%) scale(.6); opacity: 0; transition: transform .35s cubic-bezier(.2, 1.4, .4, 1), opacity .25s;
+    padding: .55rem 1.1rem; border-radius: 999px; font-weight: 900; font-size: 1rem;
+    background: linear-gradient(135deg, #67e8f9, #0ea5e9); color: #04202b; box-shadow: 0 12px 30px rgba(14, 165, 233, .5), 0 0 0 3px rgba(255, 255, 255, .75);
+}
+.lv-tv-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.lv-tv-toast.mate { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #2a1700; box-shadow: 0 12px 30px rgba(245, 158, 11, .55), 0 0 0 3px rgba(255, 255, 255, .75); }
+.lv-tv-foot { padding: .7rem .9rem .9rem; border-top: 1px solid rgba(255, 255, 255, .07); margin-top: .3rem; }
+.lv-tv-progress { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-bottom: .6rem; }
+.lv-tv-progress span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #6366f1, #f59e0b); transition: width .4s ease; }
+.lv-tv-note { font-size: .78rem; color: #cbd5e1; min-height: 1.25em; margin-bottom: .55rem; }
+.lv-tv-note b { color: #fff; font-family: var(--ds-font-mono, ui-monospace, monospace); }
+.lv-tv-moves { display: flex; flex-wrap: wrap; gap: .3rem; }
+.lv-tv-mv { border: 0; cursor: pointer; font: 700 .74rem var(--ds-font-mono, ui-monospace, monospace); padding: .2rem .45rem; border-radius: 6px; background: rgba(255, 255, 255, .06); color: #94a3b8; transition: .15s; }
+.lv-tv-mv:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.lv-tv-mv .n { opacity: .55; margin-right: .15rem; }
+.lv-tv-mv.done { color: #e2e8f0; }
+.lv-tv-mv.great { color: #38bdf8; }
+.lv-tv-mv.mate { color: #fbbf24; }
+.lv-tv-mv.active { background: #6366f1; color: #fff; }
 /* Filtr böyiça topilmadi (partiyalar bor, lekin mos kelmadi) */
 .lv-nores { text-align: center; padding: 2.2rem 1rem; border-radius: 20px; margin-top: 1rem; background: var(--ds-surface-2, #f4f5f8); }
 .lv-nores i { font-size: 2rem; opacity: .5; display: block; margin-bottom: .4rem; }
@@ -295,10 +336,23 @@
                 </div>
                 <div class="lv-idle-note"><span class="lv-wait"><i></i><i></i><i></i></span> Sahifa özi yangilanadi — yangi partiya boşlanişi bilan u şu yerda paydo böladi.</div>
             </div>
-            <div class="lv-idle-demo" aria-label="Namuna partiya">
-                <span class="lv-demo-badge">🎬 Namuna partiya: Legal mati</span>
-                <div class="lv-demo-frame"><div id="lv-demo"></div></div>
-                <div class="lv-demo-cap" id="lv-demo-cap" aria-live="off"></div>
+            <div class="lv-idle-demo">
+                <div class="lv-tv" aria-label="Namuna partiya: Legal mati">
+                    <div class="lv-tv-head">
+                        <span class="lv-tv-rec"><i></i> TAKROR</span>
+                        <span class="lv-tv-title"><b>Legal mati</b><small>Parij, 1750 · 7 yurişda mat</small></span>
+                        <button class="lv-tv-btn" type="button" id="lv-demo-restart" aria-label="Boşidan"><i class="bi bi-arrow-counterclockwise"></i></button>
+                        <button class="lv-tv-btn" type="button" id="lv-demo-toggle" aria-label="Pauza"><i class="bi bi-pause-fill"></i></button>
+                    </div>
+                    <div class="lv-tv-pl" id="lv-tv-black"><span class="lv-av b">S</span><span class="who"><b>Saint Brie</b><small>Qora donalar</small></span><span class="lv-tv-turn">YURMOQDA</span></div>
+                    <div class="lv-tv-stage" id="lv-tv-stage"><div id="lv-demo"></div><div class="lv-tv-toast" id="lv-tv-toast"></div></div>
+                    <div class="lv-tv-pl" id="lv-tv-white"><span class="lv-av w">L</span><span class="who"><b>de Legal</b><small>Oq donalar</small></span><span class="lv-tv-turn">YURMOQDA</span></div>
+                    <div class="lv-tv-foot">
+                        <div class="lv-tv-progress"><span id="lv-tv-bar"></span></div>
+                        <div class="lv-tv-note" id="lv-tv-note"></div>
+                        <div class="lv-tv-moves" id="lv-tv-moves"></div>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -479,7 +533,6 @@
 
     // ---- Efir jim bölganda: namuna partiya (Legal mati, 1750) özi öynaladi ----
     var Demo = (function () {
-        // [rang, [dan], [ga], SAN]
         var GAME = [
             ['w', [6, 4], [4, 4], 'e4'], ['b', [1, 4], [3, 4], 'e5'],
             ['w', [7, 6], [5, 5], 'Nf3'], ['b', [1, 3], [2, 3], 'd6'],
@@ -489,30 +542,90 @@
             ['w', [4, 2], [1, 5], 'Bxf7+'], ['b', [0, 4], [1, 4], 'Ke7'],
             ['w', [5, 2], [3, 3], 'Nd5#'],
         ].map(function (m) { return { c: m[0], f: m[1], t: m[2], san: m[3] }; });
-        var NOTES = { 8: "Vazir qurbon! Ot e5 ga sakraydi", 9: 'Qora vazirni oldi...', 12: 'Mat! Uç yengil figura vazirdan kuçli çiqdi' };
+        // yuriş indeksi -> {izoh, taxta ustidagi yozuv}
+        var NOTES = {
+            0: { t: 'Klassik oçiliş: markazni egallaş' },
+            5: { t: 'Qora ot f3 ni bağlab qöydi — vazir xavf ostida' },
+            8: { t: 'Vazirni ataylab qurbon qiladi!', pop: '!! Vazir qurbon' },
+            9: { t: 'Qora "sovğa"ni oldi... bu tuzoq edi' },
+            10: { t: 'Şox! Şoh qoçişga majbur' },
+            12: { t: 'Mat! Uç yengil figura vazirdan kuçli çiqdi', pop: '♚ MAT!', mate: true },
+        };
         var pos = BV.positions(GAME, 'chess');
-        var ply = 0, timer = null;
-        function draw() {
-            BV.render($('lv-demo'), pos[ply], { kind: 'chess', last: ply ? GAME[ply - 1] : null });
-            var cap = $('lv-demo-cap');
-            if (!ply) { cap.textContent = 'Boşlanğiç pozitsiya'; return; }
-            var m = GAME[ply - 1], n = Math.ceil(ply / 2);
-            cap.innerHTML = n + (m.c === 'w' ? '. ' : '... ') + '<b>' + esc(m.san) + '</b>' +
-                (NOTES[ply - 1] ? ' — <span' + (ply === GAME.length ? ' class="mate"' : '') + '>' + esc(NOTES[ply - 1]) + '</span>' : '');
+        var ply = 0, timer = null, paused = false, running = false, toastT = null;
+
+        $('lv-tv-moves').innerHTML = GAME.map(function (m, i) {
+            var cls = i === GAME.length - 1 ? ' mate' : (NOTES[i] && NOTES[i].pop ? ' great' : '');
+            return '<button type="button" class="lv-tv-mv' + cls + '" data-ply="' + (i + 1) + '">' +
+                (m.c === 'w' ? '<span class="n">' + (i / 2 + 1) + '.</span>' : '') + esc(m.san) + '</button>';
+        }).join('');
+
+        function toast(info) {
+            var el = $('lv-tv-toast');
+            clearTimeout(toastT);
+            el.classList.remove('show');
+            if (!info || !info.pop) return;
+            el.textContent = info.pop;
+            el.classList.toggle('mate', !!info.mate);
+            requestAnimationFrame(function () { el.classList.add('show'); });
+            toastT = setTimeout(function () { el.classList.remove('show'); }, info.mate ? 3200 : 1700);
         }
-        function step() {
-            ply = ply >= GAME.length ? 0 : ply + 1;
-            draw();
-            timer = setTimeout(step, ply === GAME.length ? 4200 : (ply === 0 ? 1500 : 1300));
+        function draw(withToast) {
+            var last = ply ? GAME[ply - 1] : null, info = ply ? NOTES[ply - 1] : null;
+            BV.render($('lv-demo'), pos[ply], { kind: 'chess', last: last });
+            $('lv-tv-stage').classList.toggle('great', !!(info && info.pop));
+            var over = ply === GAME.length;
+            var toMove = ply % 2 === 0 ? 'white' : 'black';
+            $('lv-tv-white').classList.toggle('on', !over && toMove === 'white');
+            $('lv-tv-black').classList.toggle('on', !over && toMove === 'black');
+            $('lv-tv-white').classList.toggle('win', over);
+            $('lv-tv-white').querySelector('.lv-tv-turn').textContent = over ? '🏆 ĞOLIB' : 'YURMOQDA';
+            $('lv-tv-bar').style.width = (ply / GAME.length * 100) + '%';
+            $('lv-tv-note').innerHTML = !ply ? "Boşlanğiç pozitsiya — partiya boşlanmoqda"
+                : Math.ceil(ply / 2) + (last.c === 'w' ? '. ' : '... ') + '<b>' + esc(last.san) + '</b>' +
+                  (info ? ' — ' + esc(info.t) : '');
+            document.querySelectorAll('.lv-tv-mv').forEach(function (b) {
+                var n = +b.dataset.ply;
+                b.classList.toggle('active', n === ply);
+                b.classList.toggle('done', n < ply);
+            });
+            if (withToast) toast(info); else toast(null);
         }
+        function schedule() {
+            clearTimeout(timer);
+            if (paused || !running) return;
+            var wait = ply === GAME.length ? 4500 : (ply === 0 ? 1500 : (NOTES[ply - 1] && NOTES[ply - 1].pop ? 2200 : 1300));
+            timer = setTimeout(function () {
+                ply = ply >= GAME.length ? 0 : ply + 1;
+                draw(true);
+                schedule();
+            }, wait);
+        }
+        function setPaused(v) {
+            paused = v;
+            var b = $('lv-demo-toggle');
+            b.innerHTML = v ? '<i class="bi bi-play-fill"></i>' : '<i class="bi bi-pause-fill"></i>';
+            b.setAttribute('aria-label', v ? 'Davom ettiriş' : 'Pauza');
+            schedule();
+        }
+        $('lv-demo-toggle').onclick = function () { setPaused(!paused); };
+        $('lv-demo-restart').onclick = function () { ply = 0; draw(false); setPaused(false); };
+        $('lv-tv-moves').onclick = function (e) {
+            var b = e.target.closest('[data-ply]');
+            if (!b) return;
+            ply = +b.dataset.ply;
+            draw(true);
+            setPaused(true);
+        };
         return {
             start: function () {
-                if (timer) return;
-                draw();
-                if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) timer = setTimeout(step, 1200);
-                else { ply = GAME.length; draw(); }
+                if (running) return;
+                running = true;
+                if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { ply = GAME.length; paused = true; setPaused(true); }
+                draw(false);
+                schedule();
             },
-            stop: function () { clearTimeout(timer); timer = null; },
+            stop: function () { running = false; clearTimeout(timer); },
         };
     })();
     function tickClocks() {
