@@ -24,6 +24,7 @@ const URLS = {
     mpResign:`${API_BASE}/mp/resign/`,
     aiStart: `${API_BASE}/ai/start/`,
     aiMove:  `${API_BASE}/ai/move/`,
+    spectators: `${API_BASE}/board/spectators/`,
 };
 const LMS_HOST = API_BASE.replace(/\/api\/v1\/games\/external\/?$/, '');
 
@@ -495,6 +496,7 @@ function initBoard() {
 
 // ============== START GAME ==============
 function startGame(initialState = null) {
+    if (typeof specReset === 'function') specReset();
     autoFullscreen();
     if (!initialState) initBoard(); else board = initialState;
     selected = null;
@@ -2065,6 +2067,96 @@ function ckResultLinks() {
     if (!id) return;
     $('btn-result-replay').href = `${LMS_HOST}/games/board/${id}/replay/`;
     $('btn-result-pgn').href = `${LMS_HOST}/games/board/${id}/pgn/`;
+}
+
+
+// ============== TOMOŞABINLAR: kim partiyani körmoqda ==============
+const SPEC_POLL_MS = 5000;
+let _specKnown = null;        // Set<id> — birinçi javobdan keyin yangi kirganlarni aniqlaş uçun
+let _specTimer = null, _specBusy = false, _specMatch = null, _specNew = new Set();
+
+function specMatchId() {
+    if (MODE === 'ai') return _ckSrvBroken ? null : CK_AI_MATCH_ID;
+    return MATCH_ID;
+}
+const specEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+function specToast(text) {
+    let el = $('spec-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'spec-toast';
+        el.setAttribute('role', 'status');
+        el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9998;padding:10px 16px;border-radius:12px;background:rgba(15,23,42,.94);color:#fff;font-weight:600;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.35);max-width:92vw;transition:opacity .25s';
+        document.body.appendChild(el);
+    }
+    el.innerHTML = '<i class="bi bi-eye-fill"></i> ' + specEsc(text);
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 3000);
+}
+function specReset() {
+    _specKnown = null; _specMatch = null; _specNew = new Set();
+    if ($('spec-pill')) $('spec-pill').classList.add('hidden');
+    specClosePop();
+}
+function specClosePop() {
+    if (!$('spec-pop')) return;
+    $('spec-pop').classList.add('hidden');
+    $('spec-pill').setAttribute('aria-expanded', 'false');
+}
+function specRender(list) {
+    const pill = $('spec-pill');
+    if (!pill) return;
+    $('spec-count').textContent = list.length;
+    pill.classList.toggle('hidden', !list.length);
+    pill.title = list.length ? `${list.length} kişi tomoşa qilmoqda` : '';
+    $('spec-list').innerHTML = list.length ? list.map(s =>
+        `<div class="spec-item${_specNew.has(s.id) ? ' new' : ''}"><span class="spec-av">${specEsc(s.initial || '?')}</span>` +
+        `<span><b>${specEsc(s.name)}</b><small>@${specEsc(s.username || '')}</small></span></div>`
+    ).join('') : '<div class="spec-empty">Hozir heç kim tomoşa qilmayapti.</div>';
+    if (!list.length) specClosePop();
+}
+async function specPoll() {
+    const id = specMatchId();
+    const onGame = $('game-screen') && !$('game-screen').classList.contains('hidden');
+    if (!id || !onGame || _specBusy || document.hidden) {
+        if (!id || !onGame) specReset();
+        return;
+    }
+    if (_specMatch !== id) { specReset(); _specMatch = id; }
+    _specBusy = true;
+    try {
+        const { res, data } = await _ckPost(URLS.spectators, { match_id: id });
+        if (!res.ok || !data.ok || specMatchId() !== id) return;
+        const list = Array.isArray(data.spectators) ? data.spectators : [];
+        const ids = new Set(list.map(s => s.id));
+        if (_specKnown) {
+            const joined = list.filter(s => !_specKnown.has(s.id));
+            if (joined.length) {
+                joined.forEach(s => _specNew.add(s.id));
+                setTimeout(() => { joined.forEach(s => _specNew.delete(s.id)); }, 15000);
+                const who = joined.length === 1 ? joined[0].name : `${joined[0].name} va yana ${joined.length - 1} kişi`;
+                specToast(`${who} partiyangizni tomoşa qilmoqda`);
+                const pill = $('spec-pill');
+                pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
+            }
+        }
+        _specKnown = ids;
+        specRender(list);
+    } catch (_) { /* tarmoq xatosi — keyingi safar */ }
+    finally { _specBusy = false; }
+}
+if ($('spec-pill')) {
+    $('spec-pill').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pop = $('spec-pop'), open = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !open);
+        $('spec-pill').setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.spec-wrap')) specClosePop(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') specClosePop(); });
+    _specTimer = setInterval(specPoll, SPEC_POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) specPoll(); });
 }
 
 // ============== INIT ==============

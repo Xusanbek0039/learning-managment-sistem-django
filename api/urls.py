@@ -79,6 +79,7 @@ urlpatterns = [
     path('games/external/mp/invite/', games_board_api.mp_invite, name='external_game_mp_invite'),
     path('games/external/ai/start/',  games_board_api.ai_start,  name='external_game_ai_start'),
     path('games/external/ai/move/',   games_board_api.ai_move,   name='external_game_ai_move'),
+    path('games/external/board/spectators/', games_board_api.board_spectators, name='external_game_board_spectators'),
 
     # Gamification (XP / level / streak / achievements / leaderboard)
     path('games/external/gx/profile/',     games_external_api.gx_profile,     name='external_game_gx_profile'),

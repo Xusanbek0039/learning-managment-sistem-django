@@ -24,6 +24,7 @@ const URLS = {
     mpInvite:`${API_BASE}/mp/invite/`,
     aiStart: `${API_BASE}/ai/start/`,
     aiMove:  `${API_BASE}/ai/move/`,
+    spectators: `${API_BASE}/board/spectators/`,
 };
 // LMS sahifalari (tarix, qayta köriş, jonli) — API manzilidan hosil qilinadi
 const LMS_HOST = API_BASE.replace(/\/api\/v1\/games\/external\/?$/, '');
@@ -2336,6 +2337,7 @@ function askSetup({ kind = 'ai', diff = null, title = null } = {}) {
 // ---------- Har yangi öyin boşida ----------
 function resetLiveFeatures() {
     END_REASON = '';
+    if (typeof specReset === 'function') specReset();
     drawOfferBy = null;
     chatSeen = 0; chatLog = [];
     _lastGreatPly = -99;
@@ -2927,6 +2929,81 @@ async function refreshInvites() {
             refreshInvites();
         });
     } catch (_) {}
+}
+
+
+// ============== TOMOŞABINLAR: kim partiyani körmoqda ==============
+const SPEC_POLL_MS = 5000;
+let _specKnown = null;        // Set<id> — birinçi javobdan keyin yangi kirganlarni aniqlaş uçun
+let _specTimer = null, _specBusy = false, _specMatch = null, _specNew = new Set();
+
+function specMatchId() {
+    if (MODE === 'ai') return _aiSyncBroken ? null : AI_MATCH_ID;
+    return MATCH_ID;
+}
+function specReset() {
+    _specKnown = null; _specMatch = null; _specNew = new Set();
+    if ($('spec-pill')) $('spec-pill').classList.add('hidden');
+    specClosePop();
+}
+function specClosePop() {
+    if (!$('spec-pop')) return;
+    $('spec-pop').classList.add('hidden');
+    $('spec-pill').setAttribute('aria-expanded', 'false');
+}
+function specRender(list) {
+    const pill = $('spec-pill');
+    if (!pill) return;
+    $('spec-count').textContent = list.length;
+    pill.classList.toggle('hidden', !list.length);
+    pill.title = list.length ? `${list.length} kişi tomoşa qilmoqda` : '';
+    $('spec-list').innerHTML = list.length ? list.map(s =>
+        `<div class="spec-item${_specNew.has(s.id) ? ' new' : ''}"><span class="spec-av">${esc(s.initial || '?')}</span>` +
+        `<span><b>${esc(s.name)}</b><small>@${esc(s.username || '')}</small></span></div>`
+    ).join('') : '<div class="spec-empty">Hozir heç kim tomoşa qilmayapti.</div>';
+    if (!list.length) specClosePop();
+}
+async function specPoll() {
+    const id = specMatchId();
+    const onGame = $('game-screen') && !$('game-screen').classList.contains('hidden');
+    if (!id || !onGame || _specBusy || document.hidden) {
+        if (!id || !onGame) specReset();
+        return;
+    }
+    if (_specMatch !== id) { specReset(); _specMatch = id; }
+    _specBusy = true;
+    try {
+        const { res, data } = await aiApi(URLS.spectators, { match_id: id });
+        if (!res.ok || !data.ok || specMatchId() !== id) return;
+        const list = Array.isArray(data.spectators) ? data.spectators : [];
+        const ids = new Set(list.map(s => s.id));
+        if (_specKnown) {
+            const joined = list.filter(s => !_specKnown.has(s.id));
+            if (joined.length) {
+                joined.forEach(s => _specNew.add(s.id));
+                setTimeout(() => { joined.forEach(s => _specNew.delete(s.id)); }, 15000);
+                const who = joined.length === 1 ? joined[0].name : `${joined[0].name} va yana ${joined.length - 1} kişi`;
+                toast(`${who} partiyangizni tomoşa qilmoqda`, 'bi-eye-fill');
+                const pill = $('spec-pill');
+                pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
+            }
+        }
+        _specKnown = ids;
+        specRender(list);
+    } catch (_) { /* tarmoq xatosi — keyingi safar */ }
+    finally { _specBusy = false; }
+}
+if ($('spec-pill')) {
+    $('spec-pill').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pop = $('spec-pop'), open = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !open);
+        $('spec-pill').setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.spec-wrap')) specClosePop(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') specClosePop(); });
+    _specTimer = setInterval(specPoll, SPEC_POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) specPoll(); });
 }
 
 // ============== INIT ==============

@@ -340,3 +340,53 @@ class IdleArenaTests(LiveBase):
         self.assertContains(r, '/games/shaxmat/launch/')
         self.assertContains(r, '/games/shashka/launch/')
         self.assertEqual(r.context['cards'], [])
+
+
+class SpectatorPresenceTests(LiveBase):
+    """Öyinçi (bot bilan ham, odam bilan ham) kim tomoşa qilayotganini köradi."""
+
+    def spectators(self, user, match_id, game=None):
+        return self.api('board/spectators/', user, game=game, match_id=match_id)
+
+    def test_player_sees_spectator_of_ai_game(self):
+        ai = self.api('ai/start/', self.white, difficulty='easy', color='white').json()['match']
+        self.assertEqual(self.spectators(self.white, ai['id']).json()['count'], 0)
+        viewer = self.user('sp-viewer', first_name='Ali')
+        self.login(viewer)
+        self.assertEqual(self.client.get(f'/games/live/{ai["id"]}/').status_code, 200)
+        data = self.spectators(self.white, ai['id']).json()
+        self.assertEqual(data['count'], 1)
+        self.assertEqual(data['spectators'][0]['id'], viewer.id)
+        self.assertEqual(data['spectators'][0]['initial'], 'A')
+
+    def test_both_players_of_mp_game_see_spectator_and_leave_removes(self):
+        m = self.match(self.chess, chess_after(E4), move_count=1)
+        viewer = self.user('sp-viewer2')
+        self.login(viewer)
+        self.client.get(f'/games/live/{m.pk}/')
+        for player in (self.white, self.black):
+            self.assertEqual(self.spectators(player, m.pk).json()['count'], 1)
+        self.assertEqual(self.client.post(f'/games/live/{m.pk}/leave/').status_code, 200)
+        self.assertEqual(self.spectators(self.white, m.pk).json()['count'], 0)
+        m.refresh_from_db()
+        self.assertIn(viewer.id, m.spectator_ids)       # jami tarixda qoladi
+
+    def test_stale_spectator_expires(self):
+        import time
+        m = self.match(self.chess, chess_after(E4), move_count=1)
+        viewer = self.user('sp-viewer3')
+        m.spectator_seen = {str(viewer.id): int(time.time()) - 60}
+        m.save(update_fields=['spectator_seen'])
+        self.assertEqual(self.spectators(self.white, m.pk).json()['count'], 0)
+        self.assertEqual(m.spectator_count, 0)
+
+    def test_players_are_not_listed_as_spectators(self):
+        m = self.match(self.chess, chess_after(E4), move_count=1)
+        self.login(self.black)
+        self.client.get(f'/games/live/{m.pk}/state/')
+        self.assertEqual(self.spectators(self.white, m.pk).json()['count'], 0)
+
+    def test_only_participants_can_ask(self):
+        m = self.match(self.chess, chess_after(E4), move_count=1)
+        outsider = self.user('sp-outsider')
+        self.assertEqual(self.spectators(outsider, m.pk).status_code, 403)

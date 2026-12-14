@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <link rel="stylesheet" href="../_shared/gamify.css?v=1">
 <script>
 (function(){try{var m=localStorage.getItem('shashka_mode');if(m!=='light'&&m!=='dark'){m=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-mode',m);}catch(e){document.documentElement.setAttribute('data-mode','dark');}})();
@@ -134,6 +134,15 @@
             <span class="meta-pill mode-pill" id="mode-pill"><i class="bi bi-robot"></i> AI</span>
             <span class="meta-pill"><i class="bi bi-stopwatch"></i> <span id="timer">00:00</span></span>
             <span class="meta-pill"><i class="bi bi-hash"></i> <span id="move-counter">0</span></span>
+            <span class="spec-wrap">
+                <button class="meta-pill spec-pill hidden" id="spec-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Kim tomoşa qilmoqda">
+                    <span class="spec-live"></span><i class="bi bi-eye-fill"></i> <span id="spec-count">0</span>
+                </button>
+                <div class="spec-pop hidden" id="spec-pop" role="dialog" aria-label="Tomoşabinlar">
+                    <div class="spec-pop-head"><i class="bi bi-broadcast"></i> Partiyangizni tomoşa qilmoqda</div>
+                    <div class="spec-list" id="spec-list"></div>
+                </div>
+            </span>
         </div>
         <div class="top-actions">
             <button class="icon-btn" id="btn-eval-toggle" title="Baho şkalasi" aria-label="Baho şkalasini yoqiş yoki öçiriş" aria-pressed="true"><i class="bi bi-bar-chart-steps"></i></button>
@@ -274,7 +283,7 @@
 </div>
 
 <script src="engine.js?v=1"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 <script src="../_shared/gamify.js?v=1"></script>
 </body>
 </html>

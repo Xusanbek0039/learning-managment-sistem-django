@@ -2829,10 +2829,10 @@ def spectate_match(request, match_id):
         messages.info(request, "Bu öyin tugagan, live röyxatdan olib taşlandi.")
         return redirect('games:live_games')
 
-    # Tomoşabinni qöşiş
+    # Tomoşabinni qöşiş (öyinçilar "hozir tomoşa qilmoqda" röyxatida körinadi)
     is_player = match.player_role(request.user) is not None
     if not is_player:
-        match.add_spectator(request.user.id)
+        match.touch_spectator(request.user.id)
 
     return render(request, 'games/student/spectate.html', {
         'match': match,
@@ -2843,13 +2843,8 @@ def spectate_match(request, match_id):
 
 
 def _spectate_payload(match, moves_from=0):
-    from accounts.models import CustomUser
-    from .board_live import chat_payload, clock_payload, moves_slice
-    spectators = []
-    if match.spectator_ids:
-        for u in CustomUser.objects.filter(id__in=match.spectator_ids[-40:]).only(
-                'id', 'first_name', 'last_name', 'username')[:20]:
-            spectators.append({'id': u.id, 'name': u.get_full_name() or u.username})
+    from .board_live import chat_payload, clock_payload, moves_slice, spectators_payload
+    spectators = spectators_payload(match)
     try:
         moves_from = max(0, int(moves_from or 0))
     except (TypeError, ValueError):
@@ -2881,7 +2876,7 @@ def _spectate_payload(match, moves_from=0):
         'moves_from': moves_from,
         'moves': moves_slice(match, moves_from),
         'moves_total': len(match.moves or []),
-        'spectator_count': match.spectator_count,
+        'spectator_count': len(spectators),
         'spectators': spectators,
         'replay_url': reverse('games:board_replay', args=[match.id]),
     }
@@ -2900,7 +2895,20 @@ def spectate_state(request, match_id):
         return JsonResponse({'ok': False, 'error': "Bu öyinni live tomoşa qiliş qöllab-quvvatlanmaydi"}, status=400)
 
     _finish_stale_live_matches([match])
+    if match.status == 'active' and match.player_role(request.user) is None:
+        match.touch_spectator(request.user.id)
     return JsonResponse(_spectate_payload(match, request.GET.get('moves_from')))
+
+
+@login_required
+@require_POST
+def spectate_leave(request, match_id):
+    """Tomoşabin sahifani yopdi (navigator.sendBeacon) — öyinçilar röyxatidan darhol çiqadi."""
+    from .models import BoardMatch
+    match = BoardMatch.objects.filter(pk=match_id).only('id', 'spectator_seen').first()
+    if match:
+        match.leave_spectator(request.user.id)
+    return JsonResponse({'ok': True})
 
 
 # ============== TAXTA ÖYINLARI TARIXI / QAYTA KÖRIŞ / PGN ==============

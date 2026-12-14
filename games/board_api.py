@@ -23,6 +23,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from .board_live import (
+    spectators_payload,
     add_chat, after_move_clock, append_move, charge_clock, finish_match, normalize_time_control,
     refund_waiting, setup_clock,
 )
@@ -450,3 +451,28 @@ def mp_invite(request):
         return _ok(request)
 
     return _err(request, "Noma'lum amal")
+
+
+# ---------------------------------------------------------------------------
+# Kim tomoşa qilmoqda (öyinçi uçun)
+# ---------------------------------------------------------------------------
+
+@csrf_exempt
+def board_spectators(request):
+    """Body: {token, game, match_id} → hozir şu partiyani tomoşa qilayotganlar.
+
+    Faqat partiya iştirokçisiga beriladi (bot bilan ham, odam bilan ham).
+    """
+    data, user, game, err = _prelude(request)
+    if err:
+        return err
+    err = _board_game_only(request, game)
+    if err:
+        return err
+    match, role, err = _get_match(request, data, game, user, select_related=False)
+    if err:
+        return err
+    if match.status != 'active':
+        return _ok(request, count=0, spectators=[], status=match.status)
+    spectators = spectators_payload(match)
+    return _ok(request, count=len(spectators), spectators=spectators, status=match.status)

@@ -520,6 +520,8 @@ class BoardMatch(models.Model):
 
     # Tomoşabinlar röyxati (user ID lar JSON array sifatida)
     spectator_ids = models.JSONField(default=list, blank=True, verbose_name="Tomoşabinlar ID lari")
+    # Hozir tomoşa qilayotganlar: {"<user_id>": oxirgi_körinğan_unix_vaqt}
+    spectator_seen = models.JSONField(default=dict, blank=True, verbose_name="Tomoşabinlar (oxirgi körinişi)")
 
     # ===== Bot bilan öyin =====
     ai_level = models.CharField(max_length=10, choices=AI_LEVEL_CHOICES, blank=True, default='', verbose_name="Bot darajasi")
@@ -683,9 +685,62 @@ class BoardMatch(models.Model):
             self.spectator_ids.remove(user_id)
             self.save(update_fields=['spectator_ids'])
 
+    # Tomoşabin şunça soniya işida körinmasa — çiqib ketgan hisoblanadi
+    SPECTATOR_ACTIVE_SECONDS = 20
+    SPECTATOR_TOUCH_SECONDS = 8
+
+    def touch_spectator(self, user_id):
+        """Tomoşabin hali sahifada ekanini belgilaydi (DB ga eng köpi bilan 8 soniyada bir yoziladi)."""
+        import time
+        from django.db import transaction
+        now = int(time.time())
+        key = str(user_id)
+        seen = self.spectator_seen if isinstance(self.spectator_seen, dict) else {}
+        if now - int(seen.get(key) or 0) < self.SPECTATOR_TOUCH_SECONDS:
+            return
+        with transaction.atomic():
+            row = type(self).objects.select_for_update().only('id', 'spectator_seen', 'spectator_ids').get(pk=self.pk)
+            seen = row.spectator_seen if isinstance(row.spectator_seen, dict) else {}
+            # 1 soatdan eski yozuvlarni tozalaymiz
+            seen = {k: v for k, v in seen.items() if now - int(v or 0) < 3600}
+            seen[key] = now
+            ids = list(row.spectator_ids or [])
+            if user_id not in ids:
+                ids.append(user_id)
+            type(self).objects.filter(pk=self.pk).update(spectator_seen=seen, spectator_ids=ids)
+        self.spectator_seen = seen
+        self.spectator_ids = ids
+
+    def leave_spectator(self, user_id):
+        """Tomoşabin sahifani yopdi — darhol "hozir tomoşa qilayotganlar"dan olib taşlanadi."""
+        from django.db import transaction
+        key = str(user_id)
+        with transaction.atomic():
+            row = type(self).objects.select_for_update().only('id', 'spectator_seen').get(pk=self.pk)
+            seen = row.spectator_seen if isinstance(row.spectator_seen, dict) else {}
+            if key not in seen:
+                return
+            seen.pop(key, None)
+            type(self).objects.filter(pk=self.pk).update(spectator_seen=seen)
+        self.spectator_seen = seen
+
+    def active_spectator_ids(self):
+        """Hozir tomoşa qilayotganlar (oxirgi körinişi böyiça, birinçi kelgan birinçi)."""
+        import time
+        now = int(time.time())
+        seen = self.spectator_seen if isinstance(self.spectator_seen, dict) else {}
+        active = [(int(k), v) for k, v in seen.items()
+                  if str(k).isdigit() and now - int(v or 0) <= self.SPECTATOR_ACTIVE_SECONDS]
+        return [uid for uid, _ in sorted(active, key=lambda x: x[1])]
+
     @property
     def spectator_count(self):
-        """Tomoşabinlar soni"""
+        """Hozir tomoşa qilayotganlar soni"""
+        return len(self.active_spectator_ids())
+
+    @property
+    def total_spectator_count(self):
+        """Partiya davomida jami kirgan tomoşabinlar"""
         return len(self.spectator_ids) if self.spectator_ids else 0
 
     @property

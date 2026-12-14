@@ -174,8 +174,9 @@
         $('sp-spec-count').textContent = state.spectator_count || 0;
         var list = state.spectators || [];
         $('sp-specs').innerHTML = list.length ? list.map(function (s) {
-            return '<span class="bv-chip"><i class="bi bi-person-fill"></i> ' + esc(s.name) + '</span>';
-        }).join('') : '<div class="bv-nomoves">Hozirça faqat siz.</div>';
+            return '<span class="bv-chip"><i class="bi bi-person-fill"></i> ' + esc(s.name) +
+                (s.id === {{ request.user.id|default:0 }} ? ' <small>(siz)</small>' : '') + '</span>';
+        }).join('') : '<div class="bv-nomoves">Hozirça boşqa tomoşabin yöq.</div>';
     }
     function renderAll() {
         ended = state.status !== 'active';
@@ -240,6 +241,13 @@
     if (!ended) {
         timer = setInterval(poll, 1500);
         setInterval(tickClocks, 200);
+        // Sahifa yopilsa — öyinçilar "kim tomoşa qilmoqda" röyxatidan darhol çiqamiz
+        window.addEventListener('pagehide', function () {
+            if (!navigator.sendBeacon) return;
+            var fd = new FormData();
+            fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            navigator.sendBeacon("{% url 'games:spectate_leave' match.id %}", fd);
+        });
     }
 })();
 </script>

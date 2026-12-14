@@ -19,6 +19,7 @@ urlpatterns = [
     path('live/', views.live_games, name='live_games'),
     path('live/<int:match_id>/', views.spectate_match, name='spectate_match'),
     path('live/<int:match_id>/state/', views.spectate_state, name='spectate_state'),
+    path('live/<int:match_id>/leave/', views.spectate_leave, name='spectate_leave'),
     path('live/api/', views.live_games_api, name='live_games_api'),
     path('board/history/', views.board_history, name='board_history'),
     path('board/<int:match_id>/replay/', views.board_replay, name='board_replay'),

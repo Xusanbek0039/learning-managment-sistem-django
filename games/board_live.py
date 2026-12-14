@@ -171,6 +171,26 @@ def _is_chess(match):
     return 'chess' in engine or 'shaxmat' in engine
 
 
+def spectators_payload(match, limit=30):
+    """Hozir tomoşa qilayotganlar: [{id, name, username, initial}] (öyinçilarning özi kirmaydi)."""
+    from accounts.models import CustomUser
+    ids = match.active_spectator_ids()
+    players = {match.white_player_id, match.black_player_id}
+    ids = [i for i in ids if i not in players][:limit]
+    if not ids:
+        return []
+    users = {u.id: u for u in CustomUser.objects.filter(id__in=ids, is_active=True).only(
+        'id', 'first_name', 'last_name', 'username')}
+    out = []
+    for uid in ids:
+        u = users.get(uid)
+        if not u:
+            continue
+        name = u.get_full_name() or u.username
+        out.append({'id': u.id, 'name': name, 'username': u.username, 'initial': (name[:1] or '?').upper()})
+    return out
+
+
 def board_kind(match):
     return 'chess' if _is_chess(match) else 'checkers'
 
