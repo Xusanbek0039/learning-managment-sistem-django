@@ -271,17 +271,43 @@ function updateCompetitionReplay(data) {
     }
 }
 
+// LMS ulanişi: javob kelmasa cheksiz kutmaydi — 3 marta urinadi, keyin aniq sababni körsatadi
+async function verifyRequest() {
+    const body = JSON.stringify({ token: TOKEN, game: GAME, competition_id: COMPETITION_ID });
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        if (attempt > 1) $('auth-status').textContent = `Server javob bermayapti, qayta urinilmoqda (${attempt}/3)...`;
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 12000);
+        try {
+            const res = await fetch(URLS.verify, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: ctl.signal,
+            });
+            const text = await res.text();
+            let data = null;
+            try { data = JSON.parse(text); } catch (_) { /* HTML xato sahifasi */ }
+            if (!data) {
+                lastErr = new Error(`Server xatosi (HTTP ${res.status}). Sayt hali qayta işga tuşayotgan bölişi mumkin.`);
+                if (res.status >= 500 && attempt < 3) { await new Promise(r => setTimeout(r, 2000)); continue; }
+                throw lastErr;
+            }
+            return { res, data };
+        } catch (e) {
+            lastErr = e.name === 'AbortError' ? new Error('Server 12 soniya işida javob bermadi') : e;
+            if (attempt === 3) throw lastErr;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    throw lastErr || new Error('Ulanib bölmadi');
+}
+
 async function authenticate() {
     if (!TOKEN || !URLS.verify) {
         return showAuthError('<i class="bi bi-lock-fill"></i> Taşqi token topilmadi. LMS orqali kiring.');
     }
     try {
-        const res = await fetch(URLS.verify, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: TOKEN, game: GAME, competition_id: COMPETITION_ID })
-        });
-        const data = await res.json();
+        const { res, data } = await verifyRequest();
         if (!res.ok || !data.ok) {
             return showAuthError('<i class="bi bi-x-octagon-fill"></i> Autentifikatsiya xatosi: ' + (data.error || 'Noma\'lum'));
         }
@@ -317,7 +343,7 @@ function showAuthError(msg) {
     $('auth-status').textContent = "Ulanişda xato";
     $('auth-spinner').classList.add('hidden');
     $('auth-error').classList.remove('hidden');
-    $('auth-error').innerHTML = msg + `<br><br><a href="${RETURN_URL}" target="_top" style="color:#a5b4fc"><i class="bi bi-arrow-left-circle"></i> Öyinlarga qaytiş</a>`;
+    $('auth-error').innerHTML = msg + `<br><br><a href="${RETURN_URL}" target="_top" style="color:#a5b4fc"><i class="bi bi-arrow-left-circle"></i> Öyinlarga qaytiş</a><br><br><button type="button" onclick="location.reload()" style="padding:8px 14px;border-radius:10px;border:0;background:#6366f1;color:#fff;font-weight:700;cursor:pointer"><i class="bi bi-arrow-clockwise"></i> Qayta urinib köriş</button>`;
 }
 
 function renderUserHeader() {
