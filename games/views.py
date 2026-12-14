@@ -2779,10 +2779,19 @@ def live_games(request):
         if len(recent) >= 8:
             break
     cards = [_live_card_json(m) for m in active_matches]
+    # Efir böş bölganda "tez boşlaş" tugmalari uçun — faol şaxmat/şaşka öyinlari
+    play_games = []
+    for g in Game.objects.filter(game_type='external', is_active=True).order_by('title'):
+        engine = str((g.config or {}).get('engine') or g.slug).lower()
+        if 'chess' in engine or 'shaxmat' in engine:
+            play_games.append({'slug': g.slug, 'title': g.title, 'kind': 'chess'})
+        elif 'checkers' in engine or 'shashka' in engine:
+            play_games.append({'slug': g.slug, 'title': g.title, 'kind': 'checkers'})
     return render(request, 'games/student/live_games.html', {
         'cards': cards,
         'recent': recent,
         'stats': _live_stats(cards),
+        'play_games': play_games,
     })
 
 

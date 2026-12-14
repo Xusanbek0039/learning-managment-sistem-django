@@ -329,3 +329,14 @@ class ExportAndViewTests(LiveBase):
         self.login(self.black)
         r = self.client.get(f'/games/live/{self.m.pk}/')
         self.assertNotContains(r, '<img src=x onerror=alert(1)>')
+
+
+class IdleArenaTests(LiveBase):
+    def test_empty_arena_shows_quick_start(self):
+        self.login(self.white)
+        r = self.client.get('/games/live/')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'id="lv-idle"')
+        self.assertContains(r, '/games/shaxmat/launch/')
+        self.assertContains(r, '/games/shashka/launch/')
+        self.assertEqual(r.context['cards'], [])
