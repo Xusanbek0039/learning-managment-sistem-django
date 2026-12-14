@@ -103,13 +103,25 @@
 .lv-card {
     position: relative; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; text-decoration: none; color: inherit;
     background: var(--ds-surface, #fff); border: 1px solid var(--ds-border, rgba(15, 23, 42, .1));
-    box-shadow: 0 2px 8px rgba(15, 23, 42, .05); transition: transform .2s ease, box-shadow .2s ease, border-color .2s;
-    animation: lvIn .35s ease both;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05); transition: transform .2s ease, box-shadow .2s ease, border-color .3s, opacity .3s;
 }
-@keyframes lvIn { from { opacity: 0; transform: translateY(8px); } }
+.lv-card.enter { animation: lvIn .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes lvIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.lv-card.gone { opacity: 0; transform: scale(.96); pointer-events: none; }
+.lv-card.moved { border-color: rgba(245, 158, 11, .55); }
 .lv-card:hover { transform: translateY(-4px); box-shadow: 0 16px 34px rgba(15, 23, 42, .14); border-color: var(--ds-primary, #4f46e5); color: inherit; }
-.lv-card.flash { animation: lvFlash 1.2s ease; }
-@keyframes lvFlash { 0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .8); } 100% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); } }
+.lv-newmove {
+    position: absolute; top: 8px; right: 8px; z-index: 4; pointer-events: none;
+    padding: .18rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 800;
+    background: rgba(15, 23, 42, .78); color: #fde68a; backdrop-filter: blur(4px);
+    opacity: 0; transform: translateY(-4px); transition: opacity .3s, transform .3s;
+}
+.lv-card.moved .lv-newmove { opacity: 1; transform: none; }
+.lv-board-wrap .bv-board, .lv-feature .bv-board { transition: opacity .2s; }
+.lv-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; }
+.lv-sync.off .lv-live-dot { background: #ef4444; }
+.lv-sync.pulse .lv-live-dot { animation: lvSyncPulse .8s ease; }
+@keyframes lvSyncPulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .7); } 100% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); } }
 .lv-card-top { display: flex; justify-content: space-between; align-items: center; gap: .4rem; padding: .75rem .9rem .55rem; flex-wrap: wrap; }
 .lv-card-game { font-weight: 800; font-size: .88rem; display: flex; gap: .4rem; align-items: center; }
 .lv-card-game .gi { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: .95rem; background: rgba(245, 158, 11, .14); color: #b45309; }
@@ -247,7 +259,7 @@
     .lv-hero-pieces { display: none; }
     .lv-input { max-width: none; }
 }
-@media (prefers-reduced-motion: reduce) { .lv-radar-ico::before, .lv-radar-ico::after, .lv-wait i, .lv-card, .lv-card.flash, .lv-dot, .lv-tag.live::before, .lv-clock.low { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .lv-radar-ico::before, .lv-radar-ico::after, .lv-wait i, .lv-card.enter, .lv-sync.pulse .lv-live-dot, .lv-dot, .lv-tag.live::before, .lv-clock.low { animation: none !important; } }
 </style>
 {% endblock %}
 
@@ -287,7 +299,7 @@
     <section class="lv-sec">
         <div class="lv-sec-head">
             <h2><span class="ico"><i class="bi bi-collection-play-fill"></i></span> Barça jonli partiyalar</h2>
-            <span class="lv-sync" id="lv-sync"><i class="bi bi-arrow-repeat"></i> Avtomatik yangilanadi</span>
+            <span class="lv-sync" id="lv-sync"><span class="lv-live-dot"></span> <span id="lv-sync-t">Jonli rejim</span></span>
         </div>
         <div class="lv-tools" id="lv-tools">
             <div class="lv-tabs" role="tablist" aria-label="Öyin turi">
@@ -391,8 +403,6 @@
     var $ = function (id) { return document.getElementById(id); };
     var cards = JSON.parse($('live-initial').textContent || '[]');
     var filter = 'all', receivedAt = Date.now();
-    var prevMoves = {};   // id -> move_count (yangi yuriş bölgan kartani yoritiş uçun)
-    cards.forEach(function (c) { prevMoves[c.id] = c.move_count; });
 
     function matchesFilter(c) {
         if (filter === 'chess' || filter === 'checkers') return c.kind === filter;
@@ -428,13 +438,13 @@
         if (c.clock.running === role) v -= (Date.now() - receivedAt);
         return Math.max(0, v);
     }
+    // Soat matni bu yerda yozilmaydi — tickClocks() töldiradi (aks holda har yangilanişda element almaşadi)
     function clockHtml(c, role) {
         if (!c.clock) return '';
         var p = c[role] || {};
         if (p.bot) return '<span class="lv-clock" title="Botda soat yöq">∞</span>';
-        var ms = clockMs(c, role), run = c.clock.running === role;
-        return '<span class="lv-clock' + (run ? ' run' : '') + (run && ms < 20000 ? ' low' : '') +
-            '" data-id="' + c.id + '" data-clock="' + role + '">' + BV.fmtClock(ms) + '</span>';
+        return '<span class="lv-clock' + (c.clock.running === role ? ' run' : '') +
+            '" data-id="' + c.id + '" data-clock="' + role + '"></span>';
     }
     function avatar(p, role) {
         return '<span class="lv-av ' + role[0] + '">' + esc((p && p.initial) || '?') +
@@ -464,43 +474,131 @@
             '<span class="nm">' + esc(p.name) + '<small>' + esc(sub(p, role)) + '</small></span>' +
             (turn ? '<span class="lv-turn-dot" title="Yurmoqda"></span>' : '') + clockHtml(c, role) + '</div>';
     }
-    function cardHtml(c, i) {
-        var chess = c.kind === 'chess';
-        return '<a class="lv-card" href="' + esc(c.url) + '" data-id="' + c.id + '" style="animation-delay:' + Math.min(i, 12) * 30 + 'ms">' +
-            '<div class="lv-card-top"><span class="lv-card-game"><span class="gi' + (chess ? '' : ' ck') + '">' + (chess ? '♞' : '⛀') +
-            '</span>' + esc(c.game) + '</span><span>' + tags(c) + '</span></div>' +
-            playerRow(c, 'black') +
-            '<div class="lv-board-wrap"><div class="bv-slot"></div><div class="lv-hover"><span><i class="bi bi-play-fill"></i> Tomoşa qiliş</span></div></div>' +
-            playerRow(c, 'white') +
-            '<div class="lv-card-foot"><span><i class="bi bi-arrow-left-right"></i> ' + (c.move_count || 0) + ' yuriş</span>' +
-            '<span><i class="bi bi-hourglass-split"></i> ' + duration(c) + '</span>' +
-            '<span><i class="bi bi-eye-fill"></i> ' + (c.spectators || 0) + '</span></div></a>';
+    // ---- Kartalar: bir marta quriladi, keyin faqat özgargan qismi yangilanadi ----
+    var nodes = {};          // id -> karta elementi
+    var order = [];          // ekrandagi tartib (poll paytida sakramasligi uçun saqlanadi)
+    var featureId = null;
+
+    function patch(root, part, html) {
+        var n = root.querySelector('[data-part="' + part + '"]');
+        if (n && n._h !== html) { n.innerHTML = html; n._h = html; return true; }
+        return false;
     }
+    function boardKey(c) { return (c.move_count || 0) + '|' + JSON.stringify(c.last || null); }
+    function buildCard(c) {
+        var chess = c.kind === 'chess';
+        var el = document.createElement('a');
+        el.className = 'lv-card';
+        el.dataset.id = c.id;
+        el.innerHTML =
+            '<div class="lv-card-top"><span class="lv-card-game"><span class="gi' + (chess ? '' : ' ck') + '">' + (chess ? '♞' : '⛀') +
+            '</span>' + esc(c.game) + '</span><span data-part="tags"></span></div>' +
+            '<div data-part="black"></div>' +
+            '<div class="lv-board-wrap"><div class="bv-slot"></div><span class="lv-newmove">+ yangi yuriş</span>' +
+            '<div class="lv-hover"><span><i class="bi bi-play-fill"></i> Tomoşa qiliş</span></div></div>' +
+            '<div data-part="white"></div>' +
+            '<div class="lv-card-foot" data-part="foot"></div>';
+        return el;
+    }
+    function updateCard(el, c, isNew) {
+        el.href = c.url;
+        patch(el, 'tags', tags(c));
+        patch(el, 'black', playerRow(c, 'black'));
+        patch(el, 'white', playerRow(c, 'white'));
+        patch(el, 'foot', '<span><i class="bi bi-arrow-left-right"></i> ' + (c.move_count || 0) + ' yuriş</span>' +
+            '<span><i class="bi bi-hourglass-split"></i> ' + duration(c) + '</span>' +
+            '<span><i class="bi bi-eye-fill"></i> ' + (c.spectators || 0) + '</span>');
+        var key = boardKey(c);
+        if (el._board !== key) {
+            BV.render(el.querySelector('.bv-slot'), c.board, { kind: c.kind, last: c.last, mini: true });
+            if (el._board != null && !isNew) {          // haqiqiy yangi yuriş — yumşoq belgi
+                el.classList.add('moved');
+                clearTimeout(el._mt);
+                el._mt = setTimeout(function () { el.classList.remove('moved'); }, 2200);
+            }
+            el._board = key;
+        }
+    }
+    function renderGrid(resort) {
+        var grid = $('lv-grid');
+        var shown = cards.filter(function (c) { return matchesFilter(c) && matchesSearch(c); });
+        var byId = {};
+        shown.forEach(function (c) { byId[c.id] = c; });
+
+        // Tartib: foydalanuvçi filtr/saralaşni özgartirganda — qayta saralanadi;
+        // avtomatik yangilanişda — eski tartib saqlanadi, yangi partiyalar boşiga qöşiladi.
+        var next;
+        if (resort || !order.length) {
+            next = sorted(shown).map(function (c) { return String(c.id); });
+        } else {
+            var kept = order.filter(function (id) { return byId[id]; });
+            var fresh = sorted(shown.filter(function (c) { return kept.indexOf(String(c.id)) < 0; }))
+                .map(function (c) { return String(c.id); });
+            next = fresh.concat(kept);
+        }
+
+        // Tugagan / filtrdan çiqqan kartalar — sekin yöqoladi
+        Object.keys(nodes).forEach(function (id) {
+            if (byId[id]) return;
+            var el = nodes[id];
+            delete nodes[id];
+            el.classList.add('gone');
+            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+        });
+
+        var firstPaint = !grid.children.length;
+        next.forEach(function (id, i) {
+            var c = byId[id], el = nodes[id], isNew = !el;
+            if (isNew) {
+                el = nodes[id] = buildCard(c);
+                el.classList.add('enter');
+                el.style.animationDelay = (firstPaint ? Math.min(i, 12) * 35 : 0) + 'ms';
+                el.addEventListener('animationend', function () { el.classList.remove('enter'); el.style.animationDelay = ''; }, { once: true });
+            }
+            updateCard(el, c, isNew);
+            // Faqat örni haqiqatan özgargan bölsa DOMda köçiriladi
+            var at = grid.children[i];
+            if (at !== el) grid.insertBefore(el, at || null);
+        });
+        order = next;
+        return shown.length;
+    }
+
     function renderFeature(list) {
         var sec = $('lv-feature-sec');
-        var top = list.slice().sort(function (a, b) { return heat(b) - heat(a); })[0];
-        if (!top || list.length < 2) { sec.hidden = true; return; }
+        if (list.length < 2) { sec.hidden = true; featureId = null; return; }
+        // Tanlangan partiya tugamaguniça almaşmaydi (har 4 soniyada sakramasin)
+        var top = list.find(function (c) { return c.id === featureId; });
+        if (!top) top = list.slice().sort(function (a, b) { return heat(b) - heat(a); })[0];
         sec.hidden = false;
-        var w = top.white || {}, b = top.black || {};
         var el = $('lv-feature');
+        if (featureId !== top.id) {
+            featureId = top.id;
+            el._board = null;
+            el.innerHTML = '<div class="bv-slot-f"></div><div class="lv-f-info">' +
+                '<div class="lv-f-tags" data-part="tags"></div>' +
+                '<h3 class="lv-f-title">' + (top.kind === 'chess' ? '♞ ' : '⛀ ') + esc(top.game) + '</h3>' +
+                '<div class="lv-vs" data-part="vs"></div>' +
+                '<div class="lv-f-meta" data-part="meta"></div>' +
+                '<span class="lv-btn primary lv-f-cta"><i class="bi bi-broadcast"></i> Jonli tomoşa qiliş</span></div>';
+        }
         el.href = top.url;
-        el.innerHTML = '<div class="bv-slot-f"></div>' +
-            '<div class="lv-f-info">' +
-            '<div class="lv-f-tags">' + tags(top) + '</div>' +
-            '<h3 class="lv-f-title">' + (top.kind === 'chess' ? '♞ ' : '⛀ ') + esc(top.game) + '</h3>' +
-            '<div class="lv-vs">' +
+        var w = top.white || {}, b = top.black || {};
+        patch(el, 'tags', tags(top));
+        patch(el, 'vs',
             '<div class="lv-vs-side' + (top.turn === 'white' ? ' turn' : '') + '">' + avatar(w, 'white') + '<b>' + esc(w.name || '—') + '</b><small>' + esc(sub(w, 'white')) + '</small>' + clockHtml(top, 'white') + '</div>' +
             '<div class="lv-vs-x">VS</div>' +
-            '<div class="lv-vs-side' + (top.turn === 'black' ? ' turn' : '') + '">' + avatar(b, 'black') + '<b>' + esc(b.name || '—') + '</b><small>' + esc(sub(b, 'black')) + '</small>' + clockHtml(top, 'black') + '</div>' +
-            '</div>' +
-            '<div class="lv-f-meta"><div><b>' + (top.move_count || 0) + '</b><span>Yuriş</span></div>' +
+            '<div class="lv-vs-side' + (top.turn === 'black' ? ' turn' : '') + '">' + avatar(b, 'black') + '<b>' + esc(b.name || '—') + '</b><small>' + esc(sub(b, 'black')) + '</small>' + clockHtml(top, 'black') + '</div>');
+        patch(el, 'meta', '<div><b>' + (top.move_count || 0) + '</b><span>Yuriş</span></div>' +
             '<div><b>' + (top.spectators || 0) + '</b><span>Tomoşabin</span></div>' +
-            '<div><b>' + duration(top) + '</b><span>Davomiyligi</span></div></div>' +
-            '<span class="lv-btn primary lv-f-cta"><i class="bi bi-broadcast"></i> Jonli tomoşa qiliş</span>' +
-            '</div>';
-        BV.render(el.querySelector('.bv-slot-f'), top.board, { kind: top.kind, last: top.last });
+            '<div><b>' + duration(top) + '</b><span>Davomiyligi</span></div>');
+        var key = boardKey(top);
+        if (el._board !== key) {
+            BV.render(el.querySelector('.bv-slot-f'), top.board, { kind: top.kind, last: top.last });
+            el._board = key;
+        }
     }
-    function render() {
+    function render(resort) {
         var counts = { all: 0, chess: 0, checkers: 0, ai: 0, human: 0, coin: 0 };
         cards.forEach(function (c) {
             counts.all++; counts[c.kind] = (counts[c.kind] || 0) + 1;
@@ -509,25 +607,17 @@
         });
         Object.keys(counts).forEach(function (k) {
             var el = document.querySelector('[data-count="' + k + '"]');
-            if (el) el.textContent = counts[k];
+            if (el && el.textContent !== String(counts[k])) el.textContent = counts[k];
         });
         $('lv-live-count').textContent = cards.length;
         renderFeature(cards);
+        var shownCount = renderGrid(resort === true);
+        tickClocks();
 
-        var shown = sorted(cards.filter(function (c) { return matchesFilter(c) && matchesSearch(c); }));
-        var grid = $('lv-grid');
-        grid.innerHTML = shown.map(cardHtml).join('');
-        shown.forEach(function (c) {
-            var card = grid.querySelector('.lv-card[data-id="' + c.id + '"]');
-            if (!card) return;
-            BV.render(card.querySelector('.bv-slot'), c.board, { kind: c.kind, last: c.last, mini: true });
-            if (prevMoves[c.id] != null && c.move_count > prevMoves[c.id]) card.classList.add('flash');
-        });
-        cards.forEach(function (c) { prevMoves[c.id] = c.move_count; });
         var idle = !cards.length;
         $('lv-idle').hidden = !idle;
         $('lv-tools').hidden = idle;
-        $('lv-nores').hidden = idle || shown.length > 0;
+        $('lv-nores').hidden = idle || shownCount > 0;
         if (idle) Demo.start(); else Demo.stop();
     }
 
@@ -631,10 +721,11 @@
     function tickClocks() {
         document.querySelectorAll('.lv-clock[data-clock]').forEach(function (el) {
             var c = cards.find(function (x) { return String(x.id) === el.dataset.id; });
-            if (!c || !c.clock || c.clock.running !== el.dataset.clock) return;
-            var ms = clockMs(c, el.dataset.clock);
-            el.textContent = BV.fmtClock(ms);
-            el.classList.toggle('low', ms < 20000);
+            if (!c || !c.clock) return;
+            var role = el.dataset.clock, ms = clockMs(c, role);
+            var txt = BV.fmtClock(ms);
+            if (el.textContent !== txt) el.textContent = txt;
+            el.classList.toggle('low', c.clock.running === role && ms < 20000);
         });
     }
     function setStats(stats) {
@@ -654,10 +745,17 @@
                 cards = d.cards || [];
                 receivedAt = Date.now();
                 setStats(d.stats);
-                render();
-                $('lv-sync').innerHTML = '<i class="bi bi-check2-circle"></i> Yangilandi ' + new Date().toLocaleTimeString().slice(0, 5);
+                render(false);
+                var sy = $('lv-sync');
+                sy.classList.remove('off', 'pulse');
+                void sy.offsetWidth;
+                sy.classList.add('pulse');
+                $('lv-sync-t').textContent = 'Jonli rejim';
             })
-            .catch(function () { $('lv-sync').innerHTML = '<i class="bi bi-wifi-off"></i> Aloqa yöq — qayta urinilmoqda'; })
+            .catch(function () {
+                $('lv-sync').classList.add('off');
+                $('lv-sync-t').textContent = 'Aloqa yöq — qayta urinilmoqda';
+            })
             .finally(function () { inflight = false; });
     }
 
@@ -665,12 +763,12 @@
         tab.addEventListener('click', function () {
             document.querySelectorAll('.lv-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
             filter = tab.dataset.filter;
-            render();
+            render(true);
         });
     });
-    $('lv-search').addEventListener('input', render);
-    $('lv-sort').addEventListener('change', render);
-    render();
+    $('lv-search').addEventListener('input', function () { render(true); });
+    $('lv-sort').addEventListener('change', function () { render(true); });
+    render(true);
     setInterval(refresh, 4000);
     setInterval(tickClocks, 250);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
