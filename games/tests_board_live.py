@@ -31,6 +31,13 @@ NG8 = (2, 5, 0, 6)
 
 
 class LiveBase(AntiCheatBase):
+    def login(self, user):
+        """force_login + DeviceLimitMiddleware kutadigan faol sessiya yozuvi."""
+        from accounts.models import UserSession
+        self.client.force_login(user)
+        UserSession.objects.create(user=user, session_key=self.client.session.session_key, is_active=True,
+                                   expires_at=timezone.now() + timedelta(days=1))
+
     def api(self, path, user, game=None, **body):
         game = game or self.chess
         body.update(token=issue_launch_token(user, game), game=game.slug)
@@ -287,7 +294,7 @@ class ExportAndViewTests(LiveBase):
     def test_history_replay_pgn_views(self):
         BoardMatch.objects.filter(pk=self.m.pk).update(status='ended', winner='white', end_reason='resign',
                                                        ended_at=timezone.now())
-        self.client.force_login(self.white)
+        self.login(self.white)
         r = self.client.get('/games/board/history/')
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Qayta köriş')
@@ -302,7 +309,7 @@ class ExportAndViewTests(LiveBase):
     def test_live_api_and_spectate_include_ai_match(self):
         ai = self.api('ai/start/', self.white, difficulty='medium', color='white').json()['match']
         viewer = self.user('ac-viewer')
-        self.client.force_login(viewer)
+        self.login(viewer)
         r = self.client.get('/games/live/api/')
         self.assertEqual(r.status_code, 200)
         ids = [c['id'] for c in r.json()['cards']]
@@ -318,6 +325,6 @@ class ExportAndViewTests(LiveBase):
     def test_names_are_escaped_on_live_page(self):
         CustomUser = type(self.white)
         CustomUser.objects.filter(pk=self.white.pk).update(first_name='<img src=x onerror=alert(1)>')
-        self.client.force_login(self.black)
+        self.login(self.black)
         r = self.client.get(f'/games/live/{self.m.pk}/')
         self.assertNotContains(r, '<img src=x onerror=alert(1)>')
