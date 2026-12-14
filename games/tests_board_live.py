@@ -34,6 +34,7 @@ class LiveBase(AntiCheatBase):
     def login(self, user):
         """force_login + DeviceLimitMiddleware kutadigan faol sessiya yozuvi."""
         from accounts.models import UserSession
+        type(user).objects.filter(pk=user.pk).update(is_profile_completed=True, birth_date='2010-01-01')
         self.client.force_login(user)
         UserSession.objects.create(user=user, session_key=self.client.session.session_key, is_active=True,
                                    expires_at=timezone.now() + timedelta(days=1))
