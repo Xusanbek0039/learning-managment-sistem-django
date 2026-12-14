@@ -1,0 +1,161 @@
+{% extends 'accounts/base.html' %}
+{% load static %}
+{% block title %}Qayta köriş: {{ match.game.title }} #{{ match.id }}{% endblock %}
+{% block nav_title %}Partiyani qayta köriş{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'games/board/board-view.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="bv-page">
+    <div class="bv-head">
+        <div>
+            <a class="bv-back" href="{% url 'games:board_history' %}"><i class="bi bi-chevron-left"></i> Partiyalar tarixi</a>
+            <h1>
+                {% if kind == 'chess' %}<i class="bi bi-grid-3x3-gap-fill"></i>{% else %}<i class="bi bi-circle-fill"></i>{% endif %}
+                {{ match.game.title }} — partiya #{{ match.id }}
+                {% if match.mode == 'ai' %}<span class="bv-chip bot"><i class="bi bi-robot"></i> Bot · {{ match.ai_level_label }}</span>{% endif %}
+                {% if match.mode == 'coin' and match.wager_coins %}<span class="bv-chip coin"><i class="bi bi-coin"></i> {{ match.wager_coins }}</span>{% endif %}
+                {% if match.time_base %}<span class="bv-chip"><i class="bi bi-stopwatch"></i> {{ match.time_control_label }}</span>{% endif %}
+            </h1>
+            <p>{{ match.started_at|default:match.created_at|date:"d.m.Y H:i" }}{% if match.ended_at %} — {{ match.ended_at|date:"H:i" }}{% endif %}</p>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+            <button class="bv-btn" type="button" id="rp-flip"><i class="bi bi-arrow-down-up"></i> Aylantiriş</button>
+            <a class="bv-btn primary" href="{% url 'games:board_pgn' match.id %}"><i class="bi bi-download"></i> {% if kind == 'chess' %}PGN{% else %}PDN{% endif %} yuklab oliş</a>
+        </div>
+    </div>
+
+    <div class="bv-arena">
+        <div class="bv-stage">
+            <div class="bv-card bv-bar" id="bar-top"></div>
+            <div id="rp-board" aria-label="Taxta"></div>
+            <div class="bv-card bv-bar" id="bar-bottom"></div>
+            <div class="bv-card bv-panel" style="padding:.7rem;">
+                <div class="bv-controls">
+                    <button class="bv-btn" type="button" data-nav="first" aria-label="Boşiga"><i class="bi bi-skip-start-fill"></i></button>
+                    <button class="bv-btn" type="button" data-nav="prev" aria-label="Oldingi yuriş"><i class="bi bi-caret-left-fill"></i></button>
+                    <button class="bv-btn primary" type="button" id="rp-play" aria-label="Avtomatik"><i class="bi bi-play-fill"></i> Öynatiş</button>
+                    <button class="bv-btn" type="button" data-nav="next" aria-label="Keyingi yuriş"><i class="bi bi-caret-right-fill"></i></button>
+                    <button class="bv-btn" type="button" data-nav="last" aria-label="Oxiriga"><i class="bi bi-skip-end-fill"></i></button>
+                    <select class="bv-btn" id="rp-speed" aria-label="Tezlik">
+                        <option value="2000">Sekin</option>
+                        <option value="1100" selected>Örtaça</option>
+                        <option value="500">Tez</option>
+                    </select>
+                </div>
+                <input type="range" id="rp-range" min="0" value="0" style="width:100%;margin-top:.6rem;" aria-label="Pozitsiya">
+                <div style="text-align:center;font-size:.84rem;color:var(--bv-muted);" id="rp-pos">Boşlang'iç pozitsiya</div>
+            </div>
+        </div>
+
+        <aside class="bv-side">
+            <div class="bv-card bv-result-big" id="rp-result"></div>
+            <div class="bv-card bv-panel">
+                <h3>Yurişlar <span class="bv-chip" id="rp-count">0</span></h3>
+                <div class="bv-moves" id="rp-moves"></div>
+                <p style="font-size:.76rem;color:var(--bv-muted);margin:.5rem 0 0;"><b class="bv-great">!!</b> — öyin davomida "ajoyib yuriş" deb belgilangan yuriş. ← → tugmalari bilan yuring.</p>
+            </div>
+            <div class="bv-card bv-panel">
+                <h3>{% if kind == 'chess' %}PGN{% else %}PDN{% endif %} matni <button class="bv-btn" type="button" id="rp-copy" style="padding:.25rem .6rem;"><i class="bi bi-clipboard"></i> Nusxalaş</button></h3>
+                <textarea class="bv-pgn" id="rp-pgn" readonly></textarea>
+            </div>
+        </aside>
+    </div>
+</div>
+{{ data|json_script:"rp-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'games/board/board-view.js' %}?v=1"></script>
+<script>
+(function () {
+    'use strict';
+    var BV = window.BoardView, esc = BV.esc;
+    var data = JSON.parse(document.getElementById('rp-data').textContent);
+    var kind = data.kind, moves = data.moves || [];
+    var positions = BV.positions(moves, kind);
+    var ply = moves.length;
+    var flip = data.my_role === 'black';
+    var playTimer = null;
+    var $ = function (id) { return document.getElementById(id); };
+
+    function bar(role) {
+        var p = data[role] || { name: '—', initial: '?' };
+        var won = data.winner === role;
+        var sub = (role === 'white' ? 'Oq' : 'Qora') + (p.bot ? ' · Bot' : (p.username ? ' · @' + p.username : ''));
+        return '<div class="av ' + role[0] + '">' + esc(p.initial || '?') + '</div>' +
+            '<div class="who"><b>' + esc(p.name) + (won ? ' 🏆' : '') + '</b><small>' + esc(sub) + '</small></div>' +
+            (data.my_role === role ? '<span class="bv-chip bot">Siz</span>' : '');
+    }
+    function render() {
+        $('bar-top').innerHTML = bar(flip ? 'white' : 'black');
+        $('bar-bottom').innerHTML = bar(flip ? 'black' : 'white');
+        BV.render($('rp-board'), positions[ply], { kind: kind, flip: flip, last: ply > 0 ? moves[ply - 1] : null });
+        var box = $('rp-moves');
+        box.innerHTML = moves.length ? BV.moveTableHtml(moves, kind, ply) : '<div class="bv-nomoves">Bu partiyada yurişlar saqlanmagan.</div>';
+        var act = box.querySelector('.bv-mv.active');
+        if (act) act.scrollIntoView({ block: 'nearest' });
+        $('rp-range').value = ply;
+        var rec = moves[ply - 1];
+        $('rp-pos').textContent = ply === 0 ? "Boşlang'iç pozitsiya"
+            : (Math.ceil(ply / 2) + (rec && rec.c === 'w' ? '. ' : '... ') + BV.moveLabel(rec, kind) +
+               (rec && rec.ms != null ? '  ·  ' + (rec.ms / 1000).toFixed(1) + 's öylandi' : '') + '  (' + ply + '/' + moves.length + ')');
+    }
+    function go(p) { ply = Math.max(0, Math.min(moves.length, p)); render(); }
+    function stop() {
+        if (playTimer) { clearInterval(playTimer); playTimer = null; }
+        $('rp-play').innerHTML = '<i class="bi bi-play-fill"></i> Öynatiş';
+    }
+    function play() {
+        if (playTimer) return stop();
+        if (ply >= moves.length) go(0);
+        $('rp-play').innerHTML = '<i class="bi bi-pause-fill"></i> Pauza';
+        playTimer = setInterval(function () {
+            if (ply >= moves.length) return stop();
+            go(ply + 1);
+        }, +$('rp-speed').value);
+    }
+
+    var res = BV.resultText(data.winner);
+    var who = data.winner === 'draw' ? 'Durang' : data.winner ? ((data[data.winner] || {}).name || '') + ' ğalaba qozondi' : 'Natijasiz';
+    $('rp-result').innerHTML = '<div class="score">' + esc(res) + '</div><div><b>' + esc(who) + '</b></div>' +
+        '<div class="why">' + esc(data.end_reason_text || '') + (data.time_control ? ' · ' + esc(data.time_control) : '') + '</div>';
+    $('rp-count').textContent = moves.length;
+    $('rp-range').max = moves.length;
+    $('rp-pgn').value = data.export_text || '';
+
+    document.querySelectorAll('[data-nav]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            stop();
+            var n = b.dataset.nav;
+            go(n === 'first' ? 0 : n === 'last' ? moves.length : n === 'prev' ? ply - 1 : ply + 1);
+        });
+    });
+    $('rp-moves').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ply]');
+        if (b) { stop(); go(+b.dataset.ply); }
+    });
+    $('rp-range').addEventListener('input', function () { stop(); go(+this.value); });
+    $('rp-play').addEventListener('click', play);
+    $('rp-speed').addEventListener('change', function () { if (playTimer) { stop(); play(); } });
+    $('rp-flip').addEventListener('click', function () { flip = !flip; render(); });
+    $('rp-copy').addEventListener('click', function () {
+        var btn = this;
+        var done = function () { btn.innerHTML = '<i class="bi bi-check2"></i> Nusxalandi'; setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard"></i> Nusxalaş'; }, 1500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText($('rp-pgn').value).then(done, done);
+        else { $('rp-pgn').select(); try { document.execCommand('copy'); } catch (_) {} done(); }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.target.closest('input[type=search], textarea, select')) return;
+        if (e.key === 'ArrowLeft') { stop(); go(ply - 1); e.preventDefault(); }
+        else if (e.key === 'ArrowRight') { stop(); go(ply + 1); e.preventDefault(); }
+        else if (e.key === 'Home') { stop(); go(0); }
+        else if (e.key === 'End') { stop(); go(moves.length); }
+        else if (e.key === ' ' && !e.target.closest('button')) { play(); e.preventDefault(); }
+    });
+    render();
+})();
+</script>
+{% endblock %}

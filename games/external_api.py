@@ -28,6 +28,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .models import Game, GameAttempt, BoardMatch
+from .board_live import (
+    CHAT_PHRASES, TIME_CONTROLS, after_move_clock, append_move, charge_clock, chat_payload,
+    check_flag, clock_payload, finish_match, moves_slice, normalize_time_control, refund_waiting,
+    setup_clock, timeout_winner,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +57,12 @@ SERVICE_FEE_PERCENT = 15
 # yakunlanadi — aks holda u "active" bölib qolib, jonli öyinlar
 # röyxatida abadiy körinib turadi (aslida tugagan bölsa ham).
 MP_INACTIVITY_MINUTES = 5
+# Bot bilan öyin (tomoşa/tarix yozuvi) — öyinçi uzoq öylaşi mumkin, şuning uçun uzunroq.
+AI_INACTIVITY_MINUTES = 15
+
+# Bot (AI)ni yutganda beriladigan standart coin mukofoti (Game.config.ai_coin_rewards
+# bilan özgartiriladi). Faqat şaxmatda, kunlik limit bilan.
+DEFAULT_AI_COIN_REWARDS = {'easy': 5000, 'medium': 8000, 'hard': 10000}
 
 # AI'ni yutganda coin uçun minimal partiya uzunligi (yarim-yurişlar). Haqiqiy AI
 # (eng past darajada ham 4 yarim-yuriş çuqurlikda hisoblaydi) bundan tez mat bölmaydi;
@@ -239,7 +250,10 @@ def verify(request):
             'title': game.title,
             'min_wager': int(cfg.get('min_wager', 5)),
             'max_wager': int(cfg.get('max_wager', 5000)),
-            'ai_coin_rewards': cfg.get('ai_coin_rewards') or {'easy': 25, 'medium': 35, 'hard': 50},
+            'ai_coin_rewards': cfg.get('ai_coin_rewards') or DEFAULT_AI_COIN_REWARDS,
+            'daily_ai_coin_limit': int(cfg.get('daily_ai_coin_limit', 3)),
+            'time_controls': [list(tc) for tc in TIME_CONTROLS],
+            'chat_phrases': CHAT_PHRASES,
             'service_fee_percent': int(cfg.get('service_fee_percent', SERVICE_FEE_PERCENT)),
             # Coin (tikiliş / AI mukofoti) faqat şaxmatda yoqilgan
             'coin_enabled': _is_chess_game(game),
@@ -336,6 +350,7 @@ def submit_result(request):
     # bölişi va partiya haqiqatan AI (qora) mati / donalari tugaşi bilan tugagan bölişi şart.
     board_kind = {'chess': 'chess', 'checkers': 'checkers'}.get(str(cfg.get('engine', '')).lower())
     ai_coin_block = ''   # böş bölmasa — natija saqlanadi, lekin coin berilmaydi
+    ai_match = None      # bot öyini yozuvi (BoardMatch mode='ai'), bölsa
     if board_kind:
         server_elapsed = time.time() - int(payload.get('iat') or 0)
         if server_elapsed < min_time:
@@ -348,12 +363,40 @@ def submit_result(request):
                            time_spent, payload.get('uid'), game.slug)
             return _cors_headers(JsonResponse({'ok': False, 'illegal': True, 'error': illegal_fast_win_message(game)},
                                               status=403), request)
+        # Öyinçi qaysi rang bilan öynagan (bot qarşi tomonda). Eski mijozlar — doim oq.
+        player_color = 'black' if str(meta.get('color', '')).lower() == 'black' else 'white'
+        meta['color'] = player_color
+        ai_match = _user_ai_match(meta.get('match_id'), payload.get('uid'), game) if meta.get('mode') == 'ai' else None
+        if ai_match is not None:
+            meta['match_id'] = ai_match.pk
+            if ai_match.human_player and ai_match.player_role(ai_match.human_player) != player_color:
+                return _cors_headers(JsonResponse({
+                    'ok': False, 'error': "Natija tasdiqlanmadi: rang mos kelmadi.",
+                }, status=403), request)
+            # ⏱ Server soatiga köra vaqti tugagan öyinçi "yutdim" deya olmaydi
+            check_flag(ai_match)
+            if result in ('win', 'draw') and ai_match.end_reason == 'timeout':
+                return _cors_headers(JsonResponse({
+                    'ok': False, 'error': "Vaqtingiz tugagan — natija mağlubiyat sifatida hisoblanadi.",
+                }, status=403), request)
+        else:
+            meta.pop('match_id', None)
         if result in ('win', 'draw'):
             from .board_rules import replay_checkers, replay_chess
             replay = (replay_chess(history, _initial_chess_board()) if board_kind == 'chess'
                       else replay_checkers(history, _initial_shashka_board()))
-            expected = 'white' if result == 'win' else 'draw'   # AI rejimida öyinçi doim oq
-            if not replay or replay[0] != expected:
+            expected = player_color if result == 'win' else 'draw'
+            draw_agreed = (result == 'draw' and bool(meta.get('draw_agreed')) and board_kind == 'chess'
+                           and replay is not None and replay[0] is None)
+            if draw_agreed:
+                # 🤝 Bot bilan kelişilgan durang: partiya qonuniy, yetarlica uzun va material teng bölişi şart
+                from .board_rules import chess_material_balance
+                balance = chess_material_balance(history, _initial_chess_board())
+                if replay[1] < 20 or balance is None or abs(balance) > 200:
+                    return _cors_headers(JsonResponse({
+                        'ok': False, 'error': "Durang tasdiqlanmadi: pozitsiya teng emas yoki partiya juda qisqa.",
+                    }, status=403), request)
+            elif not replay or replay[0] != expected:
                 logger.warning('submit_result: tasdiqlanmagan %s natija rad etildi (user=%s game=%s)',
                                result, payload.get('uid'), game.slug)
                 return _cors_headers(JsonResponse({
@@ -363,12 +406,13 @@ def submit_result(request):
             # 🛡 AI yurişlarini ham mijoz yuboradi — coin berişdan oldin partiya
             # haqiqiy AI'ga qarşi öynalganga öxşaşini tekşiramiz (DB qulfidan taşqarida).
             if board_kind == 'chess' and result == 'win' and meta.get('mode') == 'ai':
-                from .board_rules import chess_black_blunder_ply
+                from .board_rules import chess_ai_blunder_ply
                 min_plies = int(cfg.get('min_coin_plies', MIN_AI_COIN_PLIES))
                 if replay[1] < min_plies:
                     ai_coin_block = f"Partiya juda qisqa ({replay[1]} yarim-yuriş) — coin berilmadi"
                 else:
-                    blunder = chess_black_blunder_ply(history, _initial_chess_board())
+                    ai_color = 'black' if player_color == 'white' else 'white'
+                    blunder = chess_ai_blunder_ply(history, _initial_chess_board(), ai_color)
                     if blunder is not None:
                         ai_coin_block = "Partiya AI öyiniga mos kelmadi — coin berilmadi"
                         logger.warning('submit_result: AI yurişi soxta (ply=%s user=%s game=%s) — coin berilmadi',
@@ -419,9 +463,7 @@ def submit_result(request):
         if result == 'win' and meta.get('mode') == 'ai' and engine == 'chess':
             difficulty = str(meta.get('difficulty', 'medium')).lower()
             rewards = (cfg.get('ai_coin_rewards') or {})
-            # Default qiymatlar
-            defaults = {'easy': 25, 'medium': 35, 'hard': 50}
-            coins_awarded = int(rewards.get(difficulty, defaults.get(difficulty, 0)))
+            coins_awarded = int(rewards.get(difficulty, DEFAULT_AI_COIN_REWARDS.get(difficulty, 0)))
 
             # Bloklangan (tölov qarzi bor) öquvçi öyin öynay oladi, lekin
             # coin işlab olmasin — coin marketda pul örnida işlatiladi.
@@ -475,6 +517,15 @@ def submit_result(request):
             accuracy=100.0 if result == 'win' else (50.0 if result == 'draw' else 0.0),
             score=round(score, 2),
         )
+
+    # Bot öyini yozuvini (tomoşa/tarix uçun) natija bilan yopamiz
+    if board_kind and ai_match is not None and ai_match.status == 'active':
+        ai_role = ai_match.ai_role
+        final = {'win': player_color, 'lose': ai_role, 'draw': 'draw'}[result]
+        reason = ai_match.end_reason or str(meta.get('end_reason') or '')
+        if reason not in dict(BoardMatch.END_REASON_CHOICES):
+            reason = 'resign' if result == 'lose' else ''
+        finish_match(ai_match, final, reason)
 
     # Nonce'ni "işlatilgan" deb belgilaş
     ttl = max(60, int(payload.get('exp', 0)) - int(time.time()) + 60)
@@ -648,9 +699,51 @@ def illegal_fast_win_message(game):
             f"({min_win_seconds(game) // 60 or 1} daqiqadan) kam vaqtda ğalaba qayd etib bölmaydi. Natija hisoblanmadi.")
 
 
-def _serialize_match(match: BoardMatch, viewer_role: str | None = None):
-    """Match ma'lumotini JSON şakliga aylantiradi."""
+def _user_ai_match(match_id, user_id, game):
+    """Foydalanuvçining şu öyindagi bot matchi (mode='ai') yoki None."""
+    try:
+        match_id = int(match_id)
+    except (TypeError, ValueError):
+        return None
+    from django.db.models import Q
+    return BoardMatch.objects.filter(pk=match_id, game=game, mode='ai').filter(
+        Q(white_player_id=user_id) | Q(black_player_id=user_id)).first()
+
+
+def _player_json(user):
+    if user is None:
+        return None
+    return {'id': user.pk, 'username': user.username, 'name': user.full_name or user.username}
+
+
+def _serialize_match(match: BoardMatch, viewer_role: str | None = None, moves_from=None):
+    """Match ma'lumotini JSON şakliga aylantiradi.
+
+    moves_from: berilsa — yurişlar tarixining şu indeksdan keyingi qismi qaytariladi
+    (polling'da faqat yangi yurişlar keladi).
+    """
     board_size = _xo_match_size(match) if _is_xo_game(match.game) else None
+    data = _serialize_match_base(match, viewer_role, board_size)
+    data.update({
+        'ai_level': match.ai_level or None,
+        'ai_role': match.ai_role,
+        'time_control': [match.time_base, match.time_increment] if match.time_base else None,
+        'clock': clock_payload(match),
+        'draw_offer_by': match.draw_offer_by or None,
+        'end_reason': match.end_reason or None,
+        'chat': chat_payload(match),
+        'chat_count': len(match.chat or []),
+        'moves_total': len(match.moves or []),
+        'invited': _player_json(match.invited_user) if match.invited_user_id else None,
+        'color_flexible': match.color_flexible,
+    })
+    if moves_from is not None:
+        data['moves_from'] = max(0, int(moves_from or 0))
+        data['moves'] = moves_slice(match, moves_from)
+    return data
+
+
+def _serialize_match_base(match, viewer_role, board_size):
     return {
         'id': match.id,
         'status': match.status,
@@ -661,16 +754,8 @@ def _serialize_match(match: BoardMatch, viewer_role: str | None = None):
         'last_move': match.last_move or None,
         'mode': match.mode,
         'wager_coins': match.wager_coins,
-        'white_player': {
-            'id': match.white_player_id,
-            'username': match.white_player.username,
-            'name': match.white_player.full_name or match.white_player.username,
-        } if match.white_player_id else None,
-        'black_player': {
-            'id': match.black_player_id,
-            'username': match.black_player.username,
-            'name': match.black_player.full_name or match.black_player.username,
-        } if match.black_player_id else None,
+        'white_player': _player_json(match.white_player) if match.white_player_id else None,
+        'black_player': _player_json(match.black_player) if match.black_player_id else None,
         'your_role': viewer_role,
         'room_code': match.room_code or None,
         'board_size': board_size,
@@ -698,27 +783,36 @@ def expire_stale_match(match: 'BoardMatch') -> bool:
     """
     if match.status != 'active':
         return False
-    if match.move_count <= 0:
+    if match.move_count <= 0 and match.mode != 'ai':
         return False
 
     from django.utils import timezone
     from datetime import timedelta
 
-    cutoff = timezone.now() - timedelta(minutes=MP_INACTIVITY_MINUTES)
+    minutes = AI_INACTIVITY_MINUTES if match.mode == 'ai' else MP_INACTIVITY_MINUTES
+    cutoff = timezone.now() - timedelta(minutes=minutes)
     if match.last_activity_at >= cutoff:
-        return False
+        # Soatli öyinda vaqt tugagan bölsa — harakatsizlikni kutmasdan yakunlaymiz
+        return check_flag(match)
 
-    match.status = 'ended'
-    match.winner = 'draw'
-    match.ended_at = timezone.now()
-    match.save(update_fields=['status', 'winner', 'ended_at'])
-    _save_mp_attempts(match)
+    if match.mode == 'ai':
+        # Bot öyini taşlab ketilgan — natija yöq (coin/uriniş yozilmaydi)
+        finish_match(match, None, 'inactivity')
+        match.status = 'abandoned'
+        match.save(update_fields=['status'])
+        return True
+
+    # Soatli öyinda: vaqti tugagan tomon yutqazadi (harakatsizlik — durang emas)
+    if check_flag(match):
+        return True
+
+    finish_match(match, 'draw', 'inactivity')
 
     if match.mode == 'coin' and match.wager_coins > 0 and not match.coins_settled:
         try:
-            match.white_player.add_coins(match.wager_coins, f"{match.game.title}: 5 daqiqa harakatsizlik — durang, coin qaytarildi")
-            if match.black_player:
-                match.black_player.add_coins(match.wager_coins, f"{match.game.title}: 5 daqiqa harakatsizlik — durang, coin qaytarildi")
+            for p in (match.white_player, match.black_player):
+                if p is not None:
+                    p.add_coins(match.wager_coins, f"{match.game.title}: 5 daqiqa harakatsizlik — durang, coin qaytarildi")
             match.coins_settled = True
             match.save(update_fields=['coins_settled'])
         except Exception:
@@ -736,9 +830,13 @@ def expire_stale_matches(game=None):
     from django.utils import timezone
     from datetime import timedelta
 
-    cutoff = timezone.now() - timedelta(minutes=MP_INACTIVITY_MINUTES)
-    qs = BoardMatch.objects.filter(
-        status='active', move_count__gt=0, last_activity_at__lt=cutoff,
+    from django.db.models import Q
+    now = timezone.now()
+    qs = BoardMatch.objects.filter(status='active').filter(
+        Q(mode__in=('casual', 'coin'), move_count__gt=0,
+          last_activity_at__lt=now - timedelta(minutes=MP_INACTIVITY_MINUTES))
+        | Q(mode='ai', last_activity_at__lt=now - timedelta(minutes=AI_INACTIVITY_MINUTES))
+        | Q(time_base__gt=0, turn_started_at__isnull=False)   # soati yurayotganlar (vaqt tugaganini tekşiramiz)
     ).select_related('white_player', 'black_player', 'game')
     if game is not None:
         qs = qs.filter(game=game)
@@ -788,34 +886,14 @@ def mp_find(request):
         }, status=403), request)
 
     # Rejim va wager
-    mode = str(data.get('mode', 'casual')).lower()
-    if mode not in ('casual', 'coin'):
-        mode = 'casual'
-    # Coin tikiliş faqat şaxmatda ruxsat etiladi — boşqa öyinlar casual'ga ötadi
-    if mode == 'coin' and not _is_chess_game(game):
-        mode = 'casual'
-    try:
-        wager = int(data.get('wager', 0))
-    except (TypeError, ValueError):
-        wager = 0
-    if mode != 'coin':
-        wager = 0
-    if wager < 0:
-        wager = 0
-
-    cfg = game.config or {}
-    max_wager = int(cfg.get('max_wager', 5000))
-    min_wager = int(cfg.get('min_wager', 5))
-    if mode == 'coin':
-        if wager < min_wager:
-            return _cors_headers(JsonResponse({'ok': False, 'error': f"Minimal tikiliş: {min_wager} coin"}, status=400), request)
-        if wager > max_wager:
-            return _cors_headers(JsonResponse({'ok': False, 'error': f"Maksimal tikiliş: {max_wager} coin"}, status=400), request)
-        if user.coins < wager:
-            return _cors_headers(JsonResponse({'ok': False, 'error': f"Coinlaringiz yetarli emas (sizda: {user.coins})"}, status=400), request)
+    mode, wager, verr = _resolve_mode_wager(data, game, user)
+    if verr is not None:
+        return _cors_headers(verr, request)
 
     is_xo = _is_xo_game(game)
     board_size = _normalize_xo_size(data.get('board_size')) if is_xo else None
+    color_pref = _color_pref(data.get('color'))
+    tc_base, tc_inc = (0, 0) if is_xo else normalize_time_control(data.get('tc_base'), data.get('tc_inc'))
 
     # Initial board (XO, şaşka yoki şaxmat)
     init_board = _initial_xo_board(board_size) if is_xo else _initial_board_for(game)
@@ -832,92 +910,142 @@ def mp_find(request):
     # aynan şu narsa öyinlarni "çalkaştirib yuboriş" hissini beradi.
     expire_stale_matches(game=game)
 
-    # 1. Foydalanuvçining hali tugamagan öz matchi bormi?
+    # 1. Foydalanuvçining hali tugamagan öz matchi bormi? (bot öyinlari va şaxsiy xonalar hisobga olinmaydi)
     own = BoardMatch.objects.filter(
-        game=game, status__in=['waiting', 'active'],
+        game=game, status__in=['waiting', 'active'], mode__in=('casual', 'coin'),
     ).filter(Q(white_player=user) | Q(black_player=user)).order_by('-created_at').first()
 
     if own and own.status == 'active':
         return _cors_headers(JsonResponse({
-            'ok': True, 'match': _serialize_match(own, own.player_role(user))
+            'ok': True, 'match': _serialize_match(own, own.player_role(user), moves_from=0)
         }), request)
 
-    if own and own.status == 'waiting' and is_xo and _xo_match_size(own) != board_size:
-        if own.mode == 'coin' and own.wager_coins > 0 and not own.coins_settled:
-            own.white_player.add_coins(own.wager_coins, f"{game.title} matchi bekor qilindi — coin qaytarildi")
-            own.coins_settled = True
-        own.status = 'abandoned'
-        own.ended_at = timezone.now()
-        own.save(update_fields=['status', 'ended_at', 'coins_settled'])
-        own = None
+    if own and own.status == 'waiting':
+        own_pref = 'random' if own.color_flexible else own.player_role(user)
+        same = (own.room_code is None and own.mode == mode and own.wager_coins == wager
+                and own.time_base == tc_base and own.time_increment == tc_inc and own_pref == color_pref
+                and (not is_xo or _xo_match_size(own) == board_size))
+        if not same and own.room_code is None:
+            # Boşqa parametrlar bilan qayta qidirilyapti — eski kutişni bekor qilamiz
+            refund_waiting(own, f"{game.title} matchi bekor qilindi — coin qaytarildi")
+            own.status = 'abandoned'
+            own.end_reason = 'abandoned'
+            own.ended_at = timezone.now()
+            own.save(update_fields=['status', 'end_reason', 'ended_at', 'coins_settled'])
+            own = None
+        elif own.room_code is not None:
+            own = None   # şaxsiy xona özi kutib turadi — random qidiruvga aralaşmaydi
 
     # Eski waiting'larni tozalaş
     cutoff = timezone.now() - timedelta(minutes=5)
     abandoned = BoardMatch.objects.filter(
         game=game, status='waiting', last_activity_at__lt=cutoff
-    )
+    ).select_related('white_player', 'black_player')
     for m in abandoned:
         if m.mode == 'coin' and m.wager_coins > 0 and not m.coins_settled:
-            m.white_player.add_coins(m.wager_coins, f"Taşlab ketilgan {game.title} matchi — coin qaytarildi")
-            m.coins_settled = True
+            refund_waiting(m, f"Taşlab ketilgan {game.title} matchi — coin qaytarildi")
             m.save(update_fields=['coins_settled'])
-    abandoned.update(status='abandoned')
+    abandoned.update(status='abandoned', end_reason='abandoned')
 
-    # 2. Mos kutayotgan match topiş — mode/wager mos kelişi kerak
+    # 2. Mos kutayotgan match topiş — mode/wager/vaqt nazorati va rang mos kelişi kerak
     with transaction.atomic():
         waiting_qs = BoardMatch.objects.select_for_update().filter(
-            game=game, status='waiting', black_player__isnull=True,
-            mode=mode, wager_coins=wager,
-        ).exclude(white_player=user).order_by('created_at')
-        waiting = None
-        if is_xo:
-            for candidate in waiting_qs:
-                if _xo_match_size(candidate) == board_size:
-                    waiting = candidate
-                    break
-        else:
-            waiting = waiting_qs.first()
+            game=game, status='waiting', room_code__isnull=True,
+            mode=mode, wager_coins=wager, time_base=tc_base, time_increment=tc_inc,
+        ).filter(
+            Q(white_player__isnull=True) | Q(black_player__isnull=True)
+        ).exclude(Q(white_player=user) | Q(black_player=user)).order_by('created_at')
+        waiting, join_role = None, None
+        for candidate in waiting_qs:
+            if is_xo and _xo_match_size(candidate) != board_size:
+                continue
+            role = _compatible_role(candidate, color_pref)
+            if role:
+                waiting, join_role = candidate, role
+                break
 
         if waiting:
             if mode == 'coin':
+                user.refresh_from_db()
                 if user.coins < wager:
                     return _cors_headers(JsonResponse({'ok': False, 'error': "Coinlaringiz yetarli emas"}, status=400), request)
                 user.remove_coins(wager, f"{game.title} matchi (tikiliş)")
-            waiting.black_player = user
-            waiting.status = 'active'
-            waiting.started_at = timezone.now()
-            waiting.save()
+            _seat_joiner(waiting, user, join_role)
             return _cors_headers(JsonResponse({
-                'ok': True, 'match': _serialize_match(waiting, 'black')
+                'ok': True, 'match': _serialize_match(waiting, join_role, moves_from=0)
             }), request)
 
-        # 3. Foydalanuvçining özining waiting matchi bölsa (va şu rejim/wager bilan) — qaytaramiz
-        if own and own.status == 'waiting' and own.mode == mode and own.wager_coins == wager:
+        # 3. Foydalanuvçining özining (aynan şu parametrli) waiting matchi bölsa — qaytaramiz
+        if own and own.status == 'waiting':
             return _cors_headers(JsonResponse({
-                'ok': True, 'match': _serialize_match(own, 'white')
+                'ok': True, 'match': _serialize_match(own, own.player_role(user))
             }), request)
 
-        # 4. Yangi match yaratiş (white = current user)
+        # 4. Yangi match yaratiş (yaratuvçi tanlagan rangda; "tasodifiy" — oq, lekin erkin)
         if mode == 'coin':
             user.refresh_from_db()
             if user.coins < wager:
                 return _cors_headers(JsonResponse({'ok': False, 'error': "Coinlaringiz yetarli emas"}, status=400), request)
             user.remove_coins(wager, f"{game.title} matchi (tikiliş)")
 
+        my_role = 'black' if color_pref == 'black' else 'white'
         new_match = BoardMatch.objects.create(
             game=game,
-            white_player=user,
+            white_player=user if my_role == 'white' else None,
+            black_player=user if my_role == 'black' else None,
+            color_flexible=(color_pref == 'random'),
             board_state=init_board,
             current_turn='white',
             status='waiting',
             mode=mode,
             wager_coins=wager,
             competition=competition,
+            time_base=tc_base,
+            time_increment=tc_inc,
             last_move={'board_size': board_size, 'win_length': _xo_win_length(board_size)} if is_xo else {},
         )
         return _cors_headers(JsonResponse({
-            'ok': True, 'match': _serialize_match(new_match, 'white')
+            'ok': True, 'match': _serialize_match(new_match, my_role)
         }), request)
+
+
+def _color_pref(value):
+    value = str(value or 'random').lower()
+    return value if value in ('white', 'black') else 'random'
+
+
+def _compatible_role(match, pref):
+    """Kutayotgan matchga `pref` rangini xohlagan öyinçi qaysi rang bilan qöşila oladi (yoki None)."""
+    open_role = match.open_role
+    if not open_role:
+        return None
+    if pref in ('random', open_role):
+        return open_role
+    if match.color_flexible:
+        return pref   # yaratuvçi rangni tasodifiy tanlagan — uni qarşi rangga ötkazamiz
+    return None
+
+
+def _seat_joiner(match, user, role):
+    """Raqibni matchga ötqazadi va öyinni boşlaydi (save qiladi)."""
+    from django.utils import timezone
+    creator = match.creator
+    if role == match.open_role:
+        if role == 'white':
+            match.white_player = user
+        else:
+            match.black_player = user
+    else:
+        # Erkin rangli yaratuvçini qarşi rangga suramiz
+        if role == 'white':
+            match.white_player, match.black_player = user, creator
+        else:
+            match.white_player, match.black_player = creator, user
+    match.color_flexible = False
+    match.status = 'active'
+    match.started_at = timezone.now()
+    setup_clock(match)
+    match.save()
 
 
 @csrf_exempt
@@ -951,11 +1079,11 @@ def mp_state(request):
     if not role:
         return _cors_headers(JsonResponse({'ok': False, 'error': "Siz bu öyin iştirokçisi emassiz"}, status=403), request)
 
-    # ── Inactivity timeout: harakatsiz qolgan matchni avtomatik yakunlaş ──
+    # ── Inactivity timeout / soat: harakatsiz qolgan yoki vaqti tugagan matchni yakunlaş ──
     expire_stale_match(match)
 
     return _cors_headers(JsonResponse({
-        'ok': True, 'match': _serialize_match(match, role)
+        'ok': True, 'match': _serialize_match(match, role, moves_from=data.get('moves_from') or 0)
     }), request)
 
 
@@ -1004,12 +1132,19 @@ def mp_ping(request):
 
     row = BoardMatch.objects.filter(pk=data.get('match_id'), game=game).values(
         'move_count', 'status', 'current_turn', 'winner',
-        'white_player_id', 'black_player_id',
+        'white_player_id', 'black_player_id', 'time_base', 'turn_started_at',
+        'draw_offer_by', 'chat',
     ).first()
     if not row:
         return _cors_headers(JsonResponse({'ok': False, 'error': "Match topilmadi"}, status=404), request)
     if user.pk not in (row['white_player_id'], row['black_player_id']):
         return _cors_headers(JsonResponse({'ok': False, 'error': "Ruxsat yöq"}, status=403), request)
+
+    # ⏱ Soatli öyin: raqibning vaqti tugaganini server şu yerda aniqlaydi
+    if row['status'] == 'active' and row['time_base'] and row['turn_started_at']:
+        match = BoardMatch.objects.select_related('game', 'white_player', 'black_player').get(pk=data.get('match_id'))
+        if check_flag(match):
+            row.update(status=match.status, winner=match.winner)
 
     return _cors_headers(JsonResponse({
         'ok': True,
@@ -1017,6 +1152,8 @@ def mp_ping(request):
         'st': row['status'],
         'ct': row['current_turn'],
         'w': row['winner'],
+        'do': row['draw_offer_by'] or '',
+        'cc': len(row['chat'] or []),
     }), request)
 
 
@@ -1051,6 +1188,8 @@ def mp_move(request):
     role = match.player_role(user)
     if not role:
         return _cors_headers(JsonResponse({'ok': False, 'error': "Siz bu öyin iştirokçisi emassiz"}, status=403), request)
+    if match.mode == 'ai':
+        return _cors_headers(JsonResponse({'ok': False, 'error': "Bot öyini yurişlari ai/move orqali yuboriladi"}, status=400), request)
     if match.status != 'active':
         return _cors_headers(JsonResponse({'ok': False, 'error': f"Öyin holati: {match.status}"}, status=409), request)
     if match.current_turn != role:
@@ -1115,35 +1254,48 @@ def mp_move(request):
         logger.warning('mp_move: noqonuniy yuriş rad etildi (match=%s user=%s role=%s)', match.pk, user.pk, role)
         return _cors_headers(JsonResponse({'ok': False, 'error': "Noqonuniy yuriş — qabul qilinmadi."}, status=400), request)
 
+    # ⏱ Soat: vaqti tugagan bölsa yuriş qabul qilinmaydi — öyin vaqt bilan yakunlanadi
+    now = timezone.now()
+    think_ms = None
+    if match.turn_started_at:
+        think_ms = int((now - match.turn_started_at).total_seconds() * 1000)
+    if charge_clock(match, role, now):
+        finish_match(match, timeout_winner(match, role), 'timeout', now=now)
+        return _cors_headers(JsonResponse({
+            'ok': False, 'error': "Vaqtingiz tugadi.", 'match': _serialize_match(match, role)
+        }, status=409), request)
+
     last_move = data.get('last_move') if isinstance(data.get('last_move'), dict) else {}
     if len(json.dumps(last_move, default=str)) > 2000:   # faqat körsatiş uçun; katta/axlat ma'lumot saqlanmaydi
         last_move = {}
     last_move = {k: v for k, v in last_move.items() if not str(k).startswith('_')}
     last_move['_quiet'] = checked['quiet']
+    # Server yozgan aniq yozuv (SAN) — körsatiş uçun mijoz yozuvidan işonçliroq
+    last_move['san'] = checked['record'].get('san')
 
     match.board_state = checked['board']
     match.last_move = last_move
+    append_move(match, checked['record'], now=now, think_ms=think_ms, great=bool(data.get('great')))
     match.move_count += 1
     match.current_turn = 'black' if role == 'white' else 'white'
+    if match.draw_offer_by and match.draw_offer_by != role:
+        match.draw_offer_by = ''   # raqib taklifiga javob örniga yuriş qilindi — taklif rad etilgan hisoblanadi
+    after_move_clock(match, now)
     if checked['status']:
-        now = timezone.now()
-        match.status = 'ended'
-        match.winner = checked['status']
-        match.ended_at = now
+        winner, reason = checked['status'], checked.get('reason') or ''
         # ⏱ 1 daqiqadan tez ğalaba — bot/skript belgisi: ğalaba hisoblanmaydi, match bekor
         # (durang sifatida yopiladi — coin matchida tikilişlar ikkalasiga qaytariladi).
         started = match.started_at or match.created_at
-        if checked['status'] in ('white', 'black') and (now - started).total_seconds() < min_win_seconds(game):
+        if winner in ('white', 'black') and (now - started).total_seconds() < min_win_seconds(game):
             logger.warning('mp_move: %ss dan tez ğalaba bekor qilindi (match=%s winner=%s)',
-                           min_win_seconds(game), match.pk, checked['status'])
-            match.winner = 'draw'
+                           min_win_seconds(game), match.pk, winner)
+            winner, reason = 'draw', 'annulled'
             last_move['_annulled'] = illegal_fast_win_message(game)
-
-    _save_match_retry(match)
-
-    # Tugagan bölsa, ikkala öyinçi uçun GameAttempt yaratiş
-    if match.status == 'ended':
-        _save_mp_attempts(match)
+        _save_match_retry(match)
+        # Tugadi — ikkala öyinçi uçun GameAttempt va coin hisob-kitobi
+        finish_match(match, winner, reason, now=now)
+    else:
+        _save_match_retry(match)
 
     return _cors_headers(JsonResponse({
         'ok': True, 'match': _serialize_match(match, role)
@@ -1182,17 +1334,19 @@ def mp_resign(request):
     from django.utils import timezone
     if match.status == 'waiting':
         # Heç kim qöşilmagan — wager bölsa, yaratuvçiga qaytariş
-        if match.mode == 'coin' and match.wager_coins > 0 and not match.coins_settled:
-            match.white_player.add_coins(match.wager_coins, f"{game.title} matchi bekor qilindi — coin qaytarildi")
-            match.coins_settled = True
+        refund_waiting(match, f"{game.title} matchi bekor qilindi — coin qaytarildi")
         match.status = 'abandoned'
+        match.end_reason = 'abandoned'
         match.ended_at = timezone.now()
+    elif match.mode == 'ai':
+        finish_match(match, match.ai_role, 'resign')
+        return _cors_headers(JsonResponse({
+            'ok': True, 'match': _serialize_match(match, role)
+        }), request)
     else:
-        match.status = 'ended'
-        match.winner = 'black' if role == 'white' else 'white'
-        match.ended_at = timezone.now()
-        match.save()
-        _save_mp_attempts(match)
+        # Taslim bölişdan oldin soatni tekşiramiz: vaqt allaqaçon tugagan bölsa — sabab "vaqt"
+        if not check_flag(match):
+            finish_match(match, 'black' if role == 'white' else 'white', 'resign')
         return _cors_headers(JsonResponse({
             'ok': True, 'match': _serialize_match(match, role)
         }), request)
@@ -1275,89 +1429,119 @@ def mp_room(request):
         return err
 
     action = str(data.get('action', '')).lower()
-    is_xo = _is_xo_game(game)
 
-    from django.db import transaction
-    from django.utils import timezone
-
-    # ---------- CREATE ----------
     if action == 'create':
-        mode, wager, verr = _resolve_mode_wager(data, game, user)
+        match, verr = create_room(user, game, data)
         if verr is not None:
             return _cors_headers(verr, request)
-
-        board_size = _normalize_xo_size(data.get('board_size')) if is_xo else None
-
-        existing = BoardMatch.objects.filter(
-            game=game, status='waiting', white_player=user,
-            room_code__isnull=False,
-        ).order_by('-created_at').first()
-        if existing:
-            return _cors_headers(JsonResponse({
-                'ok': True, 'match': _serialize_match(existing, 'white')
-            }), request)
-
-        if mode == 'coin':
-            user.refresh_from_db()
-            if user.coins < wager:
-                return _cors_headers(JsonResponse({'ok': False, 'error': "Coinlaringiz yetarli emas"}, status=400), request)
-            user.remove_coins(wager, f"{game.title} xonasi (tikiliş)")
-
-        init_board = _initial_xo_board(board_size) if is_xo else _initial_board_for(game)
-        match = BoardMatch.objects.create(
-            game=game,
-            white_player=user,
-            board_state=init_board,
-            current_turn='white',
-            status='waiting',
-            mode=mode,
-            wager_coins=wager,
-            room_code=_generate_room_code(),
-            last_move={'board_size': board_size, 'win_length': _xo_win_length(board_size)} if is_xo else {},
-        )
         return _cors_headers(JsonResponse({
-            'ok': True, 'match': _serialize_match(match, 'white')
+            'ok': True, 'match': _serialize_match(match, match.player_role(user))
         }), request)
 
-    # ---------- JOIN ----------
     if action == 'join':
-        code = str(data.get('code', '')).strip().upper()
-        if not code:
-            return _cors_headers(JsonResponse({'ok': False, 'error': "Xona kodi kiriting"}, status=400), request)
-
-        with transaction.atomic():
-            match = BoardMatch.objects.select_for_update().filter(
-                game=game, room_code=code, status='waiting', black_player__isnull=True,
-            ).first()
-            if not match:
-                active = BoardMatch.objects.filter(game=game, room_code=code, status='active').first()
-                if active and active.player_role(user):
-                    return _cors_headers(JsonResponse({'ok': True, 'match': _serialize_match(active, active.player_role(user))}), request)
-                return _cors_headers(JsonResponse({'ok': False, 'error': "Bunday xona topilmadi yoki allaqaçon tölgan"}, status=404), request)
-
-            if match.white_player_id == user.pk:
-                return _cors_headers(JsonResponse({'ok': True, 'match': _serialize_match(match, 'white')}), request)
-
-            if match.mode == 'coin' and match.wager_coins > 0:
-                user.refresh_from_db()
-                if user.coins < match.wager_coins:
-                    return _cors_headers(JsonResponse({'ok': False, 'error': f"Coinlaringiz yetarli emas (kerak: {match.wager_coins})"}, status=400), request)
-                user.remove_coins(match.wager_coins, f"{game.title} xonasi (tikiliş)")
-
-            match.black_player = user
-            match.status = 'active'
-            match.started_at = timezone.now()
-            match.save()
-            return _cors_headers(JsonResponse({
-                'ok': True, 'match': _serialize_match(match, 'black')
-            }), request)
+        match, verr = join_room(user, game, data.get('code'))
+        if verr is not None:
+            return _cors_headers(verr, request)
+        return _cors_headers(JsonResponse({
+            'ok': True, 'match': _serialize_match(match, match.player_role(user), moves_from=0)
+        }), request)
 
     return _cors_headers(JsonResponse({'ok': False, 'error': "Noma'lum amal (create/join)"}, status=400), request)
 
 
+def create_room(user, game, data, invited_user=None):
+    """Şaxsiy xona (waiting + room_code) yaratadi. (match, error_response) qaytaradi.
+
+    Yaratuvçi tanlagan rangda öltiradi ("tasodifiy" — hoziroq tanlanadi).
+    Foydalanuvçining eski kutayotgan xonasi bekor qilinadi (coin qaytariladi).
+    """
+    import random as _random
+    from django.db.models import Q
+    from django.utils import timezone
+
+    mode, wager, verr = _resolve_mode_wager(data, game, user)
+    if verr is not None:
+        return None, verr
+    is_xo = _is_xo_game(game)
+    board_size = _normalize_xo_size(data.get('board_size')) if is_xo else None
+    tc_base, tc_inc = (0, 0) if is_xo else normalize_time_control(data.get('tc_base'), data.get('tc_inc'))
+    pref = _color_pref(data.get('color'))
+    my_role = pref if pref in ('white', 'black') else _random.choice(('white', 'black'))
+    if is_xo:
+        my_role = 'white'
+
+    for old in BoardMatch.objects.filter(game=game, status='waiting', room_code__isnull=False).filter(
+            Q(white_player=user) | Q(black_player=user)):
+        refund_waiting(old, f"{game.title} xonasi yopildi — coin qaytarildi")
+        old.status = 'abandoned'
+        old.end_reason = 'abandoned'
+        old.ended_at = timezone.now()
+        old.save(update_fields=['status', 'end_reason', 'ended_at', 'coins_settled'])
+
+    if mode == 'coin':
+        user.refresh_from_db()
+        if user.coins < wager:
+            return None, JsonResponse({'ok': False, 'error': "Coinlaringiz yetarli emas"}, status=400)
+        user.remove_coins(wager, f"{game.title} xonasi (tikiliş)")
+
+    init_board = _initial_xo_board(board_size) if is_xo else _initial_board_for(game)
+    match = BoardMatch.objects.create(
+        game=game,
+        white_player=user if my_role == 'white' else None,
+        black_player=user if my_role == 'black' else None,
+        board_state=init_board,
+        current_turn='white',
+        status='waiting',
+        mode=mode,
+        wager_coins=wager,
+        room_code=_generate_room_code(),
+        invited_user=invited_user,
+        time_base=tc_base,
+        time_increment=tc_inc,
+        last_move={'board_size': board_size, 'win_length': _xo_win_length(board_size)} if is_xo else {},
+    )
+    return match, None
+
+
+def join_room(user, game, code):
+    """Kod böyiça kutayotgan xonaga qöşiladi. (match, error_response) qaytaradi."""
+    from django.db import transaction
+
+    code = str(code or '').strip().upper()[:12]
+    if not code:
+        return None, JsonResponse({'ok': False, 'error': "Xona kodi kiriting"}, status=400)
+
+    with transaction.atomic():
+        match = BoardMatch.objects.select_for_update().filter(
+            game=game, room_code=code, status='waiting',
+        ).first()
+        if not match:
+            active = BoardMatch.objects.filter(game=game, room_code=code, status='active').first()
+            if active and active.player_role(user):
+                return active, None
+            return None, JsonResponse({'ok': False, 'error': "Bunday xona topilmadi yoki allaqaçon tölgan"}, status=404)
+
+        if match.player_role(user):
+            return match, None
+        if match.invited_user_id and match.invited_user_id != user.pk:
+            return None, JsonResponse({'ok': False, 'error': "Bu xona boşqa öyinçi uçun ataylab oçilgan"}, status=403)
+        role = match.open_role
+        if not role:
+            return None, JsonResponse({'ok': False, 'error': "Xona tölgan"}, status=409)
+
+        if match.mode == 'coin' and match.wager_coins > 0:
+            user.refresh_from_db()
+            if user.coins < match.wager_coins:
+                return None, JsonResponse({'ok': False, 'error': f"Coinlaringiz yetarli emas (kerak: {match.wager_coins})"}, status=400)
+            user.remove_coins(match.wager_coins, f"{game.title} xonasi (tikiliş)")
+
+        _seat_joiner(match, user, role)
+        return match, None
+
+
 def _save_mp_attempts(match: BoardMatch):
     """Multiplayer match tugagaç: coin transferi (wager bölsa) va GameAttempt'lar."""
-    if not match.black_player_id or match.coins_settled:
+    if match.mode == 'ai' or not (match.white_player_id and match.black_player_id) or match.coins_settled:
         return
 
     duration = 0
@@ -1426,6 +1610,8 @@ def _save_mp_attempts(match: BoardMatch):
             'won': match.winner == role,
             'pieces_left': w_count if role == 'white' else b_count,
             'moves': match.move_count,
+            'end_reason': match.end_reason or '',
+            'time_control': match.time_control_label,
         }
         GameAttempt.objects.create(
             user=player,

@@ -164,11 +164,11 @@ class AiResultTests(AntiCheatBase):
     def test_real_win_accepted_with_coins(self):
         resp = self.submit(self.chess, 'win', self.LONG_WIN)
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(resp.json()['coins_awarded'], 50)
+        self.assertEqual(resp.json()['coins_awarded'], 10000)   # qiyin bot: 10000 coin
         attempt = GameAttempt.objects.get()
         self.assertNotIn('history', attempt.typed_text)
         self.white.refresh_from_db()
-        self.assertEqual(self.white.coins, 1050)
+        self.assertEqual(self.white.coins, 11000)
 
     def test_scripted_short_mate_gets_no_coins(self):
         """N2 hujumi: AI yurişlarini ham mijoz yuboradi — bolalar mati bilan 50 coin olinardi."""

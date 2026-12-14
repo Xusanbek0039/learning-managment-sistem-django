@@ -1,482 +1,246 @@
 {% extends 'accounts/base.html' %}
+{% load static %}
 {% block title %}Tomoşa: {{ match.game.title }}{% endblock %}
+{% block nav_title %}Jonli tomoşa{% endblock %}
 
 {% block extra_css %}
-<style>
-/* ===== LAYOUT ===== */
-.sp-page { max-width: 1050px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-.sp-layout { display: grid; grid-template-columns: 1fr 300px; gap: 1.5rem; align-items: start; }
-@media(max-width:820px){ .sp-layout { grid-template-columns: 1fr; } }
-
-/* ===== HEADER ===== */
-.sp-header { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem; flex-wrap: wrap; animation: headerSlide 0.6s ease-out; }
-@keyframes headerSlide { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
-.sp-back { color: var(--text-muted); text-decoration: none; font-size: .85rem; display: flex; align-items: center; gap: .3rem; transition: all .2s; }
-.sp-back:hover { color: var(--primary,#6366f1); transform: translateX(-3px); }
-.sp-title { font-size: 1.3rem; font-weight: 800; margin: 0; }
-.sp-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; animation: pulse-dot 1.4s ease infinite; display: inline-block; margin-right: .3rem; }
-@keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
-.sp-ended-badge { background: rgba(100,116,139,.2); color: #94a3b8; border: 1px solid rgba(100,116,139,.3); border-radius: 20px; padding: .2rem .75rem; font-size: .8rem; font-weight: 700; }
-.sp-live-badge { background: rgba(239,68,68,.15); color: #ef4444; border: 1px solid rgba(239,68,68,.3); border-radius: 20px; padding: .2rem .75rem; font-size: .8rem; font-weight: 700; animation: liveBadgePulse 2s ease-in-out infinite; }
-@keyframes liveBadgePulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)} 50%{box-shadow:0 0 0 6px rgba(239,68,68,0)} }
-
-/* ===== PLAYERS BANNER ===== */
-.sp-players { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 1rem 1.25rem; margin-bottom: 1rem; display: flex; align-items: center; gap: .75rem; animation: playersSlide 0.7s ease-out 0.2s both; }
-@keyframes playersSlide { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
-.sp-pl { display: flex; align-items: center; gap: .6rem; flex: 1; min-width: 0; transition: transform .3s ease; }
-.sp-pl:hover { transform: scale(1.02); }
-.sp-pl.black-side { flex-direction: row-reverse; text-align: right; }
-.sp-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; color: #fff; flex-shrink: 0; transition: all .3s ease; }
-.sp-pl:hover .sp-avatar { transform: rotate(5deg) scale(1.1); }
-.sp-avatar.w { background: linear-gradient(135deg,#e2e8f0,#cbd5e1); color: #334155; box-shadow: 0 0 0 3px rgba(226,232,240,.3); }
-.sp-avatar.b { background: linear-gradient(135deg,#1e293b,#334155); box-shadow: 0 0 0 3px rgba(30,41,59,.5); }
-.sp-pl-name { font-weight: 700; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-pl-role { font-size: .72rem; color: var(--text-muted); }
-.sp-vs-col { text-align: center; flex-shrink: 0; }
-.sp-vs { font-size: .8rem; font-weight: 800; color: var(--text-muted); display: block; }
-.sp-turn-info { font-size: .7rem; color: var(--primary,#6366f1); margin-top: .15rem; white-space: nowrap; }
-.sp-pl.active-turn .sp-pl-name { color: var(--primary,#6366f1); }
-.sp-pl.active-turn .sp-avatar.w { box-shadow: 0 0 0 3px #6366f1; animation: avatarPulse 1.5s ease-in-out infinite; }
-.sp-pl.active-turn .sp-avatar.b { box-shadow: 0 0 0 3px #6366f1; animation: avatarPulse 1.5s ease-in-out infinite; }
-@keyframes avatarPulse { 0%,100%{box-shadow:0 0 0 3px #6366f1} 50%{box-shadow:0 0 0 6px rgba(99,102,241,.3)} }
-
-/* ===== BOARD (şaşka — CSS rendered) ===== */
-.sp-board-wrap { position: relative; animation: boardFadeIn 0.8s ease-out 0.3s both; }
-@keyframes boardFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-.sp-board {
-    display: grid; grid-template-columns: repeat(8, 1fr);
-    aspect-ratio: 1; width: 100%;
-    border: 3px solid rgba(99,102,241,.4); border-radius: 12px; overflow: hidden;
-    box-shadow: 0 12px 40px rgba(0,0,0,.3);
-    transition: box-shadow .3s ease;
-}
-.sp-board:hover { box-shadow: 0 20px 60px rgba(0,0,0,.5), 0 0 0 2px rgba(99,102,241,.5); }
-.sp-cell {
-    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
-    position: relative; font-size: 1.8vw;
-}
-.sp-cell.light { background: #f0d9b5; }
-.sp-cell.dark  { background: #b58863; }
-.sp-cell.last-move-from { background: rgba(255,255,100,.35) !important; }
-.sp-cell.last-move-to   { background: rgba(255,255,100,.55) !important; }
-
-/* Şaşka pieces */
-.sp-piece {
-    width: 72%; height: 72%; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: .55em; font-weight: 900;
-    position: relative; box-sizing: border-box;
-}
-.sp-piece.white { background: radial-gradient(circle at 35% 35%, #fff, #c8c8c8); border: 2.5px solid #888; box-shadow: inset 0 2px 4px rgba(255,255,255,.8), 0 2px 6px rgba(0,0,0,.35); color: #555; }
-.sp-piece.black { background: radial-gradient(circle at 35% 35%, #555, #111); border: 2.5px solid #000; box-shadow: inset 0 2px 4px rgba(255,255,255,.2), 0 2px 6px rgba(0,0,0,.5); color: #ddd; }
-
-/* Chess pieces */
-.sp-chess-piece {
-    font-size: 3vw; line-height: 1; user-select: none;
-    text-shadow: 0 1px 3px rgba(0,0,0,.5);
-    display: flex; align-items: center; justify-content: center;
-    width: 85%; height: 85%;
-}
-@media(max-width:600px){ .sp-chess-piece { font-size: 5vw; } }
-@media(min-width:1200px){ .sp-chess-piece { font-size: 2.2vw; } }
-
-/* ===== SIDE PANEL ===== */
-.sp-panel { display: flex; flex-direction: column; gap: 1rem; animation: panelSlide 0.8s ease-out 0.4s both; }
-@keyframes panelSlide { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
-.sp-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 1rem 1.25rem; transition: all .3s ease; }
-.sp-card:hover { border-color: rgba(99,102,241,.3); box-shadow: 0 4px 16px rgba(0,0,0,.2); transform: translateY(-2px); }
-.sp-card-title { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); margin-bottom: .75rem; font-weight: 700; }
-.sp-stat-row { display: flex; justify-content: space-between; align-items: center; padding: .35rem 0; border-bottom: 1px solid var(--border-color); font-size: .88rem; }
-.sp-stat-row:last-child { border-bottom: none; }
-.sp-stat-val { font-weight: 700; }
-
-/* Spectators count */
-.sp-viewers { display: flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--text-muted); }
-.sp-viewers i { color: #6366f1; }
-
-/* Result overlay */
-.sp-result-overlay {
-    position: absolute; inset: 0; display: none;
-    background: rgba(0,0,0,.7); backdrop-filter: blur(8px);
-    align-items: center; justify-content: center; border-radius: 10px; z-index: 10;
-}
-.sp-result-overlay.show { display: flex; }
-.sp-result-box { text-align: center; color: #fff; }
-.sp-result-icon { font-size: 3rem; margin-bottom: .5rem; display: block; }
-.sp-result-title { font-size: 1.6rem; font-weight: 900; margin-bottom: .25rem; }
-.sp-result-sub { font-size: .95rem; opacity: .75; }
-
-/* Polling indicator */
-.sp-poll-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; animation: pulse-dot 2s ease infinite; margin-right: .3rem; }
-.sp-poll-dot.paused { background: #64748b; animation: none; }
-
-/* Move log */
-#sp-move-log { max-height: 220px; overflow-y: auto; font-size: .8rem; }
-.sp-move-entry { padding: .2rem 0; border-bottom: 1px solid var(--border-color); display: flex; gap: .4rem; }
-.sp-move-entry:last-child { border-bottom: none; }
-.sp-move-num { color: var(--text-muted); width: 24px; flex-shrink: 0; }
-.sp-move-text { flex: 1; }
-
-/* Spectators list */
-.sp-spectator-badge {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
-  color: #fff; border-radius: 10px;
-  padding: .15rem .5rem; font-size: .7rem; font-weight: 800;
-  display: inline-block; min-width: 20px; text-align: center;
-  animation: badgePulse 2s ease-in-out infinite;
-}
-@keyframes badgePulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
-.sp-spectators-scroll { max-height: 180px; overflow-y: auto; }
-.sp-spectator-item {
-  display: flex; align-items: center; gap: .6rem;
-  padding: .5rem 0; border-bottom: 1px solid var(--border-color);
-  animation: spectatorFadeIn 0.4s ease-out both;
-}
-@keyframes spectatorFadeIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
-.sp-spectator-item:last-child { border-bottom: none; }
-.sp-spectator-avatar {
-  width: 32px; height: 32px; border-radius: 50%;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
-  color: #fff; display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: .85rem; flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(99,102,241,.3);
-}
-.sp-spectator-name { font-size: .82rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-</style>
+<link rel="stylesheet" href="{% static 'games/board/board-view.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
-<div class="sp-page">
-
-    <!-- Header -->
-    <div class="sp-header">
-        <a href="{% url 'games:live_games' %}" class="sp-back">
-            <i class="bi bi-arrow-left"></i> Jonli öyinlar
-        </a>
-        <h1 class="sp-title">{{ match.game.title }}</h1>
-        <span id="sp-status-badge" class="sp-live-badge">
-            <span class="sp-live-dot"></span> Jonli
-        </span>
-        {% if match.mode == 'coin' %}
-        <span style="background:rgba(245,158,11,.12);color:#f59e0b;border:1px solid rgba(245,158,11,.25);border-radius:20px;padding:.2rem .75rem;font-size:.8rem;font-weight:700;">
-            <i class="bi bi-coin"></i> {{ match.wager_coins }} coin
-        </span>
-        {% endif %}
-        {% if is_player %}
-        <a href="{% url 'games:game_launch' match.game.slug %}" style="color:var(--primary,#6366f1);font-size:.85rem;text-decoration:none;margin-left:auto;">
-            <i class="bi bi-joystick"></i> Öyinga qaytiş
-        </a>
-        {% endif %}
+<div class="bv-page">
+    <div class="bv-head">
+        <div>
+            <a class="bv-back" href="{% url 'games:live_games' %}"><i class="bi bi-chevron-left"></i> Jonli öyinlar</a>
+            <h1>
+                {% if kind == 'chess' %}<i class="bi bi-grid-3x3-gap-fill"></i>{% else %}<i class="bi bi-circle-fill"></i>{% endif %}
+                {{ match.game.title }}
+                <span class="bv-chip live" id="sp-live">Jonli</span>
+                {% if match.mode == 'ai' %}<span class="bv-chip bot"><i class="bi bi-robot"></i> Botga qarşi · {{ match.ai_level_label }}</span>{% endif %}
+                {% if match.mode == 'coin' and match.wager_coins %}<span class="bv-chip coin"><i class="bi bi-coin"></i> {{ match.wager_coins }} coin</span>{% endif %}
+                {% if match.time_base %}<span class="bv-chip"><i class="bi bi-stopwatch"></i> {{ match.time_control_label }}</span>{% endif %}
+            </h1>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+            <button class="bv-btn" type="button" id="sp-flip" title="Taxtani aylantiriş"><i class="bi bi-arrow-down-up"></i> Aylantiriş</button>
+            <span class="bv-chip" title="Tomoşabinlar"><i class="bi bi-eye-fill"></i> <span id="sp-spec-count">0</span></span>
+        </div>
     </div>
 
-    <!-- Players banner -->
-    <div class="sp-players" id="sp-players-banner">
-        <div class="sp-pl {% if match.current_turn == 'white' %}active-turn{% endif %}" id="sp-white-side">
-            <div class="sp-avatar w" id="sp-white-avatar">{{ match.white_player.first_name|first|upper }}</div>
-            <div>
-                <div class="sp-pl-name">{{ match.white_player.get_full_name }}</div>
-                <div class="sp-pl-role">Oq ⬜</div>
-            </div>
-        </div>
-        <div class="sp-vs-col">
-            <span class="sp-vs">VS</span>
-            <span class="sp-turn-info" id="sp-turn-info">
-                {% if match.current_turn == 'white' %}⬜ Oq yuryapti{% else %}⬛ Qora yuryapti{% endif %}
-            </span>
-        </div>
-        {% if match.black_player %}
-        <div class="sp-pl black-side {% if match.current_turn == 'black' %}active-turn{% endif %}" id="sp-black-side">
-            <div>
-                <div class="sp-pl-name">{{ match.black_player.get_full_name }}</div>
-                <div class="sp-pl-role">⬛ Qora</div>
-            </div>
-            <div class="sp-avatar b" id="sp-black-avatar">{{ match.black_player.first_name|first|upper }}</div>
-        </div>
-        {% else %}
-        <div class="sp-pl black-side" id="sp-black-side">
-            <div><div class="sp-pl-name" style="color:var(--text-muted);">Raqib yöq</div></div>
-            <div class="sp-avatar b" style="opacity:.4;">?</div>
-        </div>
-        {% endif %}
-    </div>
-
-    <!-- Main layout -->
-    <div class="sp-layout">
-        <!-- Board -->
-        <div class="sp-board-wrap">
-            <div class="sp-board" id="sp-board"></div>
-            <div class="sp-result-overlay" id="sp-result-overlay">
-                <div class="sp-result-box">
-                    <span class="sp-result-icon" id="sp-result-icon">🏆</span>
-                    <div class="sp-result-title" id="sp-result-title">Tugadi</div>
-                    <div class="sp-result-sub" id="sp-result-sub"></div>
-                </div>
-            </div>
+    <div class="bv-arena">
+        <div class="bv-stage">
+            <div class="bv-card bv-bar" id="bar-top"></div>
+            <div id="sp-board" aria-label="Taxta"></div>
+            <div class="bv-card bv-bar" id="bar-bottom"></div>
+            <div class="bv-card bv-status" id="sp-status" role="status" aria-live="polite">Yuklanmoqda...</div>
         </div>
 
-        <!-- Side panel -->
-        <div class="sp-panel">
-            <!-- Status card -->
-            <div class="sp-card">
-                <div class="sp-card-title">Öyin holati</div>
-                <div class="sp-stat-row">
-                    <span>Yurişlar</span>
-                    <span class="sp-stat-val" id="sp-move-count">{{ match.move_count }}</span>
-                </div>
-                <div class="sp-stat-row">
-                    <span>Rejim</span>
-                    <span class="sp-stat-val">{% if match.mode == 'coin' %}Coin 🪙{% else %}Casual{% endif %}</span>
-                </div>
-                <div class="sp-stat-row">
-                    <span>Holat</span>
-                    <span class="sp-stat-val" id="sp-game-status">
-                        {% if match.status == 'active' %}Faol{% elif match.status == 'ended' %}Tugadi{% else %}{{ match.status }}{% endif %}
-                    </span>
-                </div>
-                <div class="sp-stat-row" style="border-bottom:none;margin-top:.5rem;">
-                    <span class="sp-viewers"><span class="sp-poll-dot" id="sp-poll-dot"></span> Yangilanmoqda</span>
-                    <a href="{% url 'games:live_games' %}" class="sp-back" style="font-size:.78rem;">↩ Barça öyinlar</a>
+        <aside class="bv-side">
+            <div class="bv-card bv-panel">
+                <h3>Yurişlar <span id="sp-movecount" class="bv-chip">0</span></h3>
+                <div class="bv-moves" id="sp-moves"><div class="bv-nomoves">Hali yuriş qilinmagan.</div></div>
+                <div class="bv-controls" style="margin-top:.6rem;">
+                    <button class="bv-btn" type="button" data-nav="first" aria-label="Boşiga"><i class="bi bi-skip-start-fill"></i></button>
+                    <button class="bv-btn" type="button" data-nav="prev" aria-label="Oldingi"><i class="bi bi-caret-left-fill"></i></button>
+                    <button class="bv-btn" type="button" data-nav="next" aria-label="Keyingi"><i class="bi bi-caret-right-fill"></i></button>
+                    <button class="bv-btn primary" type="button" data-nav="live" aria-label="Jonliga qaytiş"><i class="bi bi-broadcast"></i> Jonli</button>
                 </div>
             </div>
-
-            <!-- Move log -->
-            <div class="sp-card">
-                <div class="sp-card-title">Yurişlar</div>
-                <div id="sp-move-log">
-                    <div style="color:var(--text-muted);font-size:.8rem;">Yurişlar yuklanmoqda...</div>
-                </div>
+            {% if match.mode != 'ai' %}
+            <div class="bv-card bv-panel">
+                <h3>Öyinçilar çati</h3>
+                <div class="bv-chat" id="sp-chat"><div class="bv-nomoves">Hozirça xabar yöq.</div></div>
             </div>
-
-            <!-- Spectators list -->
-            <div class="sp-card">
-                <div class="sp-card-title" style="display:flex;align-items:center;gap:.5rem;">
-                    <i class="bi bi-eye"></i> Tomoşabinlar
-                    <span class="sp-spectator-badge" id="sp-spectator-count">{{ match.spectator_count }}</span>
-                </div>
-                <div id="sp-spectators-list" class="sp-spectators-scroll">
-                    {% if spectators %}
-                        {% for spectator in spectators %}
-                        <div class="sp-spectator-item">
-                            <div class="sp-spectator-avatar">{{ spectator.first_name|first|upper|default:"?" }}</div>
-                            <div class="sp-spectator-name">{{ spectator.get_full_name|default:spectator.username }}</div>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                        <div style="color:var(--text-muted);font-size:.82rem;padding:.5rem 0;">Hozirça tomoşabinlar yöq</div>
-                    {% endif %}
-                </div>
+            {% endif %}
+            <div class="bv-card bv-panel">
+                <h3>Tomoşabinlar</h3>
+                <div class="bv-specs" id="sp-specs"></div>
             </div>
-        </div>
+        </aside>
     </div>
 </div>
+{{ state|json_script:"sp-initial" }}
+{% endblock %}
 
-{{ match.board_state|json_script:"spBoardState" }}
-{{ match.last_move|json_script:"spLastMove" }}
+{% block extra_js %}
+<script src="{% static 'games/board/board-view.js' %}?v=1"></script>
 <script>
-const MATCH_ID   = {{ match.id }};
-const GAME_SLUG  = "{{ match.game.slug }}";
-const STATE_URL  = "{% url 'games:spectate_state' match.id %}";
-const IS_CHESS   = GAME_SLUG.includes('shaxmat');
+(function () {
+    'use strict';
+    var BV = window.BoardView, esc = BV.esc;
+    var STATE_URL = "{% url 'games:spectate_state' match.id %}";
+    var state = JSON.parse(document.getElementById('sp-initial').textContent);
+    var kind = state.kind;
+    var moves = (state.moves || []).slice();
+    var positions = BV.positions(moves, kind);
+    var flip = false;
+    var viewPly = null;          // null — jonli; raqam — tarixdagi pozitsiya
+    var receivedAt = Date.now();
+    var ended = false;
 
-// Unicode chess pieces: white pieces = filled, black pieces = outline
-const CHESS_UNICODE = {
-    white: { k:'♔', q:'♕', r:'♖', b:'♗', n:'♘', p:'♙' },
-    black: { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' },
-};
+    var $ = function (id) { return document.getElementById(id); };
 
-let lastMoveCount = -1;
-let moveLog = [];
-let polling = true;
-
-// ── Build initial board from server render ──────────────────────────
-const INITIAL_BOARD = JSON.parse(document.getElementById('spBoardState').textContent) || [];
-renderBoard(INITIAL_BOARD, JSON.parse(document.getElementById('spLastMove').textContent) || null);
-
-// ── Polling ──────────────────────────────────────────────────────────
-function poll() {
-    if (!polling) return;
-    fetch(STATE_URL)
-        .then(r => r.json())
-        .then(data => {
-            if (!data.ok) return;
-
-            renderBoard(data.board, data.last_move);
-            updatePlayers(data);
-            updateStatus(data);
-            updateSpectators(data);
-
-            if (data.move_count !== lastMoveCount) {
-                lastMoveCount = data.move_count;
-                addMoveToLog(data);
-            }
-
-            if (data.status === 'ended' || data.status === 'abandoned') {
-                showResult(data);
-                polling = false;
-                document.getElementById('sp-poll-dot').classList.add('paused');
-            }
-        })
-        .catch(() => {});
-}
-
-// Poll every 2 seconds while game is active
-{% if match.status == 'active' %}
-setInterval(poll, 2000);
-{% else %}
-// Game already ended — just render once
-document.getElementById('sp-poll-dot').classList.add('paused');
-{% if match.status == 'ended' %}
-showResult({ status: 'ended', winner: '{{ match.winner|default:"" }}', white_player: {name:'{{ match.white_player.get_full_name|escapejs }}'}, black_player: {% if match.black_player %}{name:'{{ match.black_player.get_full_name|escapejs }}'}{% else %}null{% endif %} });
-{% endif %}
-{% endif %}
-
-// ── Board Render ──────────────────────────────────────────────────────
-function renderBoard(board, lastMove) {
-    const el = document.getElementById('sp-board');
-    if (!board || !board.length) return;
-    el.innerHTML = '';
-
-    // Figure out last move cells
-    let fromCell = null, toCell = null;
-    if (lastMove && lastMove.from && lastMove.to) {
-        fromCell = `${lastMove.from.r}-${lastMove.from.c}`;
-        toCell   = `${lastMove.to.r}-${lastMove.to.c}`;
-    } else if (lastMove && lastMove.fromR !== undefined) {
-        fromCell = `${lastMove.fromR}-${lastMove.fromC}`;
-        toCell   = `${lastMove.r}-${lastMove.c}`;
+    function clockMs(role) {
+        var c = state.clock;
+        if (!c || c[role] == null) return null;
+        var v = c[role];
+        if (c.running === role && state.status === 'active') v -= (Date.now() - receivedAt);
+        return Math.max(0, v);
+    }
+    function barHtml(role) {
+        var p = state[role] || { name: '—', initial: '?' };
+        var sub = role === 'white' ? 'Oq' : 'Qora';
+        if (p.bot) sub += ' · Bot';
+        else if (p.username) sub += ' · @' + p.username;
+        var clock = '';
+        if (state.clock) {
+            clock = '<div class="bv-clock" data-clock="' + role + '">' + BV.fmtClock(clockMs(role)) + '</div>';
+        }
+        return '<div class="av ' + role[0] + '">' + esc(p.initial || '?') + '</div>' +
+            '<div class="who"><b>' + esc(p.name) + '</b><small>' + esc(sub) + '</small></div>' + clock;
+    }
+    function renderBars() {
+        var top = flip ? 'white' : 'black', bottom = flip ? 'black' : 'white';
+        $('bar-top').innerHTML = barHtml(top);
+        $('bar-bottom').innerHTML = barHtml(bottom);
+        $('bar-top').classList.toggle('turn', !ended && state.current_turn === top);
+        $('bar-bottom').classList.toggle('turn', !ended && state.current_turn === bottom);
+        tickClocks();
+    }
+    function tickClocks() {
+        if (!state.clock) return;
+        ['white', 'black'].forEach(function (role) {
+            var el = document.querySelector('[data-clock="' + role + '"]');
+            if (!el) return;
+            var ms = clockMs(role);
+            var run = state.clock.running === role && state.status === 'active';
+            el.textContent = BV.fmtClock(ms);
+            el.classList.toggle('run', run);
+            el.classList.toggle('low', run && ms != null && ms < 20000);
+        });
+    }
+    function renderBoard() {
+        var ply = viewPly == null ? moves.length : viewPly;
+        var board = viewPly == null ? (state.board || positions[positions.length - 1]) : positions[ply];
+        BV.render($('sp-board'), board, { kind: kind, flip: flip, last: ply > 0 ? moves[ply - 1] : null });
+    }
+    function renderMoves() {
+        var box = $('sp-moves');
+        $('sp-movecount').textContent = moves.length;
+        if (!moves.length) { box.innerHTML = '<div class="bv-nomoves">Hali yuriş qilinmagan.</div>'; return; }
+        var active = viewPly == null ? moves.length : viewPly;
+        var atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+        box.innerHTML = BV.moveTableHtml(moves, kind, active);
+        if (viewPly == null && atBottom) box.scrollTop = box.scrollHeight;
+    }
+    function renderStatus() {
+        var el = $('sp-status');
+        el.className = 'bv-card bv-status';
+        if (ended) {
+            el.classList.add('ended');
+            var who = state.winner === 'draw' ? 'Durang' :
+                (state.winner ? ((state[state.winner] || {}).name || state.winner) + ' ğalaba qozondi' : 'Öyin tugadi');
+            var why = BV.REASONS[state.end_reason] ? ' — ' + BV.REASONS[state.end_reason] : '';
+            el.innerHTML = '<i class="bi bi-flag-fill"></i> ' + esc(who + why) + ' &nbsp; <a class="bv-btn" href="' + esc(state.replay_url) +
+                '"><i class="bi bi-play-btn"></i> Qayta köriş</a> <a class="bv-btn" href="' + esc(state.replay_url.replace(/replay\/$/, 'pgn/')) +
+                '"><i class="bi bi-download"></i> ' + (kind === 'chess' ? 'PGN' : 'PDN') + '</a>';
+            return;
+        }
+        if (viewPly != null) {
+            el.classList.add('review');
+            el.innerHTML = '<i class="bi bi-clock-history"></i> ' + viewPly + '-yurişdagi pozitsiya körsatilmoqda — <a href="#" id="sp-golive">jonliga qaytiş</a>';
+            var a = $('sp-golive');
+            if (a) a.onclick = function (e) { e.preventDefault(); goLive(); };
+            return;
+        }
+        var side = state.current_turn === 'white' ? 'Oq' : 'Qora';
+        var name = (state[state.current_turn] || {}).name || side;
+        var txt = '<i class="bi bi-hourglass-split"></i> ' + esc(name) + ' (' + side + ') yurmoqda';
+        if (state.draw_offer_by) txt += ' · <span class="bv-chip">🤝 ' + (state.draw_offer_by === 'white' ? 'Oq' : 'Qora') + ' durang taklif qildi</span>';
+        el.innerHTML = txt;
+    }
+    function renderChat() {
+        var box = $('sp-chat');
+        if (!box) return;
+        var chat = state.chat || [];
+        if (!chat.length) { box.innerHTML = '<div class="bv-nomoves">Hozirça xabar yöq.</div>'; return; }
+        box.innerHTML = chat.map(function (m) {
+            var p = state[m.r] || {};
+            return '<div class="bv-msg"><b>' + esc(p.name || m.r) + '</b>' + esc(m.text) + '</div>';
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+    function renderSpecs() {
+        $('sp-spec-count').textContent = state.spectator_count || 0;
+        var list = state.spectators || [];
+        $('sp-specs').innerHTML = list.length ? list.map(function (s) {
+            return '<span class="bv-chip"><i class="bi bi-person-fill"></i> ' + esc(s.name) + '</span>';
+        }).join('') : '<div class="bv-nomoves">Hozirça faqat siz.</div>';
+    }
+    function renderAll() {
+        ended = state.status !== 'active';
+        $('sp-live').hidden = ended;
+        renderBars(); renderBoard(); renderMoves(); renderStatus(); renderChat(); renderSpecs();
+    }
+    function goLive() { viewPly = null; renderBoard(); renderMoves(); renderStatus(); }
+    function goPly(p) {
+        p = Math.max(0, Math.min(moves.length, p));
+        viewPly = (p === moves.length && !ended) ? null : p;
+        renderBoard(); renderMoves(); renderStatus();
     }
 
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const cell = document.createElement('div');
-            const isLight = (r + c) % 2 === 0;
-            cell.className = 'sp-cell ' + (isLight ? 'light' : 'dark');
-            const key = `${r}-${c}`;
-            if (key === fromCell) cell.classList.add('last-move-from');
-            if (key === toCell)   cell.classList.add('last-move-to');
+    $('sp-moves').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ply]');
+        if (b) goPly(+b.dataset.ply);
+    });
+    document.querySelectorAll('[data-nav]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var cur = viewPly == null ? moves.length : viewPly;
+            var nav = btn.dataset.nav;
+            if (nav === 'first') goPly(0);
+            else if (nav === 'prev') goPly(cur - 1);
+            else if (nav === 'next') goPly(cur + 1);
+            else goLive();
+        });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.target.closest('input, textarea')) return;
+        var cur = viewPly == null ? moves.length : viewPly;
+        if (e.key === 'ArrowLeft') { goPly(cur - 1); e.preventDefault(); }
+        if (e.key === 'ArrowRight') { goPly(cur + 1); e.preventDefault(); }
+    });
+    $('sp-flip').addEventListener('click', function () { flip = !flip; renderBars(); renderBoard(); });
 
-            const piece = board[r][c];
-            if (piece) {
-                if (IS_CHESS) {
-                    const span = document.createElement('span');
-                    span.className = 'sp-chess-piece';
-                    span.style.color = piece.color === 'white' ? '#fff' : '#1a1a2e';
-                    span.style.textShadow = piece.color === 'white'
-                        ? '0 1px 3px rgba(0,0,0,.7), 0 0 1px #333'
-                        : '0 1px 3px rgba(255,255,255,.3)';
-                    span.textContent = CHESS_UNICODE[piece.color][piece.type] || '?';
-                    cell.appendChild(span);
-                } else {
-                    // Şaşka
-                    const p = document.createElement('div');
-                    p.className = 'sp-piece ' + piece.color;
-                    if (piece.king) p.textContent = '★';
-                    cell.appendChild(p);
+    var inflight = false, timer = null;
+    function poll() {
+        if (inflight || ended) return;
+        inflight = true;
+        fetch(STATE_URL + '?moves_from=' + moves.length, { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d || !d.ok) return;
+                var fresh = d.moves || [];
+                if (d.moves_from === moves.length && fresh.length) {
+                    fresh.forEach(function (rec) {
+                        moves.push(rec);
+                        positions.push(BV.applyRecord(positions[positions.length - 1], rec, kind));
+                    });
+                } else if (d.moves_total < moves.length) {
+                    // Server tarixi qisqaroq (kutilmagan holat) — boşidan olamiz
+                    moves = []; positions = BV.positions([], kind);
                 }
-            }
-            el.appendChild(cell);
-        }
+                state = d;
+                receivedAt = Date.now();
+                renderAll();
+            })
+            .catch(function () {})
+            .finally(function () { inflight = false; });
     }
-}
-
-function updatePlayers(data) {
-    const moveCountEl = document.getElementById('sp-move-count');
-    if (moveCountEl) moveCountEl.textContent = data.move_count;
-
-    const turnInfo = document.getElementById('sp-turn-info');
-    if (turnInfo && data.status === 'active') {
-        turnInfo.textContent = data.current_turn === 'white' ? '⬜ Oq yuryapti' : '⬛ Qora yuryapti';
+    renderAll();
+    if (!ended) {
+        timer = setInterval(poll, 1500);
+        setInterval(tickClocks, 200);
     }
-
-    const wSide = document.getElementById('sp-white-side');
-    const bSide = document.getElementById('sp-black-side');
-    if (wSide && bSide) {
-        wSide.classList.toggle('active-turn', data.current_turn === 'white' && data.status === 'active');
-        bSide.classList.toggle('active-turn', data.current_turn === 'black' && data.status === 'active');
-    }
-}
-
-function updateStatus(data) {
-    const el = document.getElementById('sp-game-status');
-    if (el) {
-        const map = { active: 'Faol', ended: 'Tugadi', abandoned: 'Taşlab ketildi', waiting: 'Kutilmoqda' };
-        el.textContent = map[data.status] || data.status;
-    }
-    const badge = document.getElementById('sp-status-badge');
-    if (badge && data.status !== 'active') {
-        badge.className = 'sp-ended-badge';
-        badge.textContent = data.status === 'ended' ? 'Tugadi' : 'Taşlab ketildi';
-    }
-}
-
-function addMoveToLog(data) {
-    const log = document.getElementById('sp-move-log');
-    if (!log || !data.move_count) return;
-    const entry = document.createElement('div');
-    entry.className = 'sp-move-entry';
-    const lm = data.last_move;
-    let notation = '—';
-    if (lm) {
-        if (IS_CHESS && lm.from && lm.to) {
-            const files = ['a','b','c','d','e','f','g','h'];
-            notation = `${files[lm.from.c]}${8-lm.from.r}→${files[lm.to.c]}${8-lm.to.r}`;
-        } else if (!IS_CHESS && lm.r !== undefined) {
-            notation = `(${lm.fromR},${lm.fromC})→(${lm.r},${lm.c})`;
-        }
-    }
-    entry.innerHTML = `<span class="sp-move-num">${data.move_count}.</span><span class="sp-move-text">${notation}</span>`;
-    log.insertBefore(entry, log.firstChild);
-    // Keep last 40
-    while (log.children.length > 40) log.removeChild(log.lastChild);
-}
-
-function showResult(data) {
-    const overlay = document.getElementById('sp-result-overlay');
-    const icon    = document.getElementById('sp-result-icon');
-    const title   = document.getElementById('sp-result-title');
-    const sub     = document.getElementById('sp-result-sub');
-    if (!overlay) return;
-
-    if (data.winner === 'draw') {
-        icon.textContent  = '🤝';
-        title.textContent = 'Durang!';
-        sub.textContent   = 'Ikki öyinçi kelişdi';
-    } else if (data.winner === 'white') {
-        icon.textContent  = '🏆';
-        title.textContent = 'Oq ğolib!';
-        sub.textContent   = (data.white_player?.name || 'Oq') + ' yutdi';
-    } else if (data.winner === 'black') {
-        icon.textContent  = '🏆';
-        title.textContent = 'Qora ğolib!';
-        sub.textContent   = (data.black_player?.name || 'Qora') + ' yutdi';
-    } else {
-        icon.textContent  = '🏁';
-        title.textContent = 'Öyin tugadi';
-        sub.textContent   = '';
-    }
-    overlay.classList.add('show');
-    // Hide overlay after 6 seconds so board is still visible
-    setTimeout(() => overlay.classList.remove('show'), 6000);
-}
-
-function updateSpectators(data) {
-    const countEl = document.getElementById('sp-spectator-count');
-    const listEl = document.getElementById('sp-spectators-list');
-    if (!countEl || !listEl) return;
-
-    countEl.textContent = data.spectator_count || 0;
-
-    if (!data.spectators || data.spectators.length === 0) {
-        listEl.innerHTML = '<div style="color:var(--text-muted);font-size:.82rem;padding:.5rem 0;">Hozirça tomoşabinlar yöq</div>';
-        return;
-    }
-
-    listEl.innerHTML = data.spectators.map(s => `
-        <div class="sp-spectator-item">
-            <div class="sp-spectator-avatar">${(s.name[0] || '?').toUpperCase()}</div>
-            <div class="sp-spectator-name">${s.name}</div>
-        </div>
-    `).join('');
-}
+})();
 </script>
 {% endblock %}

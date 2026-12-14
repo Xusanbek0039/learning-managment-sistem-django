@@ -18,7 +18,16 @@ const URLS = {
     mpPing:  `${API_BASE}/mp/ping/`,
     mpMove:  `${API_BASE}/mp/move/`,
     mpResign:`${API_BASE}/mp/resign/`,
+    mpRoom:  `${API_BASE}/mp/room/`,
+    mpDraw:  `${API_BASE}/mp/draw/`,
+    mpChat:  `${API_BASE}/mp/chat/`,
+    mpInvite:`${API_BASE}/mp/invite/`,
+    aiStart: `${API_BASE}/ai/start/`,
+    aiMove:  `${API_BASE}/ai/move/`,
 };
+// LMS sahifalari (tarix, qayta köriş, jonli) — API manzilidan hosil qilinadi
+const LMS_HOST = API_BASE.replace(/\/api\/v1\/games\/external\/?$/, '');
+const ROOM_FROM_URL = (params.get('room') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
 
 let LMS_USER = null;
 
@@ -380,6 +389,7 @@ async function authenticate() {
         if (!res.ok || !data.ok) return showAuthError('<i class="bi bi-x-octagon-fill"></i> Auth xatosi: ' + (data.error || ''));
         LMS_USER = data.user;
         if (data.game && data.game.service_fee_percent != null) SERVICE_FEE_PCT = data.game.service_fee_percent;
+        applyVerifyExtras(data.game || {});
         renderUserHeader();
         // Musobaqa rejimi: avtomatik AI Qiyin bilan boşlanadi
         if (COMPETITION_ID) {
@@ -395,6 +405,8 @@ async function authenticate() {
         } else {
             showScreen('menu');
             initThemePicker();
+            onMenuShown();
+            if (ROOM_FROM_URL) joinRoomByCode(ROOM_FROM_URL);
         }
     } catch (e) { showAuthError('<i class="bi bi-wifi-off"></i> Tarmoq xatosi: ' + e.message); }
 }
@@ -413,11 +425,15 @@ function renderUserHeader() {
 
 // ============== MENU EVENTS ==============
 document.querySelectorAll('.diff-btn[data-mode="ai"]').forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = async () => {
+        const diff = btn.dataset.diff;
+        const setup = await askSetup({ kind: 'ai', diff });
+        if (!setup) return;
         MODE = 'ai';
-        DIFFICULTY = btn.dataset.diff;
+        DIFFICULTY = diff;
         OPPONENT = { name: 'AI', meta: { easy:"Oson", medium:"Örta", hard:"Qiyin" }[DIFFICULTY] };
-        PLAYER_COLOR = 'white';
+        PLAYER_COLOR = setup.color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : setup.color;
+        TC = { base: setup.base, inc: setup.inc };
         startGame();
     };
 });
@@ -444,11 +460,17 @@ function showConfirm({ title = "Tasdiqlaş", text = "?", icon = "bi-exclamation-
     });
 }
 
-$('btn-find-casual').onclick = () => findMultiplayerMatch('casual', 0);
+$('btn-find-casual').onclick = async () => {
+    const setup = await askSetup({ kind: 'mp' });
+    if (!setup) return;
+    findMultiplayerMatch('casual', 0, setup);
+};
 $('btn-find-coin').onclick   = async () => {
     const w = await askWager();
     if (w == null) return;
-    findMultiplayerMatch('coin', w);
+    const setup = await askSetup({ kind: 'mp' });
+    if (!setup) return;
+    findMultiplayerMatch('coin', w, setup);
 };
 $('menu-fullscreen').onclick = toggleFullscreen;
 if ($('menu-sound')) { updateSoundBtn(); $('menu-sound').onclick = toggleSound; }
@@ -466,9 +488,10 @@ $('btn-menu').onclick = async () => {
     if (!ok) return;
     leaveGame();
     showScreen('menu');
+    onMenuShown();
 };
-$('btn-play-again').onclick = () => startGame();
-$('btn-result-menu').onclick = () => showScreen('menu');
+$('btn-play-again').onclick = () => { if (MODE === 'ai') startGame(); else { showScreen('menu'); onMenuShown(); } };
+$('btn-result-menu').onclick = () => { showScreen('menu'); onMenuShown(); };
 if ($('btn-back')) $('btn-back').href = RETURN_URL;
 
 function askWager() {
@@ -575,6 +598,7 @@ function startGame(initialState = null) {
     enPassantTarget = null;
     resultSubmitted = false;
     _endPauseStarted = false;
+    resetLiveFeatures();
     if (_endPauseTimer) { clearInterval(_endPauseTimer); _endPauseTimer = null; }
     const _ovl = document.getElementById('end-pause-overlay'); if (_ovl) _ovl.remove();
     gameStartTs = Date.now();
@@ -620,8 +644,10 @@ function startGame(initialState = null) {
         hideReconnectOverlay();
         lastSeenMoveCount = 0;
         startPolling();
-    } else if (PLAYER_COLOR === 'black') {
-        setTimeout(aiMove, 500);
+    } else {
+        aiStartSync();
+        botSay('gl', 900);
+        if (PLAYER_COLOR === 'black') setTimeout(aiMove, 500);
     }
 }
 
@@ -650,6 +676,7 @@ function fmtClock(ms) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 function renderClocks() {
+    if (renderCountdownClocks()) return;
     const frozen = resultSubmitted || _endPauseStarted;
     const live = (c) => sideMs[c] + (!frozen && c === clockTurn ? Date.now() - turnStartTs : 0);
     const opp = PLAYER_COLOR === 'white' ? 'black' : 'white';
@@ -1114,6 +1141,7 @@ async function applyMove(m) {
     selected = null; possibleMoves = [];
     currentTurn = piece.color === 'white' ? 'black' : 'white';
     recordPosition();
+    localClockAfterMove(piece.color);
 
     logMove(m, piece);
     updateCapturedDisplay();
@@ -1127,12 +1155,15 @@ async function applyMove(m) {
 
     // Öyin tugaganini tekşiriş (winner: 'white'|'black'|'draw'|null)
     const winner = checkGameEnd();
+    const great = piece.color === PLAYER_COLOR ? detectGreatMove(m, piece, captured, winner) : null;
+    if (great) celebrateGreatMove(m.to, great);
+    if (MODE === 'ai') aiMoveSync(!!great);
 
     if (MODE === 'mp') {
         let match = null;
         _localMovePending = true;
         try {
-            match = await sendMpMove(winner);
+            match = await sendMpMove(winner, !!great);
             if (winner) scheduleEndGameDisplay((match && match.winner) || winner, 30);
         } finally {
             _localMovePending = false;
@@ -1168,11 +1199,15 @@ function checkGameEnd() {
     const legals = allLegalMoves(board, currentTurn, enPassantTarget);
     if (legals.length === 0) {
         // Mat: oldingi yuruvçi yutadi; pat: durang
-        winner = isInCheck(board, currentTurn) ? (currentTurn === 'white' ? 'black' : 'white') : 'draw';
-    } else if (moveHistory.length >= 100) {
+        const mate = isInCheck(board, currentTurn);
+        winner = mate ? (currentTurn === 'white' ? 'black' : 'white') : 'draw';
+        END_REASON = mate ? 'checkmate' : 'stalemate';
+    } else if (moveHistory.length >= 100 && !moveHistory.slice(-100).some(m => m.capture || m.captured || m.piece === 'p')) {
         // 50-yurish qoidasi (oddiylaştirilgan)
-        const recent = moveHistory.slice(-100);
-        if (!recent.some(m => m.capture || m.piece === 'p')) winner = 'draw';
+        winner = 'draw'; END_REASON = 'fifty_moves';
+    } else if (insufficientMaterial(board)) {
+        // Mat qilib bölmaydigan material (masalan, şoh + ot şohga qarşi)
+        winner = 'draw'; END_REASON = 'insufficient';
     }
     if (!winner) return null;
     // AI/lokal öyinda ham (mot/pat) oxirgi yurişni 30s körsatamiz,
@@ -1679,7 +1714,9 @@ function showResult(result, score, elapsed) {
     };
     $('result-emoji').innerHTML = `<i class="bi ${icons[result]}"></i>`;
     $('result-title').textContent = titles[result];
-    $('result-subtitle').textContent = subs[result];
+    $('result-subtitle').textContent = subs[result] + (END_REASONS[END_REASON] ? ` — ${END_REASONS[END_REASON]}` : '');
+    updateResultLinks();
+    botSay('gg', 600);
     $('result-score').textContent = score;
     $('result-time').textContent = Math.floor(elapsed) + 's';
     $('result-moves').textContent = moveHistory.length;
@@ -1723,6 +1760,8 @@ async function submitAiResult(result, score, time) {
             body: JSON.stringify({
                 token: TOKEN, game: GAME, result, score, time_spent: time,
                 meta: { mode:'ai', difficulty: DIFFICULTY, moves: moveHistory.length, competition_id: COMPETITION_ID,
+                        color: PLAYER_COLOR, match_id: AI_MATCH_ID, end_reason: END_REASON || null,
+                        draw_agreed: END_REASON === 'draw_agreed',
                         // Server partiyani qayta öynab tekşiradi (anti-cheat): [fromR, fromC, toR, toC, promo]
                         history: moveHistory.map(m => [m.from.r, m.from.c, m.to.r, m.to.c, m.promoTo || '']) },
             })
@@ -1731,7 +1770,8 @@ async function submitAiResult(result, score, time) {
         if (data.illegal) { showIllegalResult(data.error); return; }
         if (res.ok && data.ok) {
             $('submit-status').className = 'submit-status success';
-            const coinMsg = data.coins_awarded ? `  +${data.coins_awarded} coin` : '';
+            const coinMsg = data.coins_awarded ? `  +${data.coins_awarded} coin 🎉` : '';
+            if (data.coins_awarded && LMS_USER && LMS_USER.coins != null) LMS_USER.coins += data.coins_awarded;
             $('submit-status').innerHTML = `<i class="bi bi-check-circle-fill"></i> Saqlandi (ID: ${data.attempt_id})${coinMsg}`;
             updateCompetitionReplay(data);
         } else {
@@ -1753,6 +1793,7 @@ async function resignGame() {
         yes:"Ha, taslim", no:"Davom etiş",
     });
     if (!ok) return;
+    END_REASON = 'resign';
     if (MODE === 'mp' && MATCH_ID) {
         fetch(URLS.mpResign, {
             method:'POST', headers:{'Content-Type':'application/json'},
@@ -1773,17 +1814,28 @@ function leaveGame() {
             body: JSON.stringify({ token: TOKEN, game: GAME, match_id: MATCH_ID })
         }).catch(()=>{});
     }
+    if (MODE === 'ai' && AI_MATCH_ID && !resultSubmitted && !_endPauseStarted) {
+        fetch(URLS.mpResign, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ token: TOKEN, game: GAME, match_id: AI_MATCH_ID })
+        }).catch(()=>{});
+    }
+    _gameSerial++;   // kutilayotgan AI javobi eski öyinga tuşmasin
     MATCH_ID = null;
+    AI_MATCH_ID = null;
 }
 
 // ============== MULTIPLAYER ==============
 let mmStart = 0;
-async function findMultiplayerMatch(mpMode = 'casual', wager = 0) {
+async function findMultiplayerMatch(mpMode = 'casual', wager = 0, setup = null) {
+    setup = setup || { color: 'random', base: 0, inc: 0 };
     MODE = 'mp';
     MP_MODE = mpMode;
     MP_WAGER = wager;
     MATCH_ID = null;
     showScreen('mm');
+    $('mm-room').classList.add('hidden');
+    $('mm-status').textContent = 'LMS öquvçilari orasidan boşqa öyinçini kutmoqdamiz';
     $('mm-title').innerHTML = mpMode === 'coin'
         ? `<i class="bi bi-coin"></i> ${wager} coin — raqib qidirilmoqda...`
         : '<i class="bi bi-controller"></i> Şunçaki — raqib qidirilmoqda...';
@@ -1804,20 +1856,18 @@ async function findMultiplayerMatch(mpMode = 'casual', wager = 0) {
         try {
             const res = await fetch(URLS.mpFind, {
                 method:'POST', headers:{'Content-Type':'application/json'},
-                body: JSON.stringify({ token: TOKEN, game: GAME, mode: mpMode, wager: wager, competition_id: COMPETITION_ID })
+                body: JSON.stringify({ token: TOKEN, game: GAME, mode: mpMode, wager: wager, competition_id: COMPETITION_ID,
+                                       color: setup.color, tc_base: setup.base, tc_inc: setup.inc })
             });
             const data = await res.json();
             if (!res.ok || !data.ok) { $('mm-status').innerHTML = '<i class="bi bi-exclamation-triangle"></i> ' + (data.error || 'Xato'); return; }
             const m = data.match;
             if (m && m.annulled) MP_ANNULLED = m.annulled;
-        if (m && m.annulled) MP_ANNULLED = m.annulled;
             MATCH_ID = m.id;
             PLAYER_COLOR = m.your_role;
             if (m.status === 'active') {
                 clearInterval(mmInterval);
-                const opp = PLAYER_COLOR === 'white' ? m.black_player : m.white_player;
-                OPPONENT = { name: opp.name, meta: '@' + opp.username };
-                startGame(m.board);
+                startMpFromMatch(m);
             } else {
                 $('mm-status').innerHTML = `Sizning rolingiz: ${PLAYER_COLOR === 'white' ? '<i class="bi bi-square"></i> Oq' : '<i class="bi bi-square-fill"></i> Qora'}. Raqib kutilmoqda...`;
             }
@@ -1836,9 +1886,9 @@ async function findMultiplayerMatch(mpMode = 'casual', wager = 0) {
                 if (data.ok && data.match.status === 'active') {
                     clearInterval(mmPoll);
                     clearInterval(mmInterval);
-                    const opp = PLAYER_COLOR === 'white' ? data.match.black_player : data.match.white_player;
-                    OPPONENT = { name: opp.name, meta: '@' + opp.username };
-                    startGame(data.match.board);
+                    startMpFromMatch(data.match);
+                } else if (data.ok && data.match.your_role) {
+                    PLAYER_COLOR = data.match.your_role;   // moslaşuvçan rang almaşgan bölişi mumkin
                 }
             } catch (e) {}
         } else if (!mmFindInFlight) tryFind();
@@ -1854,7 +1904,9 @@ function cancelMatchmaking() {
         }).catch(()=>{});
         MATCH_ID = null;
     }
+    if (_roomPoll) { clearInterval(_roomPoll); _roomPoll = null; }
     showScreen('menu');
+    onMenuShown();
 }
 
 // ============== END-GAME 30s PAUSE OVERLAY ==============
@@ -1937,7 +1989,8 @@ async function mpPingTick() {
             throw new Error(`Polling xatosi: HTTP ${res.status}`);
         }
         mpPollFailCount = 0; hideReconnectOverlay();
-        if (d.mc !== lastSeenMoveCount || d.st === 'ended' || d.ct !== currentTurn) {
+        handlePingExtras(d);
+        if (d.mc !== lastSeenMoveCount || d.st === 'ended' || d.ct !== currentTurn || (d.cc || 0) !== chatSeen) {
             await pollMatchState();
         }
     } catch (e) {
@@ -1976,6 +2029,7 @@ async function pollMatchState() {
         hideReconnectOverlay();
         const m = data.match;
         if (m && m.annulled) MP_ANNULLED = m.annulled;
+        applyMatchExtras(m);
         const isEnded = m.status === 'ended';
         // Yangi yurish(lar) — raqib yurdi.
         const hasNewMove = m.move_count > lastSeenMoveCount;
@@ -1995,7 +2049,7 @@ async function pollMatchState() {
             if (hasNewMove && m.last_move?.notation) {
                 const li = document.createElement('li');
                 li.classList.add('opp');
-                li.textContent = String(m.last_move.notation).replace(/^[OX]:?\s+/, '');
+                li.textContent = m.last_move.san || String(m.last_move.notation).replace(/^[OX]:?\s+/, '');
                 appendMoveLi(li);
                 moveHistory.push({ ...m.last_move });
                 // BUG FIX: opponent's captured piece must be recorded here too —
@@ -2027,7 +2081,7 @@ async function pollMatchState() {
     }
 }
 
-async function sendMpMove(winner = null) {
+async function sendMpMove(winner = null, great = false) {
     if (!MATCH_ID) return null;
     const last = moveHistory[moveHistory.length - 1];
     const file = ['a','b','c','d','e','f','g','h'];
@@ -2049,17 +2103,22 @@ async function sendMpMove(winner = null) {
                     last_move: { ...last, notation },
                     game_over: !!winner,
                     winner: winner || null,
+                    great: !!great,
                 })
             }, 8000);
             const data = await res.json();
             if (data.ok) {
                 lastSeenMoveCount = data.match.move_count;
+                applyMatchExtras(data.match);
                 if (data.match.annulled) MP_ANNULLED = data.match.annulled;
                 if (data.match.status === 'ended') scheduleEndGameDisplay(data.match.winner, 30);
                 return data.match;
             }
             if (res.status === 403) { showSessionExpired(); return null; }
-            if (res.status === 409) return null;   // navbat/holat — qayta uriniş foydasiz
+            if (res.status === 409) {   // navbat/holat — qayta uriniş foydasiz
+                if (data.match) { applyMatchExtras(data.match); if (data.match.status === 'ended') scheduleEndGameDisplay(data.match.winner, 30); }
+                return null;
+            }
             // boşqa (5xx / qulf) — quyida qayta urinamiz
         } catch (e) { /* tarmoq xatosi — qayta urinamiz */ }
         await new Promise(function (r) { setTimeout(r, 250 * (attempt + 1)); });
@@ -2166,6 +2225,709 @@ async function sendMpMove(winner = null) {
         });
     }, true);
 })();
+
+// ============== JONLI IMKONIYATLAR ==============
+// Vaqt nazorati, rang tanlaş, bot öyinini serverga yoziş (tomoşa/tarix uçun),
+// durang taklifi, tayyor iboralar çati, döstni taklif qiliş, ajoyib yuriş tabrigi.
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+let TIME_CONTROLS = [[0, 0], [60, 0], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5], [900, 10], [1800, 0]];
+let CHAT_PHRASES = { gl: "Omad! 🍀", gg: "Yaxşi öyin! 🤝", hi: "Salom! 👋", thx: "Rahmat! 🙏", nice: "Ajoyib yuriş! 🔥", wow: "Zör! 😮" };
+let AI_REWARDS = { easy: 5000, medium: 8000, hard: 10000 };
+let TC = { base: 0, inc: 0 };
+let AI_MATCH_ID = null;
+let END_REASON = '';
+let serverClock = null, clockRecvAt = 0, _lastFlagPoke = 0, _localFlagged = false;
+let drawOfferBy = null, chatSeen = 0, chatLog = [], _lastGreatPly = -99;
+let _aiSync = Promise.resolve(), _aiSyncBroken = false;
+let _roomPoll = null, _invitePoll = null;
+const END_REASONS = {
+    checkmate: 'mat', stalemate: 'pat', resign: 'taslim böliş', timeout: 'vaqt tugadi',
+    draw_agreed: 'kelişilgan durang', fifty_moves: '50 yuriş qoidasi', insufficient: 'mat uçun material yetarli emas',
+    inactivity: 'faolsizlik', annulled: 'bekor qilindi', abandoned: 'taşlab ketildi',
+};
+const SETUP_KEY = 'shaxmat_setup';
+const OPP = (c) => (c === 'white' ? 'black' : 'white');
+
+function applyVerifyExtras(g) {
+    if (Array.isArray(g.time_controls) && g.time_controls.length) TIME_CONTROLS = g.time_controls;
+    if (g.chat_phrases && typeof g.chat_phrases === 'object') CHAT_PHRASES = g.chat_phrases;
+    if (g.ai_coin_rewards && typeof g.ai_coin_rewards === 'object') AI_REWARDS = Object.assign({}, AI_REWARDS, g.ai_coin_rewards);
+    document.querySelectorAll('[data-reward]').forEach((el) => {
+        const n = AI_REWARDS[el.dataset.reward];
+        el.textContent = n ? `🪙 +${Number(n).toLocaleString('ru-RU')}` : '';
+        el.title = n ? `Ğalaba uçun ${n} coin` : '';
+    });
+    if ($('link-history')) $('link-history').href = LMS_HOST + '/games/board/history/';
+    if ($('link-live')) $('link-live').href = LMS_HOST + '/games/live/';
+    renderChatPhrases();
+}
+
+function tcLabel(base, inc) {
+    if (!base) return '∞';
+    const m = base / 60;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}+${inc}`;
+}
+function tcCategory(base) {
+    if (!base) return 'Vaqtsiz';
+    if (base < 180) return 'Bullet';
+    if (base < 600) return 'Blits';
+    if (base < 1800) return 'Rapid';
+    return 'Klassik';
+}
+
+// ---------- Partiya sozlamalari oynasi (rang + vaqt) ----------
+function askSetup({ kind = 'ai', diff = null, title = null } = {}) {
+    return new Promise((resolve) => {
+        const modal = $('setup-modal');
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(SETUP_KEY) || '{}') || {}; } catch (_) {}
+        let color = ['white', 'black', 'random'].includes(saved.color) ? saved.color : (kind === 'ai' ? 'white' : 'random');
+        let tc = Array.isArray(saved.tc) ? saved.tc : [0, 0];
+        if (!TIME_CONTROLS.some(t => t[0] === tc[0] && t[1] === tc[1])) tc = [0, 0];
+
+        const diffName = { easy: 'Havaskor', medium: 'Usta', hard: 'Grossmeyster' }[diff] || '';
+        $('setup-title').textContent = title || (kind === 'ai' ? `Bot bilan: ${diffName}` : 'Partiya sozlamalari');
+        $('setup-sub').textContent = 'Qaysi rangdagi donalar bilan öynaysiz?';
+
+        const grid = $('tc-grid');
+        grid.innerHTML = TIME_CONTROLS.map(([b, i]) =>
+            `<button type="button" class="tc-opt" role="radio" data-b="${b}" data-i="${i}">${tcLabel(b, i)}<small>${tcCategory(b)}</small></button>`).join('');
+
+        function paint() {
+            document.querySelectorAll('.color-opt').forEach(el => {
+                const on = el.dataset.color === color;
+                el.classList.toggle('active', on); el.setAttribute('aria-checked', on);
+            });
+            grid.querySelectorAll('.tc-opt').forEach(el => {
+                const on = +el.dataset.b === tc[0] && +el.dataset.i === tc[1];
+                el.classList.toggle('active', on); el.setAttribute('aria-checked', on);
+            });
+            const who = kind === 'ai' ? 'bot' : 'raqibingiz';
+            let note;
+            if (color === 'white') note = `Siz oq donalar bilan birinçi yurasiz — ${who} qora bilan öynaydi.`;
+            else if (color === 'black') note = `Siz qora donalar bilan öynaysiz — ${who} oq bilan boşlaydi.`;
+            else note = kind === 'ai' ? "Rang qur'a bilan aniqlanadi." : "Rang qur'a bilan — raqib tezroq topiladi.";
+            if (kind === 'ai' && tc[0]) note += ' Faqat sizning soatingiz yuradi.';
+            if (kind === 'ai' && AI_REWARDS[diff]) note += ` Ğalaba: 🪙 ${AI_REWARDS[diff]} coin.`;
+            $('setup-opp-note').textContent = note;
+        }
+        document.querySelectorAll('.color-opt').forEach(el => el.onclick = () => { color = el.dataset.color; paint(); });
+        grid.onclick = (e) => {
+            const b = e.target.closest('.tc-opt');
+            if (b) { tc = [+b.dataset.b, +b.dataset.i]; paint(); }
+        };
+        paint();
+        modal.classList.remove('hidden');
+        const done = (v) => {
+            modal.classList.add('hidden');
+            $('setup-start').onclick = $('setup-cancel').onclick = modal.onclick = null;
+            resolve(v);
+        };
+        $('setup-start').onclick = () => {
+            try { localStorage.setItem(SETUP_KEY, JSON.stringify({ color, tc })); } catch (_) {}
+            done({ color, base: tc[0], inc: tc[1] });
+        };
+        $('setup-cancel').onclick = () => done(null);
+        modal.onclick = (e) => { if (e.target === modal) done(null); };
+        setTimeout(() => $('setup-start').focus(), 50);
+    });
+}
+
+// ---------- Har yangi öyin boşida ----------
+function resetLiveFeatures() {
+    END_REASON = '';
+    drawOfferBy = null;
+    chatSeen = 0; chatLog = [];
+    _lastGreatPly = -99;
+    _localFlagged = false;
+    _aiSyncBroken = false;
+    serverClock = null;
+    if (MODE === 'ai') {
+        AI_MATCH_ID = null;
+        if (TC.base) {
+            // Server javobi kelguniça mahalliy boşlanğiç qiymat (birinçi yuriş bepul)
+            serverClock = { base: TC.base, inc: TC.inc, white: TC.base * 1000, black: TC.base * 1000, running: null, label: tcLabel(TC.base, TC.inc) };
+            serverClock[OPP(PLAYER_COLOR)] = null;
+            clockRecvAt = Date.now();
+        }
+    }
+    hideDrawBanner();
+    renderChatLog();
+    if ($('chat-dot')) $('chat-dot').classList.add('hidden');
+    ['bubble-opp', 'bubble-self'].forEach(id => $(id) && $(id).classList.add('hidden'));
+    if ($('great-layer')) $('great-layer').innerHTML = '';
+    if ($('tc-pill')) {
+        const lbl = serverClock ? serverClock.label : (MODE === 'mp' && TC.base ? tcLabel(TC.base, TC.inc) : '');
+        $('tc-pill').classList.toggle('hidden', !lbl);
+        $('tc-label').textContent = lbl;
+    }
+    const drawBtn = $('btn-draw');
+    if (drawBtn) {
+        drawBtn.classList.remove('pending');
+        drawBtn.disabled = false;
+        drawBtn.style.display = COMPETITION_ID ? 'none' : '';
+    }
+    if ($('btn-chat')) $('btn-chat').style.display = COMPETITION_ID ? 'none' : '';
+}
+
+// ---------- Soat (vaqt nazorati) ----------
+function applyServerClock(c) {
+    if (!c) return;
+    serverClock = c;
+    clockRecvAt = Date.now();
+    if ($('tc-pill')) { $('tc-pill').classList.remove('hidden'); $('tc-label').textContent = c.label || tcLabel(c.base, c.inc); }
+}
+function liveClockMs(role) {
+    if (!serverClock || serverClock[role] == null) return null;
+    let v = serverClock[role];
+    const frozen = resultSubmitted || _endPauseStarted;
+    if (!frozen && serverClock.running === role) v -= Date.now() - clockRecvAt;
+    return Math.max(0, v);
+}
+function fmtCountdown(ms) {
+    if (ms == null) return '∞';
+    if (ms < 10000) return (ms / 1000).toFixed(1);
+    const s = Math.ceil(ms / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`;
+}
+// true qaytarsa — teskari sanoq soati çizildi (eski "sarflangan vaqt" soati kerak emas)
+function renderCountdownClocks() {
+    if (!serverClock) return false;
+    const frozen = resultSubmitted || _endPauseStarted;
+    const opp = OPP(PLAYER_COLOR);
+    [['clock-self', PLAYER_COLOR], ['clock-opp', opp]].forEach(([id, role]) => {
+        const el = $(id);
+        if (!el) return;
+        const ms = liveClockMs(role);
+        el.textContent = fmtCountdown(ms);
+        el.classList.toggle('bot', ms == null);
+        el.classList.toggle('low', ms != null && ms < 20000 && serverClock.running === role && !frozen);
+        el.classList.toggle('flagged', ms === 0);
+    });
+    $('player-self')?.classList.toggle('on', !frozen && currentTurn === PLAYER_COLOR);
+    $('player-opp')?.classList.toggle('on', !frozen && currentTurn !== PLAYER_COLOR);
+    if (!frozen && serverClock.running) checkLocalFlag(serverClock.running);
+    return true;
+}
+function checkLocalFlag(role) {
+    const ms = liveClockMs(role);
+    if (ms == null || ms > 0) return;
+    if (MODE === 'ai') {
+        if (role !== PLAYER_COLOR || _localFlagged) return;
+        _localFlagged = true;
+        END_REASON = 'timeout';
+        announce('Vaqtingiz tugadi');
+        scheduleEndGameDisplay(OPP(PLAYER_COLOR), 30);
+        return;
+    }
+    // Multiplayer: hakam — server. Uni tekşirişga undaymiz (1.5 s da köpi bilan 1 marta).
+    const now = Date.now();
+    if (now - _lastFlagPoke < 1500) return;
+    _lastFlagPoke = now;
+    mpPingTick();
+}
+// O'z yurişimizdan keyin server javobini kutmasdan soatni almaştiramiz (javob kelganda tuzatiladi)
+function localClockAfterMove(mover) {
+    if (!serverClock) return;
+    if (serverClock[mover] != null) {
+        const wasRunning = serverClock.running === mover;
+        serverClock[mover] = liveClockMs(mover) + (wasRunning ? (serverClock.inc || 0) * 1000 : 0);
+    }
+    const next = OPP(mover);
+    serverClock.running = (moveHistory.length >= 2 && serverClock[next] != null) ? next : null;
+    clockRecvAt = Date.now();
+}
+
+// ---------- Bot öyinini serverga yoziş (tomoşa + tarix + soat) ----------
+function aiApi(url, body) {
+    return fetchWithTimeout(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ token: TOKEN, game: GAME }, body)),
+    }, 8000).then(async (res) => ({ res, data: await res.json().catch(() => ({})) }));
+}
+function aiStartSync() {
+    const serial = _gameSerial;
+    _aiSync = aiApi(URLS.aiStart, { difficulty: DIFFICULTY, color: PLAYER_COLOR, tc_base: TC.base, tc_inc: TC.inc })
+        .then(({ data }) => {
+            if (serial !== _gameSerial) return;
+            if (data.ok && data.match) {
+                AI_MATCH_ID = data.match.id;
+                if (data.match.clock) applyServerClock(data.match.clock);
+            } else _aiSyncBroken = true;
+        })
+        .catch(() => { if (serial === _gameSerial) _aiSyncBroken = true; });
+}
+function aiMoveSync(great) {
+    const serial = _gameSerial;
+    const snapshot = board.map(r => r.map(c => c ? { ...c } : null));
+    _aiSync = _aiSync.then(async () => {
+        if (serial !== _gameSerial || _aiSyncBroken || !AI_MATCH_ID) return;
+        try {
+            const { res, data } = await aiApi(URLS.aiMove, { match_id: AI_MATCH_ID, board: snapshot, great: !!great });
+            if (serial !== _gameSerial) return;
+            if (data.match && data.match.clock) applyServerClock(data.match.clock);
+            if (res.status === 409 && data.match && data.match.status === 'ended' && data.match.end_reason === 'timeout') {
+                END_REASON = 'timeout';
+                _localFlagged = true;
+                scheduleEndGameDisplay(data.match.winner || OPP(PLAYER_COLOR), 30);
+                return;
+            }
+            if (!data.ok) _aiSyncBroken = true;   // sinxron buzildi — öyin lokal davom etadi
+        } catch (_) { _aiSyncBroken = true; }
+    });
+}
+
+// ---------- Multiplayer: server ma'lumotlarini qöllaş ----------
+function startMpFromMatch(m) {
+    MODE = 'mp';
+    MATCH_ID = m.id;
+    PLAYER_COLOR = m.your_role || PLAYER_COLOR;
+    MP_MODE = m.mode === 'coin' ? 'coin' : 'casual';
+    MP_WAGER = m.wager_coins || 0;
+    const opp = PLAYER_COLOR === 'white' ? m.black_player : m.white_player;
+    OPPONENT = opp ? { name: opp.name, meta: '@' + opp.username } : { name: 'Raqib', meta: '' };
+    TC = m.time_control ? { base: m.time_control[0], inc: m.time_control[1] } : { base: 0, inc: 0 };
+    if (_roomPoll) { clearInterval(_roomPoll); _roomPoll = null; }
+    clearInterval(mmInterval);
+    startGame(m.board);
+    applyMatchExtras(m);
+}
+function applyMatchExtras(m) {
+    if (!m) return;
+    if (m.clock) applyServerClock(m.clock);
+    if (m.end_reason) END_REASON = m.end_reason;
+    setDrawOffer(m.draw_offer_by || null);
+    if (Array.isArray(m.chat)) {
+        const total = m.chat_count != null ? m.chat_count : m.chat.length;
+        const fresh = Math.max(0, total - chatSeen);
+        const newOnes = fresh ? m.chat.slice(-fresh) : [];
+        chatLog = m.chat.slice();
+        chatSeen = total;
+        renderChatLog();
+        newOnes.forEach(item => {
+            if (item.r !== PLAYER_COLOR) {
+                showBubble('opp', item.text);
+                if ($('chat-panel').classList.contains('hidden')) $('chat-dot').classList.remove('hidden');
+            }
+        });
+    }
+}
+function handlePingExtras(d) {
+    if (d.do !== undefined && d.st !== 'ended') setDrawOffer(d.do || null);
+}
+
+// ---------- Durang taklifi ----------
+function setDrawOffer(by) {
+    const prev = drawOfferBy;
+    drawOfferBy = by;
+    if (resultSubmitted || _endPauseStarted) { hideDrawBanner(); return; }
+    if (by && by !== PLAYER_COLOR) {
+        $('draw-banner').classList.remove('hidden', 'outgoing');
+        $('draw-banner-text').textContent = `${OPPONENT.name} durang taklif qildi`;
+        $('btn-draw-accept').classList.remove('hidden');
+        $('btn-draw-decline').innerHTML = '<i class="bi bi-x-lg"></i> Rad';
+        if (prev !== by) { announce('Raqib durang taklif qildi'); if (SOUND_ON) { ensureAudio(); beep(660, .12, 'sine', .05); } }
+    } else if (by === PLAYER_COLOR) {
+        $('draw-banner').classList.remove('hidden');
+        $('draw-banner').classList.add('outgoing');
+        $('draw-banner-text').textContent = 'Durang taklifingiz yuborildi — javob kutilmoqda';
+        $('btn-draw-accept').classList.add('hidden');
+        $('btn-draw-decline').innerHTML = '<i class="bi bi-x-lg"></i> Qaytarib oliş';
+    } else {
+        if (prev === PLAYER_COLOR && MODE === 'mp') toast('Durang taklifi qabul qilinmadi', 'bi-x-circle');
+        hideDrawBanner();
+    }
+    $('btn-draw')?.classList.toggle('pending', by === PLAYER_COLOR);
+}
+function hideDrawBanner() { $('draw-banner')?.classList.add('hidden'); }
+async function drawAction(action) {
+    if (MODE !== 'mp' || !MATCH_ID) return;
+    try {
+        const { res, data } = await aiApi(URLS.mpDraw, { match_id: MATCH_ID, action });
+        if (data.match) {
+            if (action === 'cancel' || action === 'decline') drawOfferBy = null;   // "rad etildi" xabari çiqmasin
+            applyMatchExtras(data.match);
+            if (data.match.status === 'ended') { pollMatchState(); return; }
+        }
+        if (!data.ok && res.status !== 409) toast(data.error || 'Xato', 'bi-exclamation-triangle');
+    } catch (_) { toast('Tarmoq xatosi', 'bi-wifi-off'); }
+}
+async function offerDrawToBot() {
+    if (moveHistory.length < 20) { toast('Bot durangni kamida 10 yurişdan keyin köribçiqadi', 'bi-robot'); return; }
+    const btn = $('btn-draw');
+    btn.disabled = true;
+    const ai = OPP(PLAYER_COLOR);
+    const serial = _gameSerial, ply = moveHistory.length;
+    _engineRequest({
+        board, turn: currentTurn, ep: enPassantTarget,
+        history: positionKeys.slice(0, -1), halfmove: halfmoveClock(),
+        timeMs: 700, maxDepth: 64, noise: 0,
+    }, (res) => {
+        btn.disabled = false;
+        if (serial !== _gameSerial || ply !== moveHistory.length || resultSubmitted || _endPauseStarted) return;
+        const raw = res ? (res.score || 0) : 0;
+        const aiScore = currentTurn === ai ? raw : -raw;
+        if (res && Math.abs(aiScore) <= 80) {
+            showBubble('opp', '🤝 Durangga roziman');
+            END_REASON = 'draw_agreed';
+            setTimeout(() => { if (serial === _gameSerial && !resultSubmitted) endGame('draw'); }, 900);
+        } else {
+            showBubble('opp', aiScore > 80 ? 'Yöq, öynaymiz! 😏' : 'Hozirça yöq 🤔');
+        }
+    });
+}
+if ($('btn-draw')) $('btn-draw').onclick = async () => {
+    if (resultSubmitted || _endPauseStarted) return;
+    if (MODE === 'ai') return offerDrawToBot();
+    if (drawOfferBy && drawOfferBy !== PLAYER_COLOR) return drawAction('accept');
+    if (drawOfferBy === PLAYER_COLOR) return;
+    const ok = await showConfirm({ icon: 'bi-hand-thumbs-up', title: 'Durang taklif qilasizmi?', text: `${OPPONENT.name}ga durang taklifi yuboriladi.`, yes: 'Taklif qiliş', no: 'Bekor' });
+    if (ok) drawAction('offer');
+};
+if ($('btn-draw-accept')) $('btn-draw-accept').onclick = () => drawAction('accept');
+if ($('btn-draw-decline')) $('btn-draw-decline').onclick = () => drawAction(drawOfferBy === PLAYER_COLOR ? 'cancel' : 'decline');
+
+// ---------- Çat (tayyor iboralar) ----------
+const BOT_REPLIES = { hi: 'Salom! 🤖', gl: 'Sizga ham omad! 🍀', gg: 'Yaxşi öyin edi! 🤝', thx: 'Arzimaydi 🙂', nice: 'Rahmat! 😊', wow: '😎', oops: 'Heç gap emas 🙂', think: 'Şoşilmang 🕐', hurry: 'Men tayyorman ⚡', again: 'Albatta! 🔁', sorry: 'Heç gap emas 🙂', bye: 'Xayr! 👋' };
+function renderChatPhrases() {
+    const box = $('chat-phrases');
+    if (!box) return;
+    box.innerHTML = Object.keys(CHAT_PHRASES).map(k => `<button type="button" data-k="${esc(k)}">${esc(CHAT_PHRASES[k])}</button>`).join('');
+}
+function renderChatLog() {
+    const box = $('chat-log');
+    if (!box) return;
+    if (!chatLog.length) { box.innerHTML = '<div class="chat-empty">Tayyor iboralardan birini tanlang 👇</div>'; return; }
+    box.innerHTML = chatLog.map(m => `<div class="chat-line${m.r === PLAYER_COLOR ? ' mine' : ''}">${esc(m.text)}</div>`).join('');
+    box.scrollTop = box.scrollHeight;
+}
+function showBubble(side, text) {
+    const el = $(side === 'self' ? 'bubble-self' : 'bubble-opp');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+}
+function botSay(key, delay = 800) {
+    if (MODE !== 'ai' || COMPETITION_ID) return;
+    const text = CHAT_PHRASES[key];
+    if (!text) return;
+    const serial = _gameSerial;
+    setTimeout(() => {
+        if (serial !== _gameSerial) return;
+        chatLog.push({ r: OPP(PLAYER_COLOR), text });
+        renderChatLog();
+        if (!screens.game.classList.contains('hidden')) showBubble('opp', text);
+    }, delay);
+}
+if ($('btn-chat')) $('btn-chat').onclick = () => {
+    const panel = $('chat-panel');
+    const open = panel.classList.toggle('hidden') === false;
+    $('btn-chat').setAttribute('aria-expanded', open);
+    if (open) { $('chat-dot').classList.add('hidden'); renderChatLog(); }
+};
+if ($('chat-phrases')) $('chat-phrases').onclick = async (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    const key = b.dataset.k, text = CHAT_PHRASES[key];
+    const all = $('chat-phrases').querySelectorAll('button');
+    all.forEach(x => x.disabled = true);
+    setTimeout(() => all.forEach(x => x.disabled = false), 1600);
+    showBubble('self', text);
+    if (MODE === 'ai') {
+        chatLog.push({ r: PLAYER_COLOR, text }); renderChatLog();
+        const reply = BOT_REPLIES[key];
+        if (reply) setTimeout(() => { chatLog.push({ r: OPP(PLAYER_COLOR), text: reply }); renderChatLog(); showBubble('opp', reply); }, 900);
+        return;
+    }
+    if (!MATCH_ID) return;
+    try {
+        const { data } = await aiApi(URLS.mpChat, { match_id: MATCH_ID, key });
+        if (data.ok && Array.isArray(data.chat)) {
+            chatLog = data.chat;
+            chatSeen += 1;   // öz xabarimiz — pufakça qayta çiqmasin
+            renderChatLog();
+        } else if (data.error) toast(data.error, 'bi-chat-dots');
+    } catch (_) { toast('Xabar yuborilmadi', 'bi-wifi-off'); }
+};
+
+// ---------- Kiçik bildirişnoma ----------
+function toast(text, icon = 'bi-info-circle') {
+    let el = $('live-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'live-toast';
+        el.setAttribute('role', 'status');
+        el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9998;padding:10px 16px;border-radius:12px;background:rgba(15,23,42,.94);color:#fff;font-weight:600;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.35);max-width:92vw;transition:opacity .25s';
+        document.body.appendChild(el);
+    }
+    el.innerHTML = `<i class="bi ${icon}"></i> ${esc(text)}`;
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+}
+
+// ---------- Ajoyib yuriş: aniqlaş va tabriklaş ----------
+function insufficientMaterial(b) {
+    const minors = [];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (!p || p.type === 'k') continue;
+        if (p.type === 'p' || p.type === 'q' || p.type === 'r') return false;
+        minors.push({ t: p.type, sq: (r + c) % 2 });
+    }
+    if (minors.length <= 1) return true;
+    // Faqat fillar va hammasi bir xil rangli katakda — mat mumkin emas
+    return minors.every(m => m.t === 'b') && minors.every(m => m.sq === minors[0].sq);
+}
+function findPieceSquare(b, color, type) {
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+        const p = b[r][c];
+        if (p && p.color === color && p.type === type) return { r, c };
+    }
+    return null;
+}
+function detectGreatMove(m, piece, captured, winner) {
+    const ply = moveHistory.length;
+    if (winner && winner === PLAYER_COLOR) return { text: 'Mat! Ajoyib yakun! 👑', brilliant: true };
+    if (ply - _lastGreatPly < 4) return null;   // tez-tez çiqib zeriktirmasin
+    const opp = OPP(PLAYER_COLOR);
+    const moved = board[m.to.r][m.to.c];
+    if (!moved) return null;
+    const safe = !squareAttacked(board, m.to.r, m.to.c, opp);
+    if (m.promotion && safe) return { text: 'Piyoda vazirga aylandi! ✨', brilliant: false };
+    if (captured && VAL[captured.type] >= 5 && (safe || VAL[captured.type] - VAL[moved.type] >= 4))
+        return { text: captured.type === 'q' ? 'Vazir yutildi! Zör! 🔥' : 'Ladya yutildi! Zör! 🔥', brilliant: false };
+    // Vilka: bitta figura bir vaqtda ikki (yoki undan köp) qimmatroq figuraga hujum qiladi
+    if (safe || VAL[moved.type] <= 3) {
+        const targets = pseudoMoves(board, m.to.r, m.to.c, null)
+            .map(mv => board[mv.to.r][mv.to.c])
+            .filter(t => t && t.color === opp && (t.type === 'k' || VAL[t.type] > VAL[moved.type]));
+        if (targets.length >= 2 && (moved.type === 'n' || moved.type === 'p' || targets.some(t => t.type === 'k')))
+            return { text: (moved.type === 'n' ? 'Ot bilan vilka! ' : 'Ikki tomonlama hujum! ') + '⚡', brilliant: true };
+    }
+    // Şox bilan birga vazirga hujum (ochiq hujum)
+    if (isInCheck(board, opp) && safe) {
+        const q = findPieceSquare(board, opp, 'q');
+        if (q && squareAttacked(board, q.r, q.c, PLAYER_COLOR) && !squareAttacked(board, q.r, q.c, opp))
+            return { text: 'Şox va vazirga hujum! 🎯', brilliant: true };
+    }
+    return null;
+}
+function celebrateGreatMove(to, info) {
+    _lastGreatPly = moveHistory.length;
+    const layer = $('great-layer');
+    if (!layer) return;
+    const dr = PLAYER_COLOR === 'white' ? to.r : 7 - to.r;
+    const dc = PLAYER_COLOR === 'white' ? to.c : 7 - to.c;
+    const x = (dc + 0.5) * 12.5, y = (dr + 0.5) * 12.5;
+    const ring = document.createElement('div');
+    ring.className = 'great-ring';
+    ring.style.cssText = `left:${x}%;top:${y}%`;
+    layer.appendChild(ring);
+    const colors = ['#fbbf24', '#f59e0b', '#fde68a', '#38bdf8', '#a78bfa', '#f472b6'];
+    const sparks = [];
+    for (let i = 0; i < 18; i++) {
+        const s = document.createElement('span');
+        s.className = 'great-spark';
+        const a = (i / 18) * Math.PI * 2, d = 40 + Math.random() * 50;
+        s.style.cssText = `left:${x}%;top:${y}%;background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;animation-delay:${Math.random() * .15}s`;
+        layer.appendChild(s);
+        sparks.push(s);
+    }
+    const pop = document.createElement('div');
+    pop.className = 'great-pop' + (info.brilliant ? ' brilliant' : '');
+    pop.textContent = info.text;
+    pop.style.cssText = `left:${Math.min(78, Math.max(22, x))}%;top:${Math.max(14, y)}%`;
+    layer.appendChild(pop);
+    announce(info.text);
+    if (SOUND_ON) { ensureAudio(); [784, 988, 1319].forEach((f, i) => beep(f, .12, 'triangle', .05, i * .07)); }
+    setTimeout(() => { ring.remove(); pop.remove(); sparks.forEach(el => el.remove()); }, 2500);
+}
+
+// ---------- Natija ekrani havolalari ----------
+function updateResultLinks() {
+    const box = $('result-links');
+    if (!box) return;
+    const id = MODE === 'ai' ? (_aiSyncBroken ? null : AI_MATCH_ID) : MATCH_ID;
+    box.classList.toggle('hidden', !id);
+    if (!id) return;
+    $('btn-result-replay').href = `${LMS_HOST}/games/board/${id}/replay/`;
+    $('btn-result-pgn').href = `${LMS_HOST}/games/board/${id}/pgn/`;
+}
+
+// ---------- Döst bilan: xona, kod, taklif ----------
+async function lmsPost(url, body) {
+    const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ token: TOKEN, game: GAME }, body)),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+}
+function waitForRoom(m, titleHtml, statusText) {
+    MODE = 'mp';
+    MATCH_ID = m.id;
+    PLAYER_COLOR = m.your_role || 'white';
+    MP_MODE = m.mode === 'coin' ? 'coin' : 'casual';
+    MP_WAGER = m.wager_coins || 0;
+    showScreen('mm');
+    $('mm-title').innerHTML = titleHtml;
+    $('mm-status').textContent = statusText;
+    $('mm-room').classList.toggle('hidden', !m.room_code);
+    $('mm-room-code').textContent = m.room_code || '—';
+    mmStart = Date.now();
+    clearInterval(mmInterval);
+    mmInterval = setInterval(() => { $('mm-timer').textContent = Math.floor((Date.now() - mmStart) / 1000) + 's'; }, 500);
+    if (_roomPoll) clearInterval(_roomPoll);
+    let busy = false;
+    _roomPoll = setInterval(async () => {
+        if (screens.mm.classList.contains('hidden') || !MATCH_ID) { clearInterval(_roomPoll); _roomPoll = null; return; }
+        if (busy) return;
+        busy = true;
+        try {
+            const { data } = await lmsPost(URLS.mpState, { match_id: MATCH_ID });
+            if (data.ok && data.match.status === 'active') startMpFromMatch(data.match);
+            else if (data.ok && data.match.status !== 'waiting') {
+                clearInterval(_roomPoll); _roomPoll = null;
+                clearInterval(mmInterval);
+                MATCH_ID = null;
+                showScreen('menu'); onMenuShown();
+                toast('Taklif rad etildi yoki muddati tugadi', 'bi-x-circle');
+            }
+        } catch (_) {} finally { busy = false; }
+    }, 2500);
+}
+async function createRoom(setup, invitee = null) {
+    try {
+        const body = { mode: 'casual', wager: 0, color: setup.color, tc_base: setup.base, tc_inc: setup.inc };
+        const { data } = invitee
+            ? await lmsPost(URLS.mpInvite, Object.assign({ action: 'send', user_id: invitee.id }, body))
+            : await lmsPost(URLS.mpRoom, Object.assign({ action: 'create' }, body));
+        if (!data.ok) { toast(data.error || 'Xona oçilmadi', 'bi-exclamation-triangle'); return; }
+        const m = data.match;
+        const colorTxt = m.your_role === 'white' ? 'Siz: oq' : 'Siz: qora';
+        const tcTxt = m.time_control ? ` · ${tcLabel(m.time_control[0], m.time_control[1])}` : '';
+        if (invitee) waitForRoom(m, `<i class="bi bi-send-check-fill"></i> ${esc(invitee.name)}ga taklif yuborildi`, `${colorTxt}${tcTxt}. Döstingiz qabul qilişini kutyapmiz (taklif 15 daqiqa amal qiladi).`);
+        else waitForRoom(m, '<i class="bi bi-door-open-fill"></i> Xona oçildi', `${colorTxt}${tcTxt}. Kodni döstingizga yuboring — u "Kod bilan qöşiliş" orqali kiradi.`);
+    } catch (_) { toast('Tarmoq xatosi', 'bi-wifi-off'); }
+}
+async function joinRoomByCode(code) {
+    try {
+        const { data } = await lmsPost(URLS.mpRoom, { action: 'join', code });
+        if (!data.ok) return data.error || 'Xona topilmadi';
+        const m = data.match;
+        if (m.status === 'active') startMpFromMatch(m);
+        else waitForRoom(m, '<i class="bi bi-hourglass-split"></i> Xonada', 'Raqib kutilmoqda...');
+        return null;
+    } catch (_) { return 'Tarmoq xatosi'; }
+}
+if ($('btn-create-room')) $('btn-create-room').onclick = async () => {
+    const setup = await askSetup({ kind: 'mp', title: 'Xona sozlamalari' });
+    if (setup) createRoom(setup);
+};
+if ($('btn-join-room')) $('btn-join-room').onclick = () => {
+    const modal = $('join-modal'), input = $('join-code'), err = $('join-error');
+    input.value = ''; err.classList.add('hidden');
+    modal.classList.remove('hidden');
+    const close = () => { modal.classList.add('hidden'); $('join-confirm').onclick = $('join-cancel').onclick = modal.onclick = input.onkeydown = null; };
+    const go = async () => {
+        const code = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (code.length < 4) { input.focus(); return; }
+        $('join-confirm').disabled = true;
+        const e = await joinRoomByCode(code);
+        $('join-confirm').disabled = false;
+        if (e) { err.textContent = e; err.classList.remove('hidden'); return; }
+        close();
+    };
+    $('join-confirm').onclick = go;
+    input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    $('join-cancel').onclick = close;
+    modal.onclick = (e) => { if (e.target === modal) close(); };
+    setTimeout(() => input.focus(), 50);
+};
+if ($('btn-copy-code')) $('btn-copy-code').onclick = () => {
+    const code = $('mm-room-code').textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(
+        () => toast('Kod nusxalandi: ' + code, 'bi-clipboard-check'), () => toast('Kod: ' + code, 'bi-key'));
+};
+if ($('btn-invite-friend')) $('btn-invite-friend').onclick = () => {
+    const modal = $('invite-modal'), input = $('invite-search'), list = $('invite-results');
+    let timer = null, seq = 0;
+    const close = () => { modal.classList.add('hidden'); input.oninput = null; $('invite-cancel').onclick = modal.onclick = null; };
+    async function search() {
+        const my = ++seq;
+        const q = input.value.trim();
+        list.innerHTML = '<div class="muted">Qidirilmoqda...</div>';
+        try {
+            const { data } = await lmsPost(URLS.mpInvite, { action: 'search', q });
+            if (my !== seq) return;
+            const players = (data && data.players) || [];
+            if (!players.length) {
+                list.innerHTML = `<div class="muted">${q.length >= 2 ? 'Heç kim topilmadi' : 'Ism yoki loginning kamida 2 harfini yozing'}</div>`;
+                return;
+            }
+            list.innerHTML = (q.length < 2 ? '<div class="muted">Oxirgi raqiblaringiz:</div>' : '') + players.map((p, i) =>
+                `<div class="player-row"><span class="avatar">${esc((p.name || p.username || '?')[0].toUpperCase())}</span>
+                 <span class="who"><b>${esc(p.name)}</b><small>@${esc(p.username)}${p.group ? ' · ' + esc(p.group) : ''}</small></span>
+                 <button class="btn btn-primary" type="button" data-i="${i}"><i class="bi bi-send-fill"></i> Taklif</button></div>`).join('');
+            list.querySelectorAll('button[data-i]').forEach(b => b.onclick = async () => {
+                const p = players[+b.dataset.i];
+                close();
+                const setup = await askSetup({ kind: 'mp', title: `${p.name} bilan partiya` });
+                if (setup) createRoom(setup, p);
+            });
+        } catch (_) { if (my === seq) list.innerHTML = '<div class="muted">Tarmoq xatosi</div>'; }
+    }
+    input.value = '';
+    input.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 300); };
+    $('invite-cancel').onclick = close;
+    modal.onclick = (e) => { if (e.target === modal) close(); };
+    modal.classList.remove('hidden');
+    search();
+    setTimeout(() => input.focus(), 50);
+};
+
+// Menyuda: menga kelgan takliflar (har 10 soniyada yangilanadi)
+function onMenuShown() {
+    if (COMPETITION_ID || !LMS_USER) return;
+    refreshInvites();
+    if (_invitePoll) clearInterval(_invitePoll);
+    _invitePoll = setInterval(() => {
+        if (screens.menu.classList.contains('hidden')) { clearInterval(_invitePoll); _invitePoll = null; return; }
+        if (!document.hidden) refreshInvites();
+    }, 10000);
+}
+async function refreshInvites() {
+    try {
+        const { data } = await lmsPost(URLS.mpInvite, { action: 'list' });
+        const box = $('invites-box'), list = $('invites-list');
+        const inc = (data && data.incoming) || [];
+        box.classList.toggle('hidden', !inc.length);
+        list.innerHTML = inc.map((iv, i) => {
+            const tc = iv.time_control ? ` · ⏱ ${tcLabel(iv.time_control[0], iv.time_control[1])}` : '';
+            const coin = iv.mode === 'coin' && iv.wager ? ` · 🪙 ${iv.wager}` : '';
+            const col = iv.your_color === 'white' ? 'Siz: oq' : iv.your_color === 'black' ? 'Siz: qora' : '';
+            return `<div class="invite-item"><span class="avatar">${esc(((iv.from && iv.from.name) || '?')[0].toUpperCase())}</span>
+                <span class="who"><b>${esc(iv.from ? iv.from.name : 'Öyinçi')}</b> sizni partiyaga taklif qildi<small>${col}${tc}${coin}</small></span>
+                <button class="btn btn-primary" type="button" data-acc="${i}"><i class="bi bi-check-lg"></i> Qabul</button>
+                <button class="btn btn-ghost" type="button" data-dec="${i}" aria-label="Rad etiş"><i class="bi bi-x-lg"></i></button></div>`;
+        }).join('');
+        list.querySelectorAll('[data-acc]').forEach(b => b.onclick = async () => {
+            b.disabled = true;
+            const { data: d } = await lmsPost(URLS.mpInvite, { action: 'accept', match_id: inc[+b.dataset.acc].match_id });
+            if (d.ok && d.match) startMpFromMatch(d.match);
+            else { toast(d.error || 'Qabul qilib bölmadi', 'bi-exclamation-triangle'); refreshInvites(); }
+        });
+        list.querySelectorAll('[data-dec]').forEach(b => b.onclick = async () => {
+            b.disabled = true;
+            await lmsPost(URLS.mpInvite, { action: 'decline', match_id: inc[+b.dataset.dec].match_id }).catch(() => {});
+            refreshInvites();
+        });
+    } catch (_) {}
+}
 
 // ============== INIT ==============
 authenticate();

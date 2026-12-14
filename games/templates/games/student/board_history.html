@@ -1,0 +1,89 @@
+{% extends 'accounts/base.html' %}
+{% load static %}
+{% block title %}Partiyalarim tarixi{% endblock %}
+{% block nav_title %}Partiyalarim{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'games/board/board-view.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="bv-page">
+    <div class="bv-head">
+        <div>
+            <a class="bv-back" href="{% url 'games:games_list' %}"><i class="bi bi-chevron-left"></i> Öyinlar</a>
+            <h1><i class="bi bi-clock-history"></i> Partiyalarim tarixi</h1>
+            <p>Şaxmat va şaşka partiyalaringiz: har birini yurişma-yuriş qayta körib çiqiş va PGN faylini yuklab oliş mumkin.</p>
+        </div>
+        <a class="bv-btn" href="{% url 'games:live_games' %}"><i class="bi bi-broadcast"></i> Jonli öyinlar</a>
+    </div>
+
+    <div class="bv-stats">
+        <div class="bv-card bv-stat"><b>{{ totals.total }}</b><span>Partiya</span></div>
+        <div class="bv-card bv-stat"><b style="color:var(--bv-success)">{{ totals.wins }}</b><span>Ğalaba</span></div>
+        <div class="bv-card bv-stat"><b>{{ totals.draws }}</b><span>Durang</span></div>
+        <div class="bv-card bv-stat"><b style="color:var(--bv-danger)">{{ totals.losses }}</b><span>Mağlubiyat</span></div>
+    </div>
+
+    <div class="bv-filters">
+        <a href="?opp={{ opp }}" class="{% if not kind %}active{% endif %}"><span class="bv-chip">Barça öyinlar</span></a>
+        <a href="?kind=chess&opp={{ opp }}" class="{% if kind == 'chess' %}active{% endif %}"><span class="bv-chip">♞ Şaxmat</span></a>
+        <a href="?kind=checkers&opp={{ opp }}" class="{% if kind == 'checkers' %}active{% endif %}"><span class="bv-chip">⛀ Şaşka</span></a>
+        <span style="width:1px;background:var(--bv-border);margin:0 .2rem;"></span>
+        <a href="?kind={{ kind }}" class="{% if not opp %}active{% endif %}"><span class="bv-chip">Hamma raqiblar</span></a>
+        <a href="?kind={{ kind }}&opp=human" class="{% if opp == 'human' %}active{% endif %}"><span class="bv-chip"><i class="bi bi-people-fill"></i> Odamlar</span></a>
+        <a href="?kind={{ kind }}&opp=ai" class="{% if opp == 'ai' %}active{% endif %}"><span class="bv-chip"><i class="bi bi-robot"></i> Bot</span></a>
+    </div>
+
+    {% if rows %}
+    <div class="bv-hist">
+        {% for row in rows %}
+        <div class="bv-card bv-hrow">
+            <div class="res {{ row.outcome }}">
+                {% if row.outcome == 'win' %}G{% elif row.outcome == 'lose' %}M{% elif row.outcome == 'draw' %}½{% else %}—{% endif %}
+            </div>
+            <div style="min-width:0;">
+                <div class="t">
+                    {% if row.kind == 'chess' %}♞{% else %}⛀{% endif %}
+                    {{ row.opponent }}ga qarşi
+                </div>
+                <div class="meta">
+                    <span class="bv-chip">{% if row.role == 'white' %}<i class="bi bi-square"></i> Oq{% else %}<i class="bi bi-square-fill"></i> Qora{% endif %}</span>
+                    {% if row.outcome == 'win' %}<span class="bv-chip win">Ğalaba</span>{% elif row.outcome == 'lose' %}<span class="bv-chip lose">Mağlubiyat</span>{% elif row.outcome == 'draw' %}<span class="bv-chip">Durang</span>{% endif %}
+                    {% if row.m.end_reason %}<span class="bv-chip">{{ row.m.get_end_reason_display }}</span>{% endif %}
+                    {% if row.m.mode == 'ai' %}<span class="bv-chip bot"><i class="bi bi-robot"></i> {{ row.m.ai_level_label }}</span>{% endif %}
+                    {% if row.m.mode == 'coin' and row.m.wager_coins %}<span class="bv-chip coin"><i class="bi bi-coin"></i> {{ row.m.wager_coins }}</span>{% endif %}
+                    {% if row.m.time_base %}<span class="bv-chip"><i class="bi bi-stopwatch"></i> {{ row.m.time_control_label }}</span>{% endif %}
+                    <span class="bv-chip"><i class="bi bi-arrow-left-right"></i> {{ row.m.moves|length }} yuriş</span>
+                    <span class="bv-chip"><i class="bi bi-calendar3"></i> {{ row.m.ended_at|default:row.m.created_at|date:"d.m.Y H:i" }}</span>
+                </div>
+            </div>
+            <div class="acts">
+                {% if row.m.moves %}
+                <a class="bv-btn primary" href="{% url 'games:board_replay' row.m.id %}"><i class="bi bi-play-btn"></i> Qayta köriş</a>
+                <a class="bv-btn" href="{% url 'games:board_pgn' row.m.id %}" title="Yuklab oliş"><i class="bi bi-download"></i> {% if row.kind == 'chess' %}PGN{% else %}PDN{% endif %}</a>
+                {% else %}
+                <span class="bv-chip" title="Bu partiya yangi tizimdan oldin öynalgan">Yurişlar saqlanmagan</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if page.has_other_pages %}
+    <div class="bv-pager">
+        {% if page.has_previous %}<a class="bv-btn" href="?kind={{ kind }}&opp={{ opp }}&page={{ page.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>{% endif %}
+        <span class="bv-chip">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="bv-btn" href="?kind={{ kind }}&opp={{ opp }}&page={{ page.next_page_number }}"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="bv-card bv-empty">
+        <i class="bi bi-inboxes"></i>
+        <b>Hali partiyalar yöq</b>
+        <p style="margin:.3rem 0 1rem;font-size:.88rem;">Şaxmat yoki şaşka öynang — har bir partiya şu yerda saqlanadi.</p>
+        <a class="bv-btn primary" href="{% url 'games:games_list' %}"><i class="bi bi-play-fill"></i> Öyin boşlaş</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

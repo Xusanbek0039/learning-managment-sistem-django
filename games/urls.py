@@ -19,6 +19,10 @@ urlpatterns = [
     path('live/', views.live_games, name='live_games'),
     path('live/<int:match_id>/', views.spectate_match, name='spectate_match'),
     path('live/<int:match_id>/state/', views.spectate_state, name='spectate_state'),
+    path('live/api/', views.live_games_api, name='live_games_api'),
+    path('board/history/', views.board_history, name='board_history'),
+    path('board/<int:match_id>/replay/', views.board_replay, name='board_replay'),
+    path('board/<int:match_id>/pgn/', views.board_pgn, name='board_pgn'),
 
     # Jumanji jonli öyin — slug dan OLDIN bölişi şart
     path('jumanji/<int:session_id>/', jumanji_views.room, name='jumanji_room'),

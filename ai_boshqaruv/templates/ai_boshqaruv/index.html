@@ -1,0 +1,161 @@
+{% extends base_template %}
+{% load static %}
+
+{% block title %}AI Boşqariş{% endblock %}
+{% block topbar_title %}AI Boşqariş{% endblock %}
+{% block page_title %}AI Boşqariş{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'ai_boshqaruv/css/ai_boshqaruv.css' %}?v=1">
+{% endblock %}
+
+{% block admin_content %}
+<div class="aib" id="aibApp"
+     data-url-chat="{% url 'ai_boshqaruv:api_chat' %}"
+     data-url-conversation="{% url 'ai_boshqaruv:api_conversation' %}"
+     data-url-clear="{% url 'ai_boshqaruv:api_clear' %}"
+     data-url-actions="{% url 'ai_boshqaruv:api_actions' %}"
+     data-url-confirm="{% url 'ai_boshqaruv:api_action_confirm' %}"
+     data-url-reject="{% url 'ai_boshqaruv:api_action_reject' %}"
+     data-csrf="{{ csrf_token }}"
+     data-confirm-phrase="{{ confirm_phrase }}"
+     data-ai-configured="{{ ai_configured|yesno:'1,0' }}">
+
+    <!-- HERO -->
+    <section class="aib-hero">
+        <div class="aib-hero-main">
+            <div class="aib-hero-icon"><i class="bi bi-robot"></i></div>
+            <div>
+                <h1 class="aib-hero-title">AI Boşqariş</h1>
+                <p class="aib-hero-sub">Kurslar, testlar, video savollar va vazifalarni oddiy til bilan boşqaring.
+                    Har bir özgariş avval preview qilinadi va faqat siz tasdiqlaganingizdan söng bajariladi.</p>
+            </div>
+        </div>
+        <div class="aib-hero-side">
+            {% if ai_configured %}
+            <span class="aib-chip aib-chip-ok"><span class="aib-dot"></span> AI ulangan</span>
+            {% else %}
+            <span class="aib-chip aib-chip-err"><i class="bi bi-exclamation-triangle"></i> AI sozlanmagan</span>
+            {% endif %}
+            <span class="aib-chip"><i class="bi bi-shield-lock"></i> Faqat adminlar</span>
+        </div>
+    </section>
+
+    {% if not ai_configured %}
+    <div class="aib-alert" role="alert">
+        <i class="bi bi-key"></i>
+        <div><strong>OpenAI API kaliti topilmadi.</strong> Serverdagi <code>.env</code> faylida
+            <code>OPENAI_API_KEY</code> qiymatini örnating va ilovani qayta işga tuşiring.</div>
+    </div>
+    {% endif %}
+
+    <div class="aib-grid">
+        <!-- CHAT -->
+        <section class="aib-card aib-chat" aria-label="AI suhbat">
+            <header class="aib-chat-head">
+                <div class="aib-chat-title">
+                    <span class="aib-avatar aib-avatar-ai"><i class="bi bi-stars"></i></span>
+                    <div>
+                        <strong>AI agent</strong>
+                        <small id="aibStatusText">Tayyor</small>
+                    </div>
+                </div>
+                <button type="button" class="aib-btn aib-btn-ghost" id="aibClear" title="Suhbatni tozalaş">
+                    <i class="bi bi-trash3"></i> <span>Tozalaş</span>
+                </button>
+            </header>
+
+            <div class="aib-messages" id="aibMessages" aria-live="polite">
+                <div class="aib-empty" id="aibEmpty">
+                    <div class="aib-empty-icon"><i class="bi bi-chat-square-dots"></i></div>
+                    <h3>Nimadan boşlaymiz?</h3>
+                    <p>Topşiriq yozing yoki quyidagi takliflardan birini tanlang.</p>
+                    <div class="aib-suggestions">
+                        {% for s in suggestions %}
+                        <button type="button" class="aib-suggestion" data-prompt="{{ s }}">{{ s }}</button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <form class="aib-composer" id="aibForm" autocomplete="off">
+                <textarea id="aibInput" rows="1" maxlength="4000"
+                          placeholder="AI ga topşiriq bering. Masalan: Python kursining Django bölimiga 10 ta test qöş."
+                          aria-label="Topşiriq"{% if not ai_configured %} disabled{% endif %}></textarea>
+                <button type="submit" class="aib-send" id="aibSend" aria-label="Yuboriş"{% if not ai_configured %} disabled{% endif %}>
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </form>
+            <div class="aib-hint"><i class="bi bi-info-circle"></i> Enter — yuboriş, Shift+Enter — yangi qator. AI xatolar qilişi mumkin — preview'ni tekşiring.</div>
+        </section>
+
+        <!-- SIDE -->
+        <aside class="aib-side">
+            <section class="aib-card">
+                <h2 class="aib-card-title"><i class="bi bi-lightning-charge"></i> AI imkoniyatlari</h2>
+                <ul class="aib-caps">
+                    {% for c in capabilities %}
+                    <li>
+                        <span class="aib-cap-icon"><i class="bi {{ c.icon }}"></i></span>
+                        <div><strong>{{ forloop.counter }}. {{ c.title }}</strong><small>{{ c.text }}</small></div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+            <section class="aib-card aib-safety">
+                <h2 class="aib-card-title"><i class="bi bi-shield-check"></i> Xavfsizlik</h2>
+                <ul>
+                    <li>Özgarişlar faqat sizning tasdigingiz bilan</li>
+                    <li>Öçiriş — <b>{{ confirm_phrase }}</b> sözi bilan</li>
+                    <li>Barça amallar audit jurnaliga yoziladi</li>
+                    <li>Xatoda hech qanday qisman özgariş qolmaydi</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+
+    <!-- HISTORY -->
+    <section class="aib-card aib-history">
+        <div class="aib-history-head">
+            <h2 class="aib-card-title"><i class="bi bi-clock-history"></i> Amallar tarixi</h2>
+            <div class="aib-filters" role="tablist">
+                <button type="button" class="aib-filter active" data-status="">Hammasi</button>
+                <button type="button" class="aib-filter" data-status="success">Muvaffaqiyatli</button>
+                <button type="button" class="aib-filter" data-status="pending">Kutilmoqda</button>
+                <button type="button" class="aib-filter" data-status="failed">Xatolik</button>
+                <button type="button" class="aib-filter" data-status="rejected">Bekor</button>
+            </div>
+        </div>
+        <div class="aib-table-wrap">
+            <table class="aib-table">
+                <thead>
+                <tr><th>Amal</th><th>Obyekt</th><th>Turi</th><th>Sana</th><th>Admin</th><th>Holat</th></tr>
+                </thead>
+                <tbody id="aibHistory">
+                <tr><td colspan="6" class="aib-muted">Yuklanmoqda…</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="aib-pager" id="aibPager"></div>
+    </section>
+
+    <!-- Confirm modal -->
+    <div class="aib-modal" id="aibModal" hidden>
+        <div class="aib-modal-backdrop" data-close></div>
+        <div class="aib-modal-box" role="dialog" aria-modal="true" aria-labelledby="aibModalTitle">
+            <h3 id="aibModalTitle">Tasdiqlaysizmi?</h3>
+            <p id="aibModalText"></p>
+            <div class="aib-modal-actions">
+                <button type="button" class="aib-btn aib-btn-ghost" data-close>Yöq</button>
+                <button type="button" class="aib-btn aib-btn-danger" id="aibModalOk">Ha, bajarilsin</button>
+            </div>
+        </div>
+    </div>
+    <div class="aib-toasts" id="aibToasts" aria-live="assertive"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/ai-jobs.js' %}"></script>
+<script src="{% static 'ai_boshqaruv/js/ai_boshqaruv.js' %}?v=1"></script>
+{% endblock %}

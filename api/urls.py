@@ -3,6 +3,7 @@ from rest_framework.authtoken.views import obtain_auth_token
 from . import views
 from . import app_auth
 from games import external_api as games_external_api
+from games import board_api as games_board_api
 
 app_name = 'api'
 
@@ -73,6 +74,11 @@ urlpatterns = [
     path('games/external/mp/move/',   games_external_api.mp_move,   name='external_game_mp_move'),
     path('games/external/mp/resign/', games_external_api.mp_resign, name='external_game_mp_resign'),
     path('games/external/mp/room/',   games_external_api.mp_room,   name='external_game_mp_room'),
+    path('games/external/mp/draw/',   games_board_api.mp_draw,   name='external_game_mp_draw'),
+    path('games/external/mp/chat/',   games_board_api.mp_chat,   name='external_game_mp_chat'),
+    path('games/external/mp/invite/', games_board_api.mp_invite, name='external_game_mp_invite'),
+    path('games/external/ai/start/',  games_board_api.ai_start,  name='external_game_ai_start'),
+    path('games/external/ai/move/',   games_board_api.ai_move,   name='external_game_ai_move'),
 
     # Gamification (XP / level / streak / achievements / leaderboard)
     path('games/external/gx/profile/',     games_external_api.gx_profile,     name='external_game_gx_profile'),

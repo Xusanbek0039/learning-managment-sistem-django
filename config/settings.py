@@ -59,6 +59,8 @@ EMAIL_BULK_PER_DAY = int(os.getenv('EMAIL_BULK_PER_DAY', '400'))
 EMAIL_BULK_PAUSE_SECONDS = float(os.getenv('EMAIL_BULK_PAUSE_SECONDS', '1'))
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', '').strip() or EMAIL_HOST_USER or 'webmaster@localhost'
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+# AI Boşqariş (admin agenti) modeli — function calling qöllaydigan OpenAI modeli.
+AI_ADMIN_MODEL = os.getenv("AI_ADMIN_MODEL", "gpt-4o-mini")
 # Video davomiyligini SERVER tomonda aniqlaş uçun (anti-cheat asosi). Böş
 # bölsa zaxira manbalar sinaladi; ular ham işlamasa admin qölda kiritadi.
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "")
@@ -147,6 +149,7 @@ INSTALLED_APPS = [
     'video_quiz',
     'backup',
     'kurslarim',
+    'ai_boshqaruv',
 ]
 
 
@@ -382,6 +385,7 @@ TEMPLATES = [
                 'accounts.context_processors.student_payment_reminder',
                 'startup.context_processors.my_startup',
                 'coin.context_processors.pending_product_review',
+                'ai_boshqaruv.context_processors.ai_admin_nav',
             ],
             # Şablon keşi FAQAT production'da: DEBUG'da keşlansa, fayl
             # özgarişlari server qayta işga tuşmagunça körinmaydi.

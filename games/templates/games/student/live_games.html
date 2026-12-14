@@ -1,544 +1,214 @@
 {% extends 'accounts/base.html' %}
-{% block title %}Jonli Öyinlar{% endblock %}
+{% load static %}
+{% block title %}Jonli öyinlar{% endblock %}
+{% block nav_title %}Jonli öyinlar{% endblock %}
 
 {% block extra_css %}
-<style>
-:root {
-  --lg-accent: #6366f1;
-  --lg-accent2: #8b5cf6;
-  --lg-red: #ef4444;
-  --lg-gold: #f59e0b;
-  --lg-green: #10b981;
-  --lg-card-bg: rgba(18, 18, 35, 0.85);
-  --lg-border: rgba(255,255,255,0.08);
-}
-
-/* ── PAGE ── */
-.lg-page { max-width: 1200px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-
-/* ── HERO HEADER ── */
-.lg-hero {
-  position: relative;
-  background: linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(139,92,246,0.1) 50%, rgba(0,0,0,0) 100%);
-  border: 1px solid rgba(99,102,241,0.2);
-  border-radius: 24px;
-  padding: 2rem 2.5rem;
-  margin-bottom: 2rem;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-  animation: slideDown 0.6s ease-out;
-}
-@keyframes slideDown { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: translateY(0); } }
-.lg-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 20% 50%, rgba(99,102,241,0.12) 0%, transparent 55%),
-    radial-gradient(ellipse at 80% 30%, rgba(168,85,247,0.1) 0%, transparent 50%);
-  pointer-events: none;
-}
-.lg-hero-left { position: relative; z-index: 1; }
-.lg-hero-eyebrow {
-  display: flex; align-items: center; gap: .5rem;
-  font-size: .72rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .12em; color: rgba(99,102,241,.8);
-  margin-bottom: .6rem;
-}
-.lg-live-ring {
-  width: 14px; height: 14px; border-radius: 50%;
-  background: var(--lg-red);
-  box-shadow: 0 0 0 0 rgba(239,68,68,.5);
-  animation: live-ring 1.8s ease infinite;
-  display: inline-block; flex-shrink: 0;
-}
-@keyframes live-ring {
-  0%   { box-shadow: 0 0 0 0 rgba(239,68,68,.6); }
-  70%  { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
-  100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
-}
-.lg-hero-title {
-  font-size: 2rem; font-weight: 900; line-height: 1.15;
-  background: linear-gradient(135deg, #e0e7ff, #a5b4fc, #c4b5fd);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-.lg-hero-sub { font-size: .88rem; color: rgba(255,255,255,.5); margin-top: .4rem; }
-.lg-hero-right { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; position: relative; z-index: 1; }
-.lg-stat-pill {
-  display: flex; flex-direction: column; align-items: center;
-  background: rgba(255,255,255,.05); border: 1px solid var(--lg-border);
-  border-radius: 16px; padding: .75rem 1.25rem; min-width: 90px;
-}
-.lg-stat-pill .val { font-size: 1.6rem; font-weight: 900; line-height: 1; color: #e0e7ff; }
-.lg-stat-pill .lbl { font-size: .68rem; color: rgba(255,255,255,.45); margin-top: .2rem; text-transform: uppercase; letter-spacing: .08em; }
-.lg-stat-pill.red .val { color: #fca5a5; }
-.lg-stat-pill.gold .val { color: #fde68a; }
-.lg-refresh-btn {
-  background: rgba(99,102,241,.15); border: 1px solid rgba(99,102,241,.3);
-  color: #a5b4fc; border-radius: 14px; padding: .6rem 1.2rem;
-  font-size: .82rem; font-weight: 700; cursor: pointer; transition: .2s;
-  display: flex; align-items: center; gap: .4rem;
-}
-.lg-refresh-btn:hover { background: rgba(99,102,241,.3); color: #e0e7ff; transform: scale(1.04); }
-#refresh-icon { transition: transform .5s ease; }
-.lg-refresh-btn:active #refresh-icon { transform: rotate(360deg); }
-
-/* ── SECTION LABEL ── */
-.lg-section-label {
-  font-size: .72rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .1em; color: rgba(255,255,255,.35);
-  margin-bottom: 1rem;
-  display: flex; align-items: center; gap: .5rem;
-}
-.lg-section-label::after {
-  content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.07);
-}
-
-/* ── GAME-TYPE TABS (alohida UI: öyinlarni turi böyiça ajratiş) ── */
-.lg-tabs {
-  display: flex; gap: .6rem; margin-bottom: 1.5rem; flex-wrap: wrap;
-}
-.lg-tab {
-  display: flex; align-items: center; gap: .5rem;
-  background: rgba(255,255,255,.04); border: 1px solid var(--lg-border);
-  color: rgba(255,255,255,.55); border-radius: 14px;
-  padding: .55rem 1.1rem; font-size: .84rem; font-weight: 700;
-  cursor: pointer; transition: .18s; font-family: inherit;
-}
-.lg-tab:hover { background: rgba(255,255,255,.08); color: #e0e7ff; }
-.lg-tab.active {
-  background: linear-gradient(135deg, #6366f1, #7c3aed);
-  border-color: transparent; color: #fff;
-  box-shadow: 0 6px 18px rgba(99,102,241,.35);
-}
-.lg-tab-count {
-  background: rgba(255,255,255,.12); border-radius: 10px;
-  padding: .1rem .5rem; font-size: .74rem; font-weight: 800;
-}
-.lg-tab.active .lg-tab-count { background: rgba(255,255,255,.25); }
-.lg-card.lg-hidden { display: none !important; }
-
-/* ── GRID ── */
-.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.25rem; }
-
-/* ── CARD ── */
-.lg-card {
-  display: block; text-decoration: none;
-  background: var(--lg-card-bg);
-  border: 1px solid var(--lg-border);
-  border-radius: 22px;
-  overflow: hidden;
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-  position: relative;
-  backdrop-filter: blur(12px);
-  animation: cardSlideUp 0.6s ease-out both;
-}
-@keyframes cardSlideUp {
-  from { opacity: 0; transform: translateY(30px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.lg-card:nth-child(1) { animation-delay: 0.05s; }
-.lg-card:nth-child(2) { animation-delay: 0.1s; }
-.lg-card:nth-child(3) { animation-delay: 0.15s; }
-.lg-card:nth-child(4) { animation-delay: 0.2s; }
-.lg-card:nth-child(5) { animation-delay: 0.25s; }
-.lg-card:nth-child(6) { animation-delay: 0.3s; }
-.lg-card:hover {
-  transform: translateY(-10px) scale(1.03);
-  box-shadow: 0 30px 70px rgba(0,0,0,.5), 0 0 0 2px rgba(99,102,241,.6);
-  border-color: rgba(99,102,241,.6);
-}
-.lg-card::before {
-  content: '';
-  position: absolute; inset: 0;
-  background: linear-gradient(135deg, rgba(99,102,241,.06) 0%, transparent 60%);
-  pointer-events: none;
-  opacity: 0; transition: opacity .22s;
-}
-.lg-card:hover::before { opacity: 1; }
-
-/* Card type strip */
-.lg-card-type {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: .85rem 1.25rem .5rem;
-  border-bottom: 1px solid rgba(255,255,255,.04);
-}
-.lg-game-name {
-  display: flex; align-items: center; gap: .5rem;
-  font-size: .73rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .09em; color: rgba(255,255,255,.45);
-}
-.lg-game-icon {
-  width: 26px; height: 26px; border-radius: 8px;
-  background: linear-gradient(135deg, rgba(99,102,241,.3), rgba(139,92,246,.2));
-  display: flex; align-items: center; justify-content: center;
-  font-size: .85rem; color: #a5b4fc;
-}
-.lg-badges { display: flex; align-items: center; gap: .4rem; }
-.lg-badge {
-  font-size: .68rem; font-weight: 700; border-radius: 20px;
-  padding: .2rem .65rem; border: 1px solid;
-}
-.lg-badge.live { background: rgba(239,68,68,.12); color: #fca5a5; border-color: rgba(239,68,68,.3); }
-.lg-badge.coin { background: rgba(245,158,11,.12); color: #fde68a; border-color: rgba(245,158,11,.3); }
-
-/* Players section */
-.lg-players-row {
-  display: flex; align-items: center; gap: .75rem;
-  padding: 1.1rem 1.25rem;
-}
-.lg-player {
-  flex: 1; display: flex; align-items: center; gap: .65rem; min-width: 0;
-}
-.lg-player.right { flex-direction: row-reverse; text-align: right; }
-.lg-player-info { min-width: 0; }
-.lg-player-name {
-  font-size: .9rem; font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: #e0e7ff;
-}
-.lg-player-color {
-  font-size: .7rem; color: rgba(255,255,255,.4); margin-top: .1rem;
-  display: flex; align-items: center; gap: .3rem;
-}
-.lg-player.right .lg-player-color { justify-content: flex-end; }
-.lg-avatar {
-  width: 44px; height: 44px; border-radius: 14px;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 1.05rem;
-  flex-shrink: 0; position: relative;
-}
-.lg-avatar.white-av {
-  background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
-  color: #1e293b;
-  box-shadow: 0 4px 14px rgba(226,232,240,.2);
-}
-.lg-avatar.black-av {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  color: #e2e8f0; border: 1px solid rgba(255,255,255,.12);
-  box-shadow: 0 4px 14px rgba(0,0,0,.4);
-}
-.lg-avatar.active-turn::after {
-  content: '';
-  position: absolute; bottom: -3px; right: -3px;
-  width: 12px; height: 12px; border-radius: 50%;
-  background: var(--lg-green);
-  border: 2px solid var(--lg-card-bg);
-  animation: turn-pulse 1.2s ease infinite;
-}
-@keyframes turn-pulse {
-  0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16,185,129,.6); }
-  50% { transform: scale(1.1); box-shadow: 0 0 0 4px rgba(16,185,129,0); }
-}
-.lg-vs-divider {
-  display: flex; flex-direction: column; align-items: center; gap: .25rem;
-  flex-shrink: 0;
-}
-.lg-vs-text {
-  font-size: .7rem; font-weight: 900; color: rgba(255,255,255,.25);
-  letter-spacing: .05em;
-}
-.lg-vs-line { width: 1px; height: 22px; background: rgba(255,255,255,.07); }
-
-/* Card footer */
-.lg-card-footer {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: .75rem 1.25rem;
-  background: rgba(0,0,0,.2);
-  border-top: 1px solid rgba(255,255,255,.04);
-  gap: .5rem .85rem;
-  flex-wrap: wrap;
-}
-.lg-footer-stat {
-  display: flex; align-items: center; gap: .35rem;
-  font-size: .75rem; color: rgba(255,255,255,.4);
-}
-.lg-footer-stat i { font-size: .85rem; }
-.lg-footer-stat.gold { color: var(--lg-gold); }
-.lg-watch-btn {
-  display: flex; align-items: center; gap: .4rem;
-  background: linear-gradient(135deg, rgba(99,102,241,.2), rgba(139,92,246,.15));
-  border: 1px solid rgba(99,102,241,.3);
-  color: #a5b4fc; border-radius: 20px;
-  padding: .35rem 1rem; font-size: .78rem; font-weight: 700;
-  transition: .2s;
-}
-.lg-card:hover .lg-watch-btn {
-  background: linear-gradient(135deg, #6366f1, #7c3aed);
-  border-color: #6366f1; color: #fff;
-  box-shadow: 0 4px 14px rgba(99,102,241,.4);
-}
-
-/* Progress bar (move count visual) */
-.lg-move-bar {
-  height: 3px; background: rgba(255,255,255,.05);
-  overflow: hidden;
-}
-.lg-move-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #6366f1, #8b5cf6);
-  transition: width .5s ease;
-  min-width: 5%;
-}
-
-/* ── EMPTY STATE ── */
-.lg-empty {
-  grid-column: 1 / -1;
-  text-align: center; padding: 5rem 2rem;
-  background: var(--lg-card-bg);
-  border: 1px dashed rgba(255,255,255,.1);
-  border-radius: 22px;
-}
-.lg-empty-icon {
-  width: 80px; height: 80px; border-radius: 24px; margin: 0 auto 1.25rem;
-  background: linear-gradient(135deg, rgba(99,102,241,.15), rgba(139,92,246,.1));
-  display: flex; align-items: center; justify-content: center;
-  font-size: 2.2rem; color: rgba(99,102,241,.6);
-}
-.lg-empty h3 { font-size: 1.15rem; font-weight: 700; color: rgba(255,255,255,.6); margin-bottom: .4rem; }
-.lg-empty p { font-size: .85rem; color: rgba(255,255,255,.3); margin-bottom: 1.5rem; }
-.lg-empty-btn {
-  display: inline-flex; align-items: center; gap: .5rem;
-  background: linear-gradient(135deg, #6366f1, #7c3aed);
-  color: #fff; text-decoration: none;
-  padding: .65rem 1.5rem; border-radius: 14px;
-  font-size: .85rem; font-weight: 700;
-  box-shadow: 0 6px 20px rgba(99,102,241,.35);
-  transition: .2s;
-}
-.lg-empty-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(99,102,241,.5); color: #fff; }
-
-/* ── COUNTDOWN ── */
-.lg-countdown {
-  font-size: .72rem; color: rgba(255,255,255,.3);
-  text-align: right; margin-top: .75rem;
-  display: flex; align-items: center; justify-content: flex-end; gap: .5rem;
-}
-#countdown-bar {
-  width: 120px; height: 3px; background: rgba(255,255,255,.07);
-  border-radius: 2px; overflow: hidden;
-}
-#countdown-fill {
-  height: 100%; width: 100%;
-  background: linear-gradient(90deg, #6366f1, #8b5cf6);
-  transition: width 1s linear;
-}
-</style>
+<link rel="stylesheet" href="{% static 'games/board/board-view.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
-<div class="lg-page">
-
-  <!-- HERO -->
-  <div class="lg-hero">
-    <div class="lg-hero-left">
-      <div class="lg-hero-eyebrow">
-        <span class="lg-live-ring"></span>
-        Hozir efirda
-      </div>
-      <div class="lg-hero-title">Jonli Öyinlar</div>
-      <div class="lg-hero-sub">Real vaqtda bölayotgan şaxmat va şaşka öyinlarini tomoşa qiling</div>
+<div class="bv-page" id="live-page">
+    <div class="bv-head">
+        <div>
+            <h1><span class="bv-chip live">Jonli</span> Jonli öyinlar</h1>
+            <p>Şaxmat va şaşka partiyalarini real vaqtda tomoşa qiling, jumladan botga qarşi öyinlarni ham.</p>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+            <a class="bv-btn" href="{% url 'games:board_history' %}"><i class="bi bi-clock-history"></i> Mening partiyalarim</a>
+            <a class="bv-btn primary" href="{% url 'games:games_list' %}"><i class="bi bi-play-fill"></i> Öyin boşlaş</a>
+        </div>
     </div>
-    <div class="lg-hero-right">
-      <div class="lg-stat-pill red">
-        <span class="val">{{ matches|length }}</span>
-        <span class="lbl">Faol</span>
-      </div>
-      <div class="lg-stat-pill gold">
-        <span class="val">
-          {{ coin_matches_count|default:0 }}
-        </span>
-        <span class="lbl">Coin öyinlar</span>
-      </div>
-      <button class="lg-refresh-btn" onclick="refreshPage(this)">
-        <i class="bi bi-arrow-clockwise" id="refresh-icon"></i> Yangilaş
-      </button>
+
+    <div class="bv-stats">
+        <div class="bv-card bv-stat"><b data-stat="total">{{ stats.total }}</b><span>Faol partiya</span></div>
+        <div class="bv-card bv-stat"><b data-stat="chess">{{ stats.chess }}</b><span>Şaxmat</span></div>
+        <div class="bv-card bv-stat"><b data-stat="checkers">{{ stats.checkers }}</b><span>Şaşka</span></div>
+        <div class="bv-card bv-stat"><b data-stat="ai">{{ stats.ai }}</b><span>Botga qarşi</span></div>
+        <div class="bv-card bv-stat"><b data-stat="coin">{{ stats.coin }}</b><span>Coin tikilgan</span></div>
+        <div class="bv-card bv-stat"><b data-stat="spectators">{{ stats.spectators }}</b><span>Tomoşabin</span></div>
     </div>
-  </div>
 
-  <!-- GRID -->
-  {% if matches %}
-  <div class="lg-section-label">
-    <i class="bi bi-controller"></i>
-    {{ matches|length }} ta öyin davom etmoqda
-  </div>
-
-  <!-- Game-type tabs — öyinlar turi böyiça alohida körsatiş -->
-  <div class="lg-tabs" id="lg-tabs">
-    <button class="lg-tab active" data-filter="all" type="button">
-      <i class="bi bi-grid-fill"></i> Barçasi <span class="lg-tab-count">{{ matches|length }}</span>
-    </button>
-    <button class="lg-tab" data-filter="shaxmat" type="button">
-      <i class="bi bi-grid-3x3-gap-fill"></i> Şaxmat <span class="lg-tab-count">{{ chess_count }}</span>
-    </button>
-    <button class="lg-tab" data-filter="shashka" type="button">
-      <i class="bi bi-circle-fill"></i> Şaşka <span class="lg-tab-count">{{ checkers_count }}</span>
-    </button>
-  </div>
-
-  <div class="lg-grid" id="lg-grid">
-    {% for match in matches %}
-
-    <a href="{% url 'games:spectate_match' match.id %}" class="lg-card" data-game="{% if "shaxmat" in match.game.slug %}shaxmat{% else %}shashka{% endif %}">
-
-      <!-- move progress bar -->
-      <div class="lg-move-bar">
-        <div class="lg-move-bar-fill" style="width: {% widthratio match.move_count 100 100 %}%"></div>
-      </div>
-
-      <!-- type strip -->
-      <div class="lg-card-type">
-        <div class="lg-game-name">
-          <div class="lg-game-icon">
-            <i class="bi {% if "shaxmat" in match.game.slug %}bi-grid-3x3-gap-fill{% else %}bi-circle-fill{% endif %}"></i>
-          </div>
-          {{ match.game.title }}
+    <div class="bv-toolbar">
+        <div class="bv-tabs" role="tablist" aria-label="Öyin turi">
+            <button class="bv-tab active" type="button" data-filter="all">Barçasi <span class="n" data-count="all">0</span></button>
+            <button class="bv-tab" type="button" data-filter="chess"><i class="bi bi-grid-3x3-gap-fill"></i> Şaxmat <span class="n" data-count="chess">0</span></button>
+            <button class="bv-tab" type="button" data-filter="checkers"><i class="bi bi-circle-fill"></i> Şaşka <span class="n" data-count="checkers">0</span></button>
+            <button class="bv-tab" type="button" data-filter="human"><i class="bi bi-people-fill"></i> Odam vs odam <span class="n" data-count="human">0</span></button>
+            <button class="bv-tab" type="button" data-filter="ai"><i class="bi bi-robot"></i> Botga qarşi <span class="n" data-count="ai">0</span></button>
+            <button class="bv-tab" type="button" data-filter="coin"><i class="bi bi-coin"></i> Coin <span class="n" data-count="coin">0</span></button>
         </div>
-        <div class="lg-badges">
-          <span class="lg-badge live"><i class="bi bi-broadcast"></i> Jonli</span>
-          {% if match.mode == 'coin' and match.wager_coins %}
-          <span class="lg-badge coin"><i class="bi bi-coin"></i> {{ match.wager_coins }}</span>
-          {% endif %}
-        </div>
-      </div>
-
-      <!-- players -->
-      <div class="lg-players-row">
-        <!-- White player -->
-        <div class="lg-player">
-          <div class="lg-avatar white-av {% if match.current_turn == 'white' %}active-turn{% endif %}">
-            {{ match.white_player.first_name|first|upper }}
-          </div>
-          <div class="lg-player-info">
-            <div class="lg-player-name">{{ match.white_player.get_full_name }}</div>
-            <div class="lg-player-color">
-              <i class="bi bi-square"></i> Oq
-              {% if match.current_turn == 'white' %}<span style="color:#10b981;font-weight:700;">• Yurayapti</span>{% endif %}
-            </div>
-          </div>
-        </div>
-
-        <div class="lg-vs-divider">
-          <div class="lg-vs-line"></div>
-          <div class="lg-vs-text">VS</div>
-          <div class="lg-vs-line"></div>
-        </div>
-
-        <!-- Black player -->
-        {% if match.black_player %}
-        <div class="lg-player right">
-          <div class="lg-avatar black-av {% if match.current_turn == 'black' %}active-turn{% endif %}">
-            {{ match.black_player.first_name|first|upper }}
-          </div>
-          <div class="lg-player-info">
-            <div class="lg-player-name">{{ match.black_player.get_full_name }}</div>
-            <div class="lg-player-color">
-              <i class="bi bi-square-fill"></i> Qora
-              {% if match.current_turn == 'black' %}<span style="color:#10b981;font-weight:700;">• Yurayapti</span>{% endif %}
-            </div>
-          </div>
-        </div>
-        {% else %}
-        <div class="lg-player right" style="opacity:.4;">
-          <div class="lg-avatar black-av">?</div>
-          <div class="lg-player-info">
-            <div class="lg-player-name" style="color:rgba(255,255,255,.4);">Kutilmoqda</div>
-          </div>
-        </div>
-        {% endif %}
-      </div>
-
-      <!-- footer -->
-      <div class="lg-card-footer">
-        <span class="lg-footer-stat"><i class="bi bi-clock-history"></i> {{ match.started_at|default:match.created_at|timesince }} davom etmoqda</span>
-        <span class="lg-footer-stat"><i class="bi bi-arrow-left-right"></i> {{ match.move_count }} yuriş</span>
-        <span class="lg-footer-stat"><i class="bi bi-eye"></i> {{ match.spectator_count }} tomoşa</span>
-        {% if match.mode == 'coin' and match.wager_coins %}
-        <span class="lg-footer-stat gold"><i class="bi bi-coin"></i> {{ match.wager_coins }} coin tikilgan</span>
-        {% else %}
-        <span class="lg-footer-stat"><i class="bi bi-controller"></i> Şunçaki</span>
-        {% endif %}
-        <span class="lg-watch-btn"><i class="bi bi-eye-fill"></i> Tomoşa</span>
-      </div>
-    </a>
-    {% endfor %}
-  </div>
-
-  <!-- Shown when a tab filter matches zero cards -->
-  <div class="lg-empty" id="lg-empty-filtered" style="display:none;">
-    <div class="lg-empty-icon"><i class="bi bi-filter-circle"></i></div>
-    <h3>Bu turdagi jonli öyin yöq</h3>
-    <p>Boşqa bölimni tanlang yoki "Barçasi"ni bosing</p>
-  </div>
-
-  {% else %}
-  <div class="lg-grid">
-    <div class="lg-empty">
-      <div class="lg-empty-icon"><i class="bi bi-broadcast"></i></div>
-      <h3>Hozirda faol öyinlar yöq</h3>
-      <p>Biror öyinçi öyin boşlaganida u yerda körinadi</p>
-      <a href="{% url 'games:games_list' %}" class="lg-empty-btn">
-        <i class="bi bi-play-circle-fill"></i> Öyin boşlaş
-      </a>
+        <input type="search" class="bv-search" id="live-search" placeholder="Öyinçi ismi böyiça qidiriş..." aria-label="Öyinçi qidiriş">
+        <span class="bv-sync" id="live-sync"><i class="bi bi-arrow-repeat"></i> Avtomatik yangilanadi</span>
     </div>
-  </div>
-  {% endif %}
 
-  <!-- auto-refresh countdown -->
-  <div class="lg-countdown">
-    <span id="countdown-text">30s da yangilanadi</span>
-    <div id="countdown-bar"><div id="countdown-fill"></div></div>
-  </div>
+    <div class="bv-grid" id="live-grid" aria-live="polite"></div>
+    <div class="bv-card bv-empty" id="live-empty" hidden>
+        <i class="bi bi-broadcast"></i>
+        <b id="live-empty-title">Hozirça jonli öyin yöq</b>
+        <p style="margin:.3rem 0 1rem;font-size:.88rem;" id="live-empty-sub">Biror öyinçi partiya boşlaşi bilan u şu yerda paydo böladi.</p>
+        <a class="bv-btn primary" href="{% url 'games:games_list' %}"><i class="bi bi-play-fill"></i> Birinçi bölib öynang</a>
+    </div>
 
+    {% if recent %}
+    <section class="bv-section">
+        <h2><i class="bi bi-flag-fill"></i> Yaqinda tugagan partiyalar</h2>
+        <div class="bv-recent">
+            {% for m in recent %}
+            <a class="bv-card" href="{% url 'games:board_replay' m.id %}">
+                <span style="min-width:0;">
+                    <b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        {% if m.kind == 'chess' %}♞{% else %}⛀{% endif %} {{ m.white }} — {{ m.black }}
+                    </b>
+                    <small style="color:var(--bv-muted);">{{ m.reason|default:"Tugadi" }} · {{ m.moves }} yuriş · {{ m.ended_at|timesince }} oldin</small>
+                </span>
+                <span class="bv-chip">{{ m.result }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 </div>
+{{ cards|json_script:"live-initial" }}
+{% endblock %}
 
+{% block extra_js %}
+<script src="{% static 'games/board/board-view.js' %}?v=1"></script>
 <script>
-let _remaining = 30;
-const fillEl = document.getElementById('countdown-fill');
-const textEl = document.getElementById('countdown-text');
-
-const tick = setInterval(() => {
-  _remaining--;
-  if (fillEl) fillEl.style.width = (_remaining / 30 * 100) + '%';
-  if (textEl) textEl.textContent = _remaining + 's da yangilanadi';
-  if (_remaining <= 0) { clearInterval(tick); location.reload(); }
-}, 1000);
-
-function refreshPage(btn) {
-  const icon = btn.querySelector('#refresh-icon');
-  if (icon) icon.style.transform = 'rotate(360deg)';
-  setTimeout(() => location.reload(), 300);
-}
-
-// ── Game-type tabs: Şaxmat / Şaşka / Barçasi ─────────────────────
-// Bitta umumiy röyxat örniga foydalanuvçi xohlagan öyin turini
-// alohida körişi mumkin — bu öyinlar "çalkaşib ketgan" tuyğusini
-// oldini oladi.
 (function () {
-  const tabs = document.querySelectorAll('#lg-tabs .lg-tab');
-  const cards = document.querySelectorAll('#lg-grid .lg-card');
-  const emptyFiltered = document.getElementById('lg-empty-filtered');
-  if (!tabs.length) return;
+    'use strict';
+    var BV = window.BoardView;
+    var API = "{% url 'games:live_games_api' %}";
+    var grid = document.getElementById('live-grid');
+    var empty = document.getElementById('live-empty');
+    var search = document.getElementById('live-search');
+    var sync = document.getElementById('live-sync');
+    var cards = JSON.parse(document.getElementById('live-initial').textContent || '[]');
+    var filter = 'all';
+    var receivedAt = Date.now();
+    var esc = BV.esc;
 
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      const filter = tab.dataset.filter;
-      let visibleCount = 0;
-      cards.forEach(card => {
-        const match = (filter === 'all' || card.dataset.game === filter);
-        card.classList.toggle('lg-hidden', !match);
-        if (match) visibleCount++;
-      });
-      if (emptyFiltered) emptyFiltered.style.display = visibleCount === 0 ? 'block' : 'none';
+    function matchesFilter(c) {
+        if (filter === 'chess' || filter === 'checkers') return c.kind === filter;
+        if (filter === 'ai') return c.mode === 'ai';
+        if (filter === 'human') return c.mode !== 'ai';
+        if (filter === 'coin') return c.mode === 'coin' && c.wager > 0;
+        return true;
+    }
+    function matchesSearch(c) {
+        var q = (search.value || '').trim().toLowerCase();
+        if (!q) return true;
+        return [c.white, c.black].some(function (p) {
+            return p && ((p.name || '').toLowerCase().indexOf(q) >= 0 || (p.username || '').toLowerCase().indexOf(q) >= 0);
+        });
+    }
+    function clockMs(c, role) {
+        if (!c.clock || c.clock[role] == null) return null;
+        var v = c.clock[role];
+        if (c.clock.running === role) v -= (Date.now() - receivedAt);
+        return Math.max(0, v);
+    }
+    function playerRow(c, role) {
+        var p = c[role] || { name: '—', initial: '?' };
+        var cl = '';
+        if (c.clock) {
+            var ms = clockMs(c, role);
+            var run = c.clock.running === role;
+            cl = '<span class="ck' + (run ? ' run' : '') + (ms != null && ms < 20000 && run ? ' low' : '') +
+                '" data-clock="' + role + '">' + BV.fmtClock(ms) + '</span>';
+        }
+        return '<div class="bv-pl' + (c.turn === role ? ' turn' : '') + '">' +
+            '<span class="av ' + role[0] + '">' + esc(p.initial || '?') + '</span>' +
+            '<span class="nm">' + esc(p.name) + '</span>' + cl + '</div>';
+    }
+    function cardHtml(c) {
+        var chips = '<span class="bv-chip live">Jonli</span>';
+        if (c.mode === 'ai') chips += ' <span class="bv-chip bot"><i class="bi bi-robot"></i> ' + esc(c.ai_level_label || 'Bot') + '</span>';
+        if (c.mode === 'coin' && c.wager) chips += ' <span class="bv-chip coin"><i class="bi bi-coin"></i> ' + c.wager + '</span>';
+        if (c.clock) chips += ' <span class="bv-chip"><i class="bi bi-stopwatch"></i> ' + esc(c.clock.label) + '</span>';
+        var top = c.kind === 'chess' ? '<i class="bi bi-grid-3x3-gap-fill"></i>' : '<i class="bi bi-circle-fill"></i>';
+        return '<a class="bv-card bv-live" href="' + esc(c.url) + '" data-id="' + c.id + '">' +
+            '<div class="bv-live-top"><span class="bv-live-title">' + top + ' ' + esc(c.game) + '</span><span>' + chips + '</span></div>' +
+            playerRow(c, 'black') +
+            '<div class="bv-board-slot"></div>' +
+            playerRow(c, 'white') +
+            '<div class="bv-live-foot"><span><i class="bi bi-arrow-left-right"></i> ' + c.move_count + ' yuriş</span>' +
+            '<span><i class="bi bi-eye"></i> ' + c.spectators + '</span>' +
+            '<span style="color:var(--bv-primary);font-weight:700;">Tomoşa qiliş <i class="bi bi-chevron-right"></i></span></div></a>';
+    }
+    function render() {
+        var counts = { all: 0, chess: 0, checkers: 0, ai: 0, human: 0, coin: 0 };
+        cards.forEach(function (c) {
+            counts.all++; counts[c.kind]++;
+            if (c.mode === 'ai') counts.ai++; else counts.human++;
+            if (c.mode === 'coin' && c.wager) counts.coin++;
+        });
+        Object.keys(counts).forEach(function (k) {
+            var el = document.querySelector('[data-count="' + k + '"]');
+            if (el) el.textContent = counts[k];
+        });
+        var shown = cards.filter(function (c) { return matchesFilter(c) && matchesSearch(c); });
+        grid.innerHTML = shown.map(cardHtml).join('');
+        shown.forEach(function (c) {
+            var card = grid.querySelector('[data-id="' + c.id + '"] .bv-board-slot');
+            if (!card) return;
+            var el = document.createElement('div');
+            card.appendChild(el);
+            BV.render(el, c.board, { kind: c.kind, last: c.last, mini: true });
+        });
+        empty.hidden = shown.length > 0;
+        if (!shown.length && cards.length) {
+            document.getElementById('live-empty-title').textContent = "Bu filtr böyiça öyin topilmadi";
+            document.getElementById('live-empty-sub').textContent = "Boşqa bölimni tanlang yoki qidiruvni tozalang.";
+        }
+    }
+    function tickClocks() {
+        cards.forEach(function (c) {
+            if (!c.clock || !c.clock.running) return;
+            var el = grid.querySelector('[data-id="' + c.id + '"] [data-clock="' + c.clock.running + '"]');
+            if (el) {
+                var ms = clockMs(c, c.clock.running);
+                el.textContent = BV.fmtClock(ms);
+                el.classList.toggle('low', ms < 20000);
+            }
+        });
+    }
+    function setStats(stats) {
+        Object.keys(stats || {}).forEach(function (k) {
+            var el = document.querySelector('[data-stat="' + k + '"]');
+            if (el) el.textContent = stats[k];
+        });
+    }
+    var inflight = false;
+    function refresh() {
+        if (inflight || document.hidden) return;
+        inflight = true;
+        fetch(API, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d || !d.ok) throw new Error('bad');
+                cards = d.cards || [];
+                receivedAt = Date.now();
+                setStats(d.stats);
+                render();
+                sync.innerHTML = '<i class="bi bi-check2-circle"></i> Yangilandi: ' + new Date().toLocaleTimeString().slice(0, 5);
+            })
+            .catch(function () { sync.innerHTML = '<i class="bi bi-wifi-off"></i> Aloqa yöq — qayta urinilmoqda'; })
+            .finally(function () { inflight = false; });
+    }
+
+    document.querySelectorAll('.bv-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            document.querySelectorAll('.bv-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
+            filter = tab.dataset.filter;
+            render();
+        });
     });
-  });
+    search.addEventListener('input', render);
+    render();
+    setInterval(refresh, 4000);
+    setInterval(tickClocks, 250);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 })();
 </script>
 {% endblock %}

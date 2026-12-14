@@ -25,6 +25,18 @@ class AssistantRoleSerializer(serializers.ModelSerializer):
         invalid = [p for p in value if not (isinstance(p, str) and is_valid_permission(p))]
         if invalid:
             raise serializers.ValidationError(f"Notöğri permission kodlari: {invalid}")
+        # Açiq beriladigan ruxsatlarni (masalan ai_admin.use) faqat superuser yoki
+        # asosiy admin qöşa oladi — roles_manage'li yordamçi özini kötara olmasin.
+        from accounts.permissions_registry import EXPLICIT_ONLY_PERMISSIONS
+        request = self.context.get('request')
+        actor = getattr(request, 'user', None)
+        privileged = bool(actor and (actor.is_superuser or getattr(actor, 'role', None) == 'admin'))
+        if not privileged:
+            before = set(self.instance.permissions or []) if self.instance else set()
+            added = (set(value) & EXPLICIT_ONLY_PERMISSIONS) - before
+            if added:
+                raise serializers.ValidationError(
+                    f"Bu ruxsatlarni faqat superuser/admin bera oladi: {sorted(added)}")
         return value
 
     def validate(self, data):

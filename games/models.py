@@ -472,10 +472,32 @@ class BoardMatch(models.Model):
     MODE_CHOICES = (
         ('casual', "Şunçaki öyin"),
         ('coin', "Coin bilan"),
+        ('ai', "Bot bilan"),
+    )
+    AI_LEVEL_CHOICES = (
+        ('easy', "Oson"),
+        ('medium', "Örta"),
+        ('hard', "Qiyin"),
+    )
+    END_REASON_CHOICES = (
+        ('checkmate', "Mat"),
+        ('stalemate', "Pat"),
+        ('no_pieces', "Donalar tugadi"),
+        ('no_moves', "Yuriş qolmadi"),
+        ('resign', "Taslim"),
+        ('timeout', "Vaqt tugadi"),
+        ('draw_agreed', "Kelişilgan durang"),
+        ('fifty_moves', "50 yuriş qoidasi"),
+        ('insufficient', "Mat uçun kuç yetmaydi"),
+        ('inactivity', "Harakatsizlik"),
+        ('annulled', "Bekor qilingan"),
+        ('abandoned', "Taşlab ketilgan"),
     )
 
     game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name='board_matches', verbose_name="Öyin")
-    white_player = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='matches_as_white', verbose_name="Oq öyinçi")
+    # Bot bilan öyinda (mode='ai') bot tomoni böş qoladi — öyinçi qora bilan
+    # öynasa oq öyinçi böş böladi; random matchmakingda yaratuvçi qora tanlasa ham.
+    white_player = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name='matches_as_white', verbose_name="Oq öyinçi")
     black_player = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='matches_as_black', verbose_name="Qora öyinçi")
 
     mode = models.CharField(max_length=10, choices=MODE_CHOICES, default='casual', verbose_name="Rejim")
@@ -499,6 +521,31 @@ class BoardMatch(models.Model):
     # Tomoşabinlar röyxati (user ID lar JSON array sifatida)
     spectator_ids = models.JSONField(default=list, blank=True, verbose_name="Tomoşabinlar ID lari")
 
+    # ===== Bot bilan öyin =====
+    ai_level = models.CharField(max_length=10, choices=AI_LEVEL_CHOICES, blank=True, default='', verbose_name="Bot darajasi")
+
+    # ===== Rang tanlaş / döstga taklif =====
+    # Yaratuvçi rangni "tasodifiy" tanlagan — raqib xohlagan rangini olişi mumkin.
+    color_flexible = models.BooleanField(default=False, verbose_name="Rang erkin")
+    invited_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='board_invites', verbose_name="Taklif qilingan öyinçi")
+
+    # ===== Vaqt nazorati (server hisoblaydi) =====
+    time_base = models.PositiveIntegerField(default=0, verbose_name="Vaqt (soniya, 0 — vaqtsiz)")
+    time_increment = models.PositiveIntegerField(default=0, verbose_name="Har yurişga qöşimça (soniya)")
+    white_ms = models.IntegerField(null=True, blank=True, verbose_name="Oqning qolgan vaqti (ms)")
+    black_ms = models.IntegerField(null=True, blank=True, verbose_name="Qoraning qolgan vaqti (ms)")
+    turn_started_at = models.DateTimeField(null=True, blank=True, verbose_name="Joriy navbat boşlangan vaqt")
+
+    # ===== Durang taklifi =====
+    draw_offer_by = models.CharField(max_length=5, blank=True, default='', verbose_name="Durang taklif qilgan tomon")
+    draw_offer_move = models.IntegerField(default=-1, verbose_name="Durang taklif qilingan yuriş")
+
+    end_reason = models.CharField(max_length=20, choices=END_REASON_CHOICES, blank=True, default='', verbose_name="Tugaş sababi")
+
+    # ===== Töliq yurişlar tarixi (qayta köriş va PGN uçun) va tayyor iboralar çati =====
+    moves = models.JSONField(default=list, blank=True, verbose_name="Yurişlar")
+    chat = models.JSONField(default=list, blank=True, verbose_name="Çat (tayyor iboralar)")
+
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     started_at = models.DateTimeField(null=True, blank=True, verbose_name="Boşlangan vaqt")
     last_activity_at = models.DateTimeField(auto_now=True, db_index=True, verbose_name="Oxirgi faollik")
@@ -515,9 +562,65 @@ class BoardMatch(models.Model):
         ]
 
     def __str__(self):
-        bp = self.black_player.username if self.black_player else '—'
+        wp = self.white_player.username if self.white_player_id else ('🤖' if self.mode == 'ai' else '—')
+        bp = self.black_player.username if self.black_player_id else ('🤖' if self.mode == 'ai' else '—')
         wager = f" [💰 {self.wager_coins}]" if self.mode == 'coin' else ''
-        return f"{self.game.slug}: {self.white_player.username} vs {bp} ({self.status}){wager}"
+        return f"{self.game.slug}: {wp} vs {bp} ({self.status}){wager}"
+
+    # ===== Bot / rang yordamçilari =====
+    @property
+    def is_ai(self):
+        return self.mode == 'ai'
+
+    @property
+    def ai_role(self):
+        """Bot öynayotgan rang (faqat mode='ai')."""
+        if self.mode != 'ai':
+            return None
+        return 'black' if self.white_player_id else 'white'
+
+    @property
+    def human_player(self):
+        """Bot öyinida yagona odam öyinçi; boşqa matchlarda — yaratuvçi."""
+        return self.white_player if self.white_player_id else self.black_player
+
+    @property
+    def creator(self):
+        """Kutayotgan matchni oçgan öyinçi (qaysi rangda bölmasin)."""
+        return self.white_player if self.white_player_id else self.black_player
+
+    def player_for(self, role):
+        return self.white_player if role == 'white' else self.black_player
+
+    @property
+    def open_role(self):
+        """Böş turgan rang (kutayotgan matchda raqib şu rangga qöşiladi)."""
+        if not self.white_player_id:
+            return 'white'
+        if not self.black_player_id:
+            return 'black'
+        return None
+
+    @property
+    def ai_level_label(self):
+        return dict(self.AI_LEVEL_CHOICES).get(self.ai_level, '')
+
+    @property
+    def time_control_label(self):
+        if not self.time_base:
+            return ''
+        mins = self.time_base / 60
+        mins = int(mins) if mins == int(mins) else round(mins, 1)
+        return f"{mins}+{self.time_increment}"
+
+    def side_name(self, role):
+        """Öyinçi nomi (bot bölsa — 'Bot (Örta)')."""
+        p = self.player_for(role)
+        if p is not None:
+            return p.full_name or p.username
+        if self.mode == 'ai':
+            return f"Bot ({self.ai_level_label})" if self.ai_level_label else "Bot"
+        return '—'
 
     @property
     def is_full(self):

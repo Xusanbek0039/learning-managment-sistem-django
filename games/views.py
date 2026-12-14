@@ -14,6 +14,7 @@ from django.db.models import Avg, Max, Count, Q, Subquery, OuterRef
 from django.core.paginator import Paginator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from django.urls import reverse
 
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib import colors
@@ -292,6 +293,10 @@ def game_launch(request, slug):
     )
     if competition_id:
         launch_url += f"&competition_id={competition_id}"
+    # Döst taklifi: /games/<slug>/launch/?room=KOD — öyin oçilişi bilan xonaga qöşiliş taklif qilinadi
+    room_code = (request.GET.get('room') or '').strip().upper()
+    if room_code and room_code.isalnum() and len(room_code) <= 8:
+        launch_url += f"&room={room_code}"
 
     embed_mode = (cfg.get('embed_mode') or 'iframe').lower()
     if embed_mode == 'redirect':
@@ -2682,72 +2687,126 @@ def _is_spectatable_board_match(match):
     )
 
 
+def _board_kind(match):
+    from .board_live import board_kind
+    return board_kind(match)
+
+
 def _finish_stale_live_matches(matches):
-    """Polling töxtab qolsa ham eski active matchlar live sahifada osilib qolmasin."""
-    from datetime import timedelta
-
-    cutoff = timezone.now() - timedelta(minutes=LIVE_BOARD_INACTIVITY_MINUTES)
-    stale_matches = [
-        match for match in matches
-        if match.status == 'active' and match.last_activity_at < cutoff
-    ]
-
-    if not stale_matches:
-        return
-
-    for match in stale_matches:
-        match.status = 'ended'
-        match.winner = 'draw'
-        match.ended_at = timezone.now()
-        match.save(update_fields=['status', 'winner', 'ended_at'])
-        external_api._save_mp_attempts(match)
+    """Polling töxtab qolsa ham eski active matchlar live sahifada osilib qolmasin
+    (vaqti tugagan soatli öyinlar ham şu yerda yakunlanadi)."""
+    for match in matches:
+        if match.status == 'active':
+            external_api.expire_stale_match(match)
 
 
-@login_required
-def live_games(request):
-    """Hozir öynalayotgan barça taxta öyinlarini (şaxmat + şaşka) körsatadi.
+def _side_json(match, role):
+    player = match.player_for(role)
+    if player is not None:
+        name = player.get_full_name() or player.username
+        return {'id': player.pk, 'username': player.username, 'name': name,
+                'initial': (name[:1] or '?').upper(), 'bot': False}
+    if match.mode == 'ai':
+        return {'id': None, 'username': '', 'name': match.side_name(role), 'initial': '🤖', 'bot': True}
+    return None
 
-    Körsatişdan oldin "zombie" matchlarni (texnik holati "active",
-    lekin haqiqatda harakatsiz qolib ketgan — masalan ikki öyinçi ham
-    sahifani yopib ketgan) avtomatik yakunlaymiz. Aks holda ular tugagan
-    bölişiga qaramay jonli öyinlar röyxatida körinişda davom etardi.
-    """
+
+def _live_card_json(match):
+    from .board_live import clock_payload
+    moves = match.moves or []
+    return {
+        'id': match.id,
+        'kind': _board_kind(match),
+        'game': match.game.title,
+        'mode': match.mode,
+        'ai_level': match.ai_level or None,
+        'ai_level_label': match.ai_level_label or None,
+        'wager': match.wager_coins if match.mode == 'coin' else 0,
+        'white': _side_json(match, 'white'),
+        'black': _side_json(match, 'black'),
+        'turn': match.current_turn,
+        'move_count': match.move_count,
+        'board': match.board_state,
+        'last': moves[-1] if moves else None,
+        'clock': clock_payload(match),
+        'spectators': match.spectator_count,
+        'started_at': (match.started_at or match.created_at).isoformat(),
+        'url': reverse('games:spectate_match', args=[match.id]),
+    }
+
+
+def _live_matches_qs():
     from .models import BoardMatch
-    matches = list(
+    return (
         BoardMatch.objects
-        .filter(
-            status='active',
-            game__game_type='external',
-            game__is_active=True,
-            black_player__isnull=False,
-            ended_at__isnull=True,
-        )
+        .filter(status='active', game__game_type='external', game__is_active=True, ended_at__isnull=True)
+        .filter(Q(mode='ai') | Q(white_player__isnull=False, black_player__isnull=False))
         .select_related('white_player', 'black_player', 'game')
         .order_by('-last_activity_at')
     )
 
-    matches = [match for match in matches if _is_spectatable_board_match(match)]
+
+def _collect_live_matches():
+    matches = [m for m in _live_matches_qs()[:120] if _is_spectatable_board_match(m)]
     _finish_stale_live_matches(matches)
-    active_matches = [match for match in matches if match.status == 'active']
+    return [m for m in matches if m.status == 'active']
 
-    chess_count = sum(1 for m in active_matches if 'shaxmat' in m.game.slug)
-    checkers_count = len(active_matches) - chess_count
 
+@login_required
+def live_games(request):
+    """Hozir öynalayotgan barça taxta öyinlari (şaxmat + şaşka; odam–odam va bot bilan).
+
+    Körsatişdan oldin "zombie" matchlarni (texnik holati "active",
+    lekin haqiqatda harakatsiz qolib ketgan) va vaqti tugagan soatli
+    öyinlarni avtomatik yakunlaymiz. Sahifa keyin live_games_api orqali
+    qayta yuklanmasdan yangilanib turadi.
+    """
+    from .models import BoardMatch
+    active_matches = _collect_live_matches()
+    from .board_live import TERMINATION_TEXT
+    recent = []
+    for m in BoardMatch.objects.filter(
+            status='ended', game__game_type='external', ended_at__isnull=False,
+    ).exclude(moves=[]).select_related('white_player', 'black_player', 'game').order_by('-ended_at')[:30]:
+        if not _is_spectatable_board_match(m):
+            continue
+        recent.append({
+            'id': m.id, 'kind': _board_kind(m), 'white': m.side_name('white'), 'black': m.side_name('black'),
+            'result': {'white': '1–0', 'black': '0–1', 'draw': '½–½'}.get(m.winner, '*'),
+            'reason': TERMINATION_TEXT.get(m.end_reason, ''), 'moves': len(m.moves or []),
+            'ended_at': m.ended_at, 'is_ai': m.mode == 'ai',
+        })
+        if len(recent) >= 8:
+            break
+    cards = [_live_card_json(m) for m in active_matches]
     return render(request, 'games/student/live_games.html', {
-        'matches': active_matches,
-        'coin_matches_count': sum(
-            1 for match in active_matches
-            if match.mode == 'coin' and match.wager_coins
-        ),
-        'chess_count': chess_count,
-        'checkers_count': checkers_count,
+        'cards': cards,
+        'recent': recent,
+        'stats': _live_stats(cards),
     })
+
+
+def _live_stats(cards):
+    return {
+        'total': len(cards),
+        'chess': sum(1 for c in cards if c['kind'] == 'chess'),
+        'checkers': sum(1 for c in cards if c['kind'] == 'checkers'),
+        'ai': sum(1 for c in cards if c['mode'] == 'ai'),
+        'coin': sum(1 for c in cards if c['mode'] == 'coin' and c['wager']),
+        'spectators': sum(c['spectators'] for c in cards),
+    }
+
+
+@login_required
+def live_games_api(request):
+    """Jonli öyinlar röyxati (JSON) — sahifa har bir neça soniyada şuni söraydi."""
+    cards = [_live_card_json(m) for m in _collect_live_matches()]
+    return JsonResponse({'ok': True, 'cards': cards, 'stats': _live_stats(cards)})
 
 
 @login_required
 def spectate_match(request, match_id):
-    """Bitta öyinni tomoşa qiliş sahifasi (read-only, polling)."""
-    import json as _json
+    """Bitta öyinni tomoşa qiliş sahifasi (read-only, polling). Tugagan öyin — qayta köriş sahifasiga."""
     from .models import BoardMatch
     match = get_object_or_404(BoardMatch.objects.select_related('white_player', 'black_player', 'game'), pk=match_id)
     if not _is_spectatable_board_match(match):
@@ -2756,30 +2815,73 @@ def spectate_match(request, match_id):
 
     _finish_stale_live_matches([match])
     if match.status != 'active':
+        if match.status == 'ended' and match.moves:
+            return redirect('games:board_replay', match_id=match.id)
         messages.info(request, "Bu öyin tugagan, live röyxatdan olib taşlandi.")
         return redirect('games:live_games')
 
     # Tomoşabinni qöşiş
-    is_player = request.user == match.white_player or request.user == match.black_player
+    is_player = match.player_role(request.user) is not None
     if not is_player:
         match.add_spectator(request.user.id)
 
-    # Tomoşabinlar röyxati
-    from accounts.models import CustomUser
-    spectator_users = CustomUser.objects.filter(id__in=match.spectator_ids).only('id', 'first_name', 'last_name', 'username')[:20]
-
     return render(request, 'games/student/spectate.html', {
         'match': match,
+        'kind': _board_kind(match),
         'is_player': is_player,
-        'spectators': spectator_users,
+        'state': _spectate_payload(match, 0),
     })
+
+
+def _spectate_payload(match, moves_from=0):
+    from accounts.models import CustomUser
+    from .board_live import chat_payload, clock_payload, moves_slice
+    spectators = []
+    if match.spectator_ids:
+        for u in CustomUser.objects.filter(id__in=match.spectator_ids[-40:]).only(
+                'id', 'first_name', 'last_name', 'username')[:20]:
+            spectators.append({'id': u.id, 'name': u.get_full_name() or u.username})
+    try:
+        moves_from = max(0, int(moves_from or 0))
+    except (TypeError, ValueError):
+        moves_from = 0
+    return {
+        'ok': True,
+        'id': match.id,
+        'kind': _board_kind(match),
+        'status': match.status,
+        'current_turn': match.current_turn,
+        'winner': match.winner,
+        'end_reason': match.end_reason or None,
+        'move_count': match.move_count,
+        'board': match.board_state,
+        'last_move': match.last_move or None,
+        'game_slug': match.game.slug,
+        'white': _side_json(match, 'white'),
+        'black': _side_json(match, 'black'),
+        # Eski mijozlar uçun (white_player/black_player)
+        'white_player': _side_json(match, 'white'),
+        'black_player': _side_json(match, 'black'),
+        'mode': match.mode,
+        'ai_level': match.ai_level or None,
+        'ai_level_label': match.ai_level_label or None,
+        'wager_coins': match.wager_coins,
+        'clock': clock_payload(match),
+        'draw_offer_by': match.draw_offer_by or None,
+        'chat': chat_payload(match),
+        'moves_from': moves_from,
+        'moves': moves_slice(match, moves_from),
+        'moves_total': len(match.moves or []),
+        'spectator_count': match.spectator_count,
+        'spectators': spectators,
+        'replay_url': reverse('games:board_replay', args=[match.id]),
+    }
 
 
 @login_required
 def spectate_state(request, match_id):
-    """AJAX polling endpoint — match holati (board_state, turn, status)."""
+    """AJAX polling endpoint — match holati (taxta, soat, yangi yurişlar, çat)."""
     from .models import BoardMatch
-    from accounts.models import CustomUser
     try:
         match = BoardMatch.objects.select_related('white_player', 'black_player', 'game').get(pk=match_id)
     except BoardMatch.DoesNotExist:
@@ -2789,34 +2891,115 @@ def spectate_state(request, match_id):
         return JsonResponse({'ok': False, 'error': "Bu öyinni live tomoşa qiliş qöllab-quvvatlanmaydi"}, status=400)
 
     _finish_stale_live_matches([match])
+    return JsonResponse(_spectate_payload(match, request.GET.get('moves_from')))
 
-    # Tomoşabinlar röyxati
-    spectators = []
-    if match.spectator_ids:
-        spectator_users = CustomUser.objects.filter(id__in=match.spectator_ids).only('id', 'first_name', 'last_name', 'username')[:20]
-        spectators = [{'id': u.id, 'name': u.get_full_name() or u.username} for u in spectator_users]
 
-    return JsonResponse({
-        'ok': True,
-        'status': match.status,
-        'current_turn': match.current_turn,
-        'winner': match.winner,
-        'move_count': match.move_count,
-        'board': match.board_state,
-        'last_move': match.last_move or None,
-        'game_slug': match.game.slug,
-        'white_player': {
-            'id': match.white_player_id,
-            'username': match.white_player.username,
-            'name': match.white_player.get_full_name() or match.white_player.username,
-        } if match.white_player_id else None,
-        'black_player': {
-            'id': match.black_player_id,
-            'username': match.black_player.username,
-            'name': match.black_player.get_full_name() or match.black_player.username,
-        } if match.black_player_id else None,
-        'mode': match.mode,
-        'wager_coins': match.wager_coins,
-        'spectator_count': match.spectator_count,
-        'spectators': spectators,
+# ============== TAXTA ÖYINLARI TARIXI / QAYTA KÖRIŞ / PGN ==============
+
+def _can_view_board_match(user, match):
+    """Tugagan partiyani (tarix) köriş: jonli tomoşa kabi — tizimga kirgan har kim.
+    Kutayotgan/taşlab ketilgan xonalar faqat iştirokçilarga."""
+    if match.status == 'ended' or match.status == 'active':
+        return True
+    return match.player_role(user) is not None or getattr(user, 'is_admin', False) or user.is_superuser
+
+
+@login_required
+def board_history(request):
+    """Foydalanuvçining şaxmat/şaşka partiyalari (odam bilan ham, bot bilan ham)."""
+    from .models import BoardMatch
+    user = request.user
+    qs = (
+        BoardMatch.objects.filter(status='ended', game__game_type='external')
+        .filter(Q(white_player=user) | Q(black_player=user))
+        .select_related('white_player', 'black_player', 'game')
+        .order_by('-ended_at', '-created_at')
+    )
+    kind = request.GET.get('kind') or ''
+    if kind == 'chess':
+        qs = qs.filter(Q(game__slug__icontains='shaxmat') | Q(game__config__engine='chess'))
+    elif kind == 'checkers':
+        qs = qs.filter(Q(game__slug__icontains='shashka') | Q(game__config__engine='checkers'))
+    opp = request.GET.get('opp') or ''
+    if opp == 'ai':
+        qs = qs.filter(mode='ai')
+    elif opp == 'human':
+        qs = qs.exclude(mode='ai')
+
+    page = Paginator(qs, 20).get_page(request.GET.get('page'))
+    rows = []
+    wins = losses = draws = 0
+    for m in page.object_list:
+        role = m.player_role(user)
+        other = 'black' if role == 'white' else 'white'
+        if m.winner == role:
+            outcome = 'win'
+        elif m.winner == 'draw':
+            outcome = 'draw'
+        elif m.winner in ('white', 'black'):
+            outcome = 'lose'
+        else:
+            outcome = 'none'
+        rows.append({'m': m, 'role': role, 'opponent': m.side_name(other), 'outcome': outcome,
+                     'kind': _board_kind(m)})
+
+    totals = qs.aggregate(
+        total=Count('id'),
+        w=Count('id', filter=(Q(white_player=user, winner='white') | Q(black_player=user, winner='black'))),
+        d=Count('id', filter=Q(winner='draw')),
+    )
+    wins, draws = totals['w'], totals['d']
+    losses = max(0, totals['total'] - wins - draws)
+    return render(request, 'games/student/board_history.html', {
+        'page': page, 'rows': rows, 'kind': kind, 'opp': opp,
+        'totals': {'total': totals['total'], 'wins': wins, 'draws': draws, 'losses': losses},
     })
+
+
+@login_required
+def board_replay(request, match_id):
+    """Partiyani boşidan oxirigaça qayta köriş (yurişma-yuriş)."""
+    from .models import BoardMatch
+    from .board_live import TERMINATION_TEXT, export_text
+    match = get_object_or_404(BoardMatch.objects.select_related('white_player', 'black_player', 'game'), pk=match_id)
+    if not _is_spectatable_board_match(match) or not _can_view_board_match(request.user, match):
+        raise Http404
+    if match.status == 'active':
+        return redirect('games:spectate_match', match_id=match.id)
+    kind = _board_kind(match)
+    _name, text, _mime = export_text(match)
+    return render(request, 'games/student/board_replay.html', {
+        'match': match,
+        'kind': kind,
+        'role': match.player_role(request.user),
+        'data': {
+            'id': match.id,
+            'kind': kind,
+            'moves': match.moves or [],
+            'white': _side_json(match, 'white'),
+            'black': _side_json(match, 'black'),
+            'winner': match.winner,
+            'end_reason': match.end_reason or None,
+            'end_reason_text': TERMINATION_TEXT.get(match.end_reason, ''),
+            'time_control': match.time_control_label or None,
+            'mode': match.mode,
+            'wager': match.wager_coins if match.mode == 'coin' else 0,
+            'my_role': match.player_role(request.user),
+            'export_text': text,
+        },
+    })
+
+
+@login_required
+def board_pgn(request, match_id):
+    """PGN (şaxmat) yoki PDN (şaşka) faylini yuklab oliş."""
+    from .models import BoardMatch
+    from .board_live import export_text
+    match = get_object_or_404(BoardMatch.objects.select_related('white_player', 'black_player', 'game'), pk=match_id)
+    if not _is_spectatable_board_match(match) or not _can_view_board_match(request.user, match):
+        raise Http404
+    name, text, mime = export_text(match)
+    response = HttpResponse(text, content_type=f'{mime}; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="{name}"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response

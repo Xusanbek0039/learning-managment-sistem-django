@@ -462,6 +462,12 @@
                 <div class="nav-icon-wrap"><i class="bi bi-speedometer2"></i></div>
                 <span>Dashboard</span>
             </a>
+            {% if ai_admin_allowed %}
+            <a href="{% url 'ai_boshqaruv:index' %}" class="nav-link {% if request.resolver_match.namespace == 'ai_boshqaruv' %}active{% endif %}" data-title="AI Boşqariş">
+                <div class="nav-icon-wrap"><i class="bi bi-robot"></i></div>
+                <span>AI Boşqariş</span>
+            </a>
+            {% endif %}
 
 
 

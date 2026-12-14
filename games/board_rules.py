@@ -344,21 +344,30 @@ def chess_status(b, to_move, quiet, ep=None):
 # Multiplayer: mijoz yuborgan taxtani tekşiriş
 # ============================================================
 
-def validate_transition(kind, old_board, new_board, color, quiet=0):
+def validate_transition(kind, old_board, new_board, color, quiet=0, ep=None):
     """Mijoz yuborgan `new_board` `color` ning qonuniy yurişi natijasimi?
 
-    Qaytaradi: {'board': kanonik taxta, 'quiet': yangi hisoblagiç, 'status': öyin holati} yoki None.
-    Multiplayer'da en passant işlatilmaydi — mijozlar ham uni MP'da qöllamaydi.
+    Qaytaradi: {'board': kanonik taxta, 'quiet': yangi hisoblagiç, 'status': öyin holati,
+    'reason': tugaş sababi, 'record': yuriş yozuvi (tarix/PGN uçun), 'ep': keyingi en passant katagi}
+    yoki None.
+    Multiplayer'da en passant işlatilmaydi (ep=None) — mijozlar ham uni MP'da qöllamaydi;
+    bot öyinida esa server ep katagini özi saqlab boradi.
     """
     if kind == 'chess':
         target = normalize_chess(new_board)
         if target is None or normalize_chess(old_board) is None:
             return None
-        for m in chess_moves(old_board, color):
+        ep = tuple(ep) if ep else None
+        legal = chess_moves(old_board, color, ep)
+        for m in legal:
             if normalize_chess(m['board']) == target:
                 q = 0 if (m.get('capture') or m['piece'] == 'p') else quiet + 1
                 board = canonical_chess(m['board'])
-                return {'board': board, 'quiet': q, 'status': chess_status(board, opponent(color), q)}
+                next_ep = _chess_ep_after(m)
+                status, reason = chess_status_reason(board, opponent(color), q, next_ep)
+                return {'board': board, 'quiet': q, 'status': status, 'reason': reason,
+                        'ep': list(next_ep) if next_ep else None,
+                        'record': chess_move_record(old_board, m, color, legal, board, status, reason)}
         return None
     target = normalize_checkers(new_board)
     if target is None or normalize_checkers(old_board) is None:
@@ -368,8 +377,132 @@ def validate_transition(kind, old_board, new_board, color, quiet=0):
         if normalize_checkers(nb) == target:
             q = 0 if m['caps'] else quiet + 1
             board = canonical_checkers(nb)
-            return {'board': board, 'quiet': q, 'status': checkers_status(board, opponent(color), q)}
+            status = checkers_status(board, opponent(color), q)
+            reason = ''
+            if status == 'draw':
+                reason = 'fifty_moves'
+            elif status:
+                colors = {c['color'] for row in board for c in row if c}
+                reason = 'no_pieces' if opponent(color) not in colors else 'no_moves'
+            return {'board': board, 'quiet': q, 'status': status, 'reason': reason, 'ep': None,
+                    'record': checkers_move_record(m, color)}
     return None
+
+
+# ============================================================
+# Yuriş yozuvi (tarix, qayta köriş, PGN)
+# ============================================================
+
+FILES = 'abcdefgh'
+
+
+def square_name(r, c):
+    return f'{FILES[c]}{8 - r}'
+
+
+def insufficient_material(b):
+    """Ikkala tomonda ham mat qöyiş uçun kuç yetmaydimi (K, K+N, K+B — FIDE soddalaştirilgan)?"""
+    minors = []
+    for row in b:
+        for p in row:
+            if not p or p['type'] == 'k':
+                continue
+            if p['type'] in ('p', 'r', 'q'):
+                return False
+            minors.append(p)
+    return len(minors) <= 1
+
+
+def has_mating_material(b, color):
+    """`color` tomonda mat qöyiş uçun nazariy kuç bormi (vaqt tugaganda durang/ğalaba uçun)?"""
+    pieces = [p['type'] for row in b for p in row if p and p['color'] == color and p['type'] != 'k']
+    if not pieces:
+        return False
+    if any(t in ('p', 'r', 'q') for t in pieces):
+        return True
+    return len(pieces) >= 2
+
+
+def chess_status_reason(b, to_move, quiet, ep=None):
+    """chess_status + sabab: ('white'|'black'|'draw'|None, reason)."""
+    if not chess_moves(b, to_move, ep):
+        if in_check(b, to_move):
+            return opponent(to_move), 'checkmate'
+        return 'draw', 'stalemate'
+    if quiet >= CHESS_DRAW_QUIET:
+        return 'draw', 'fifty_moves'
+    if insufficient_material(b):
+        return 'draw', 'insufficient'
+    return None, ''
+
+
+def chess_san(old_board, m, legal, new_board, status, reason):
+    """Standart algebraik yozuv (SAN): e4, Nf3, exd5, O-O, e8=Q+, Qh7#."""
+    color = old_board[m['from'][0]][m['from'][1]]['color']
+    if m.get('castle'):
+        san = 'O-O' if m['castle'] == 'k' else 'O-O-O'
+    else:
+        piece = m['piece']
+        to = square_name(*m['to'])
+        if piece == 'p':
+            san = (FILES[m['from'][1]] + 'x' + to) if m.get('capture') else to
+            if m.get('promotion'):
+                san += '=' + (m.get('promo_to') or 'q').upper()
+        else:
+            others = [o for o in legal if o['piece'] == piece and o['to'] == m['to'] and o['from'] != m['from']]
+            dis = ''
+            if others:
+                same_file = any(o['from'][1] == m['from'][1] for o in others)
+                same_rank = any(o['from'][0] == m['from'][0] for o in others)
+                if not same_file:
+                    dis = FILES[m['from'][1]]
+                elif not same_rank:
+                    dis = str(8 - m['from'][0])
+                else:
+                    dis = square_name(*m['from'])
+            san = piece.upper() + dis + ('x' if m.get('capture') else '') + to
+    if reason == 'checkmate':
+        san += '#'
+    elif in_check(new_board, opponent(color)):
+        san += '+'
+    return san
+
+
+def chess_move_record(old_board, m, color, legal, new_board, status=None, reason=''):
+    rec = {
+        'c': color[0],
+        'f': list(m['from']),
+        't': list(m['to']),
+        'san': chess_san(old_board, m, legal, new_board, status, reason),
+    }
+    if m.get('promotion'):
+        rec['pr'] = m.get('promo_to') or 'q'
+    if m.get('castle'):
+        rec['cs'] = m['castle']
+    if m.get('en_passant'):
+        rec['ep'] = 1
+    if m.get('capture'):
+        rec['x'] = 1
+    return rec
+
+
+def _ck_square(r, c):
+    """Şaşka katagi: 1..32 (PDN raqamlaşi, oqlar pastda)."""
+    return (r * 8 + c) // 2 + 1
+
+
+def checkers_move_record(m, color):
+    sep = 'x' if m['caps'] else '-'
+    path = [m['from']] + list(m['path'])
+    return {
+        'c': color[0],
+        'f': list(m['from']),
+        'p': [list(sq) for sq in m['path']],
+        'xs': [list(sq) for sq in m['caps']],
+        'k': 1 if m.get('promo') else 0,
+        'san': sep.join(square_name(*sq) for sq in path),
+        'pdn': sep.join(str(_ck_square(*sq)) for sq in path),
+    }
 
 
 # ============================================================
@@ -400,7 +533,7 @@ def replay_chess(history, start_board):
         quiet = 0 if (match.get('capture') or match['piece'] == 'p') else quiet + 1
         ep = ((frm[0] + to[0]) // 2, to[1]) if match.get('double') else None
         color = opponent(color)
-        status = chess_status(b, color, quiet, ep)
+        status, _reason = chess_status_reason(b, color, quiet, ep)
         if status:
             return (status, len(history)) if i == len(history) - 1 else None  # tugagandan keyin yuriş — yöq
     return None, len(history)
@@ -453,18 +586,25 @@ def _chess_ep_after(m):
 
 def _white_mates_in_one(b, ep):
     """Oq (yurişi navbatda) bitta yuriş bilan mat qöya oladimi?"""
-    for m in chess_moves(b, WHITE, ep):
+    return _mates_in_one(b, ep, WHITE)
+
+
+def _mates_in_one(b, ep, attacker):
+    """`attacker` (yurişi navbatda) bitta yuriş bilan mat qöya oladimi?"""
+    defender = opponent(attacker)
+    for m in chess_moves(b, attacker, ep):
         nb = m['board']
-        if in_check(nb, BLACK) and not chess_moves(nb, BLACK, _chess_ep_after(m)):
+        if in_check(nb, defender) and not chess_moves(nb, defender, _chess_ep_after(m)):
             return True
     return False
 
 
-def chess_black_blunder_ply(history, start_board):
-    """Qora qoça olardi-yu, lekin "1 yurişda mat"ga yöl qöygan birinçi yarim-yuriş
-    indeksini qaytaradi; bunday yuriş bölmasa None. history replay_chess orqali
-    allaqaçon qonuniy deb tasdiqlangan bölişi kerak."""
+def chess_ai_blunder_ply(history, start_board, ai_color=BLACK):
+    """Bot (ai_color) qoça olardi-yu, lekin "1 yurişda mat"ga yöl qöygan birinçi
+    yarim-yuriş indeksini qaytaradi; bunday yuriş bölmasa None. history replay_chess
+    orqali allaqaçon qonuniy deb tasdiqlangan bölişi kerak."""
     b, color, ep = start_board, WHITE, None
+    human = opponent(ai_color)
     for i, step in enumerate(history):
         frm, to = (step[0], step[1]), (step[2], step[3])
         promo = step[4] if len(step) > 4 and step[4] in ('q', 'r', 'b', 'n') else 'q'
@@ -473,9 +613,30 @@ def chess_black_blunder_ply(history, start_board):
                       and (not m.get('promotion') or m['promo_to'] == promo)), None)
         if match is None:
             return i
-        if color == BLACK and _white_mates_in_one(match['board'], _chess_ep_after(match)):
-            if any(not _white_mates_in_one(alt['board'], _chess_ep_after(alt))
+        if color == ai_color and _mates_in_one(match['board'], _chess_ep_after(match), human):
+            if any(not _mates_in_one(alt['board'], _chess_ep_after(alt), human)
                    for alt in legal if alt is not match):
                 return i
         b, ep, color = match['board'], _chess_ep_after(match), opponent(color)
     return None
+
+
+def chess_black_blunder_ply(history, start_board):
+    """Orqaga moslik: bot qora bilan öynagan holat."""
+    return chess_ai_blunder_ply(history, start_board, BLACK)
+
+
+def chess_material_balance(history, start_board):
+    """Partiya oxiridagi material farqi (oq nuqtai nazaridan, piyoda=100). Notöğri tarix — None."""
+    b, color, ep = start_board, WHITE, None
+    for step in history:
+        frm, to = (step[0], step[1]), (step[2], step[3])
+        promo = step[4] if len(step) > 4 and step[4] in ('q', 'r', 'b', 'n') else 'q'
+        match = next((m for m in chess_moves(b, color, ep) if m['from'] == frm and m['to'] == to
+                      and (not m.get('promotion') or m['promo_to'] == promo)), None)
+        if match is None:
+            return None
+        b, ep, color = match['board'], _chess_ep_after(match), opponent(color)
+    values = {'p': 100, 'n': 300, 'b': 300, 'r': 500, 'q': 900, 'k': 0}
+    return sum((values[p['type']] if p['color'] == WHITE else -values[p['type']])
+               for row in b for p in row if p)

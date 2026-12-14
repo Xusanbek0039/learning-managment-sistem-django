@@ -164,9 +164,13 @@ def yordamchi_profile(request):
     permission_count = 0
     if assistant_role:
         if assistant_role.code == 'super_admin':
+            from accounts.permissions_registry import EXPLICIT_ONLY_PERMISSIONS
             user_perms = set()
             for group in PERMISSIONS.values():
                 user_perms.update(group['perms'].keys())
+            # Açiq ruxsatlar "hammasi" qoidasiga kirmaydi — faqat rolda yozilgan bölsa.
+            stored = set(assistant_role.permissions or []) if isinstance(assistant_role.permissions, list) else set()
+            user_perms -= (EXPLICIT_ONLY_PERMISSIONS - stored)
         else:
             user_perms = set(assistant_role.get_permissions())
         permission_count = len(user_perms)

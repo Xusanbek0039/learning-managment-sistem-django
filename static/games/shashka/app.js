@@ -22,7 +22,10 @@ const URLS = {
     mpPing:  `${API_BASE}/mp/ping/`,
     mpMove:  `${API_BASE}/mp/move/`,
     mpResign:`${API_BASE}/mp/resign/`,
+    aiStart: `${API_BASE}/ai/start/`,
+    aiMove:  `${API_BASE}/ai/move/`,
 };
+const LMS_HOST = API_BASE.replace(/\/api\/v1\/games\/external\/?$/, '');
 
 let LMS_USER = null;
 let SERVICE_FEE_PCT = 15;   // coin tikilganda ğoliblikdan uşlanadigan xizmat haqi (%)
@@ -283,6 +286,7 @@ async function authenticate() {
         }
         LMS_USER = data.user;
         if (data.game && data.game.service_fee_percent != null) SERVICE_FEE_PCT = data.game.service_fee_percent;
+        applyRewardTags(data.game && data.game.ai_coin_rewards);
         // Coin tikiliş faqat şaxmatda yoqilgan — boşqa öyinlarda coin tugmasini yaşiramiz
         if (data.game && data.game.coin_enabled === false) {
             const coinBtn = $('btn-find-coin');
@@ -324,14 +328,16 @@ function renderUserHeader() {
 
 // ============== MENU ==============
 document.querySelectorAll('.diff-btn').forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = async () => {
+        const color = await askColor(true);
+        if (!color) return;
         MODE = 'ai';
         DIFFICULTY = btn.dataset.diff;
         OPPONENT = {
             name: 'AI',
             meta: { easy:"Oson",  medium:"Örta", hard:"Qiyin" }[DIFFICULTY],
         };
-        PLAYER_COLOR = 'white';
+        PLAYER_COLOR = color === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : color;
         startGame();
     };
 });
@@ -359,11 +365,15 @@ function showConfirm({ title = "Tasdiqlaş", text = "Davom etişni xohlaysizmi?"
     });
 }
 
-$('btn-find-casual').onclick = () => findMultiplayerMatch('casual', 0);
+$('btn-find-casual').onclick = async () => {
+    const color = await askColor(false);
+    if (color) findMultiplayerMatch('casual', 0, color);
+};
 $('btn-find-coin').onclick   = async () => {
     const w = await askWager();
     if (w == null) return;
-    findMultiplayerMatch('coin', w);
+    const color = await askColor(false);
+    if (color) findMultiplayerMatch('coin', w, color);
 };
 
 // ============== WAGER MODAL ==============
@@ -548,6 +558,9 @@ function startGame(initialState = null) {
     if (pollInterval) clearInterval(pollInterval);
     if (MODE === 'mp') {
         startPolling();
+    } else {
+        ckAiStart();
+        if (PLAYER_COLOR !== 'white') setTimeout(aiMove, 600);   // oq (bot) boşlaydi
     }
 }
 
@@ -961,6 +974,7 @@ function doMove(fromR, fromC, move, isRemote = false) {
     possibleMoves = [];
     currentTurn = (currentTurn === 'white') ? 'black' : 'white';
     recordPosition();
+    if (MODE === 'ai') ckAiMove();
 
     renderBoard();
     updateTurnUI();
@@ -1545,6 +1559,7 @@ function showResult(result, score, elapsed) {
     $('result-emoji').innerHTML = `<i class="bi ${icons[result]}"></i>`;
     $('result-title').textContent = titles[result];
     $('result-subtitle').textContent = subs[result];
+    ckResultLinks();
     $('result-score').textContent = score;
     $('result-time').textContent = Math.floor(elapsed) + 's';
     $('result-moves').textContent = moveHistory.length;
@@ -1600,6 +1615,8 @@ async function submitAiResult(result, score, time) {
                     moves: moveHistory.length,
                     pieces_left: PLAYER_COLOR === 'white' ? countPieces().w : countPieces().b,
                     competition_id: COMPETITION_ID,
+                    color: PLAYER_COLOR,
+                    match_id: CK_AI_MATCH_ID,
                     // Server partiyani qayta öynab tekşiradi (anti-cheat): har bir qadam [rang, fromR, fromC, toR, toC]
                     history: moveHistory.map(m => [m.color[0], m.from[0], m.from[1], m.to[0], m.to[1]]),
                 }
@@ -1609,7 +1626,7 @@ async function submitAiResult(result, score, time) {
         if (data.illegal) { showIllegalResult(data.error); return; }
         if (res.ok && data.ok) {
             $('submit-status').className = 'submit-status success';
-            const coinMsg = data.coins_awarded ? `  +${data.coins_awarded} coin` : '';
+            const coinMsg = data.coins_awarded ? `  +${data.coins_awarded} coin 🎉` : '';
             $('submit-status').innerHTML = `<i class="bi bi-check-circle-fill"></i> Saqlandi (ID: ${data.attempt_id})${coinMsg}`;
             updateCompetitionReplay(data);
         } else {
@@ -1651,7 +1668,15 @@ function leaveGame() {
             body: JSON.stringify({ token: TOKEN, game: GAME, match_id: MATCH_ID })
         }).catch(() => {});
     }
+    if (MODE === 'ai' && CK_AI_MATCH_ID && !resultSubmitted && !_endPauseStarted) {
+        fetch(URLS.mpResign, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: TOKEN, game: GAME, match_id: CK_AI_MATCH_ID })
+        }).catch(() => {});
+    }
+    _gameSerial++;
     MATCH_ID = null;
+    CK_AI_MATCH_ID = null;
 }
 
 // ============== MULTIPLAYER ==============
@@ -1659,7 +1684,7 @@ let mmStart = 0;
 let MP_MODE = 'casual';
 let MP_WAGER = 0;
 let MP_ANNULLED = null;   // server juda tez g'alabani bekor qilgan bo'lsa — sabab
-async function findMultiplayerMatch(mpMode = 'casual', wager = 0) {
+async function findMultiplayerMatch(mpMode = 'casual', wager = 0, colorPref = 'random') {
     MODE = 'mp';
     MP_MODE = mpMode;
     MP_WAGER = wager;
@@ -1686,7 +1711,7 @@ async function findMultiplayerMatch(mpMode = 'casual', wager = 0) {
         try {
             const res = await fetch(URLS.mpFind, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token: TOKEN, game: GAME, mode: mpMode, wager: wager, competition_id: COMPETITION_ID })
+                body: JSON.stringify({ token: TOKEN, game: GAME, mode: mpMode, wager: wager, competition_id: COMPETITION_ID, color: colorPref })
             });
             const data = await res.json();
             if (!res.ok || !data.ok) {
@@ -1920,6 +1945,126 @@ async function sendMpMove(winner = null) {
     }
     showReconnectOverlay();   // 3 marta ham bölmadi — ogohlantiramiz
     return null;
+}
+
+
+// ============== RANG TANLAŞ + BOT ÖYININI SERVERGA YOZIŞ ==============
+// Bot öyini serverda yuriş-ma-yuriş saqlanadi: boşqalar jonli tomoşa qiladi,
+// keyin "Partiyalarim" sahifasida qayta körib, PDN yuklab olinadi.
+let CK_AI_MATCH_ID = null;
+let _ckSrvQ = Promise.resolve(), _ckSrvBroken = false;
+const CK_COLOR_KEY = 'shashka_color';
+
+function applyRewardTags(rewards) {
+    const r = Object.assign({ easy: 5000, medium: 8000, hard: 10000 }, rewards || {});
+    document.querySelectorAll('.diff-btn[data-diff]').forEach(btn => {
+        let tag = btn.querySelector('.reward-tag');
+        if (!tag) {
+            tag = document.createElement('span');
+            tag.className = 'reward-tag';
+            tag.style.cssText = 'margin-left:auto;font-size:12px;font-weight:800;color:#b7802f;background:rgba(183,128,47,.12);padding:4px 8px;border-radius:999px;white-space:nowrap';
+            const chev = btn.querySelector('.bi-chevron-right');
+            btn.insertBefore(tag, chev);
+            if (chev) chev.style.marginLeft = '4px';
+        }
+        const n = r[btn.dataset.diff];
+        tag.textContent = n ? `🪙 +${Number(n).toLocaleString('ru-RU')}` : '';
+    });
+}
+
+function askColor(vsBot) {
+    return new Promise((resolve) => {
+        let saved = localStorage.getItem(CK_COLOR_KEY) || (vsBot ? 'white' : 'random');
+        const wrap = document.createElement('div');
+        wrap.className = 'modal-backdrop';
+        const opt = (c, label, sub, bg) => `
+            <button type="button" data-c="${c}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:14px;border:2px solid var(--line-2);background:var(--surface-2);cursor:pointer">
+                <span style="width:40px;height:40px;border-radius:50%;background:${bg};box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),0 2px 4px rgba(0,0,0,.3)"></span>
+                <b>${label}</b><small style="color:var(--muted);font-size:11.5px">${sub}</small></button>`;
+        wrap.innerHTML = `
+            <div class="modal-box" role="dialog" aria-modal="true" aria-label="Rang tanlaş" style="width:min(420px,100%)">
+                <div class="modal-icon gold"><i class="bi bi-circle-half"></i></div>
+                <h3>Qaysi rang bilan öynaysiz?</h3>
+                <p>${vsBot ? 'Bot qarama-qarşi rangni oladi. Oq birinçi yuradi.' : "Raqib qarama-qarşi rangni oladi. «Tasodifiy» — raqib tezroq topiladi."}</p>
+                <div style="display:flex;gap:8px;margin-bottom:14px">
+                    ${opt('white', 'Oq', 'Birinçi yurasiz', 'radial-gradient(circle at 35% 30%,#fff,#e5e1d8 60%,#cfc8b8)')}
+                    ${opt('random', 'Tasodifiy', "Qur'a", 'linear-gradient(90deg,#f5efe2 50%,#1c1917 50%)')}
+                    ${opt('black', 'Qora', 'Raqib boşlaydi', 'radial-gradient(circle at 35% 30%,#57534e,#1c1917 70%)')}
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-ghost" type="button" data-x="cancel">Bekor</button>
+                    <button class="btn btn-primary" type="button" data-x="ok"><i class="bi bi-play-fill"></i> Boşlaş</button>
+                </div>
+            </div>`;
+        document.body.appendChild(wrap);
+        const paint = () => wrap.querySelectorAll('[data-c]').forEach(b => {
+            const on = b.dataset.c === saved;
+            b.style.borderColor = on ? 'var(--primary)' : 'var(--line-2)';
+            b.style.background = on ? 'var(--primary-soft)' : 'var(--surface-2)';
+            b.setAttribute('aria-pressed', on);
+        });
+        paint();
+        const done = (v) => { wrap.remove(); resolve(v); };
+        wrap.onclick = (e) => {
+            const c = e.target.closest('[data-c]');
+            if (c) { saved = c.dataset.c; paint(); return; }
+            const x = e.target.closest('[data-x]');
+            if (x && x.dataset.x === 'ok') { try { localStorage.setItem(CK_COLOR_KEY, saved); } catch (_) {} done(saved); }
+            else if ((x && x.dataset.x === 'cancel') || e.target === wrap) done(null);
+        };
+        setTimeout(() => { const ok = wrap.querySelector('[data-x="ok"]'); if (ok) ok.focus(); }, 50);
+    });
+}
+
+function _ckPost(url, body) {
+    const ctl = window.AbortController ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
+    return fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ token: TOKEN, game: GAME }, body)),
+        signal: ctl ? ctl.signal : undefined,
+    }).finally(() => t && clearTimeout(t)).then(async (res) => ({ res, data: await res.json().catch(() => ({})) }));
+}
+function ckAiStart() {
+    CK_AI_MATCH_ID = null;
+    _ckSrvBroken = false;
+    const serial = _gameSerial;
+    _ckSrvQ = _ckPost(URLS.aiStart, { difficulty: DIFFICULTY, color: PLAYER_COLOR })
+        .then(({ data }) => {
+            if (serial !== _gameSerial) return;
+            if (data.ok && data.match) CK_AI_MATCH_ID = data.match.id;
+            else _ckSrvBroken = true;
+        })
+        .catch(() => { if (serial === _gameSerial) _ckSrvBroken = true; });
+}
+function ckAiMove() {
+    const serial = _gameSerial;
+    const snapshot = board.map(row => row.map(c => c ? { ...c } : null));
+    _ckSrvQ = _ckSrvQ.then(async () => {
+        if (serial !== _gameSerial || _ckSrvBroken || !CK_AI_MATCH_ID) return;
+        try {
+            const { data } = await _ckPost(URLS.aiMove, { match_id: CK_AI_MATCH_ID, board: snapshot });
+            if (serial === _gameSerial && !data.ok) _ckSrvBroken = true;
+        } catch (_) { _ckSrvBroken = true; }
+    });
+}
+function ckResultLinks() {
+    const id = MODE === 'ai' ? (_ckSrvBroken ? null : CK_AI_MATCH_ID) : MATCH_ID;
+    let box = $('result-links');
+    if (!box) {
+        const menuBtn = $('btn-result-menu');
+        if (!menuBtn || !menuBtn.parentElement) return;
+        box = document.createElement('div');
+        box.id = 'result-links';
+        box.style.cssText = 'display:flex;gap:8px;margin-bottom:10px';
+        box.innerHTML = `<a class="btn btn-ghost" id="btn-result-replay" target="_top" style="flex:1;text-decoration:none"><i class="bi bi-play-btn"></i> Qayta köriş</a>
+            <a class="btn btn-ghost" id="btn-result-pgn" target="_top" style="flex:1;text-decoration:none"><i class="bi bi-download"></i> PDN</a>`;
+        menuBtn.parentElement.parentElement.insertBefore(box, menuBtn.parentElement);
+    }
+    box.style.display = id ? 'flex' : 'none';
+    if (!id) return;
+    $('btn-result-replay').href = `${LMS_HOST}/games/board/${id}/replay/`;
+    $('btn-result-pgn').href = `${LMS_HOST}/games/board/${id}/pgn/`;
 }
 
 // ============== INIT ==============

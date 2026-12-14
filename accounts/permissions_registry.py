@@ -144,7 +144,17 @@ PERMISSIONS = {
             "system.logs_view": "Audit jurnalini köriş",
         },
     },
+    # AI agent kursni özgartira oladi — faqat superuser/admin AÇIQ bersa.
+    "ai_admin": {
+        "label": "AI Boşqariş",
+        "perms": {
+            "ai_admin.use": "AI agentdan foydalaniş (kurs, test, vazifa boşqaruvi)",
+        },
+    },
 }
+
+# Avtomatik "hammasi" qoidasi bermaydigan ruxsatlar — faqat qölda, açiq beriladi.
+EXPLICIT_ONLY_PERMISSIONS = {"ai_admin.use"}
 
 
 def all_permission_codes():
@@ -167,7 +177,8 @@ DEFAULT_ROLES = {
         "name": "Super Admin",
         "description": "Töliq ruxsat - hamma narsa",
         "is_system": True,
-        "permissions": all_permission_codes,  # callable -> hammasi
+        # callable -> hammasi (açiq beriladigan ruxsatlardan taşqari)
+        "permissions": lambda: [c for c in all_permission_codes() if c not in EXPLICIT_ONLY_PERMISSIONS],
     },
     "academic_admin": {
         "name": "Akademik Admin",

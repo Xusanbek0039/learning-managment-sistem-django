@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <link rel="stylesheet" href="../_shared/gamify.css?v=1">
 <script>
 (function(){try{var m=localStorage.getItem('shaxmat_mode');if(m!=='light'&&m!=='dark'){m=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-mode',m);}catch(e){document.documentElement.setAttribute('data-mode','dark');}})();
@@ -62,16 +62,19 @@
                     <button class="choice diff-btn" data-mode="ai" data-diff="easy">
                         <span class="choice-ico easy"><i class="bi bi-emoji-smile"></i></span>
                         <span class="choice-text"><b>Havaskor</b><small>Oson · yangi boşlovçilar uçun</small></span>
+                        <span class="reward-tag" data-reward="easy"></span>
                         <i class="bi bi-chevron-right"></i>
                     </button>
                     <button class="choice diff-btn" data-mode="ai" data-diff="medium">
                         <span class="choice-ico medium"><i class="bi bi-emoji-neutral"></i></span>
                         <span class="choice-text"><b>Usta</b><small>Örta · kuçli klub darajasi</small></span>
+                        <span class="reward-tag" data-reward="medium"></span>
                         <i class="bi bi-chevron-right"></i>
                     </button>
                     <button class="choice diff-btn" data-mode="ai" data-diff="hard">
                         <span class="choice-ico hard"><i class="bi bi-fire"></i></span>
                         <span class="choice-text"><b>Grossmeyster</b><small>Qiyin · eng kuçli AI</small></span>
+                        <span class="reward-tag" data-reward="hard"></span>
                         <i class="bi bi-chevron-right"></i>
                     </button>
                 </div>
@@ -95,7 +98,41 @@
                     </button>
                 </div>
             </article>
+
+            <article class="mode-card">
+                <div class="mode-head">
+                    <span class="mode-icon friend"><i class="bi bi-person-heart"></i></span>
+                    <div><h2>Döst bilan</h2><p>Taklif yuboring yoki kod bilan kiring</p></div>
+                </div>
+                <div class="choice-list">
+                    <button class="choice" id="btn-invite-friend">
+                        <span class="choice-ico friend"><i class="bi bi-send-fill"></i></span>
+                        <span class="choice-text"><b>Döstni taklif qiliş</b><small>Ism böyiça toping — unga bildirişnoma boradi</small></span>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                    <button class="choice" id="btn-create-room">
+                        <span class="choice-ico casual"><i class="bi bi-door-open-fill"></i></span>
+                        <span class="choice-text"><b>Xona oçiş</b><small>Kodni döstingizga yuboring</small></span>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                    <button class="choice" id="btn-join-room">
+                        <span class="choice-ico casual"><i class="bi bi-key-fill"></i></span>
+                        <span class="choice-text"><b>Kod bilan qöşiliş</b><small>Döstingiz bergan 5 belgili kod</small></span>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </article>
         </section>
+
+        <section id="invites-box" class="invites-box hidden" aria-live="polite">
+            <div class="invites-head"><i class="bi bi-envelope-paper-heart-fill"></i> Sizga kelgan takliflar</div>
+            <div id="invites-list"></div>
+        </section>
+
+        <nav class="quick-links">
+            <a id="link-history" target="_top" href="#"><i class="bi bi-clock-history"></i> Partiyalarim tarixi va PGN</a>
+            <a id="link-live" target="_top" href="#"><i class="bi bi-broadcast"></i> Jonli öyinlarni tomoşa qiliş</a>
+        </nav>
 
         <section class="menu-bottom">
             <div class="theme-box">
@@ -120,6 +157,11 @@
         <h2 id="mm-title">Raqib qidirilmoqda...</h2>
         <p id="mm-status">LMS öquvçilari orasidan boşqa öyinçini kutmoqdamiz</p>
         <div class="mm-timer" id="mm-timer">0s</div>
+        <div id="mm-room" class="mm-room hidden">
+            <span>Xona kodi</span>
+            <b id="mm-room-code">—</b>
+            <button class="btn btn-ghost" id="btn-copy-code" type="button"><i class="bi bi-clipboard"></i> Nusxalaş</button>
+        </div>
         <button class="btn btn-ghost" id="btn-cancel-mm"><i class="bi bi-x-lg"></i> Bekor qiliş</button>
     </div>
 </div>
@@ -133,6 +175,7 @@
         <div class="game-meta">
             <span class="meta-pill mode-pill" id="mode-pill"><i class="bi bi-robot"></i> AI</span>
             <span class="meta-pill"><i class="bi bi-stopwatch"></i> <span id="timer">00:00</span></span>
+            <span class="meta-pill hidden" id="tc-pill"><i class="bi bi-alarm"></i> <span id="tc-label"></span></span>
             <span class="meta-pill"><i class="bi bi-hash"></i> <span id="move-counter">0</span></span>
         </div>
         <div class="top-actions">
@@ -149,6 +192,7 @@
 
         <section class="table">
             <div class="player opp" id="player-opp">
+                <div class="chat-bubble hidden" id="bubble-opp"></div>
                 <span class="role-chip" id="role-opp"><i class="bi bi-square-fill"></i></span>
                 <div class="player-info">
                     <div class="name"><span id="opp-name">AI</span></div>
@@ -161,11 +205,13 @@
                 <div class="coords coords-top" id="coords-top"></div>
                 <div class="coords coords-left" id="coords-left"></div>
                 <div id="board" role="grid" aria-label="Şaxmat taxtasi"></div>
+                <div id="great-layer" class="great-layer" aria-hidden="true"></div>
                 <div class="coords coords-right" id="coords-right"></div>
                 <div class="coords coords-bottom" id="coords-bottom"></div>
             </div>
 
             <div class="player self" id="player-self">
+                <div class="chat-bubble hidden" id="bubble-self"></div>
                 <span class="role-chip" id="role-self"><i class="bi bi-square"></i></span>
                 <div class="player-info">
                     <div class="name"><span id="player-name">—</span></div>
@@ -178,6 +224,14 @@
         <aside class="desk">
             <div class="turn-pill" id="turn-indicator"><i class="bi bi-square"></i> Sizning yuriş</div>
 
+            <div class="draw-banner hidden" id="draw-banner" role="alert">
+                <span><i class="bi bi-hand-thumbs-up-fill"></i> <b id="draw-banner-text">Raqib durang taklif qildi</b></span>
+                <div class="draw-banner-actions">
+                    <button class="btn btn-primary" id="btn-draw-accept" type="button"><i class="bi bi-check-lg"></i> Qabul</button>
+                    <button class="btn btn-ghost" id="btn-draw-decline" type="button"><i class="bi bi-x-lg"></i> Rad</button>
+                </div>
+            </div>
+
             <div class="panel sheet-panel">
                 <div class="panel-head">
                     <h3 class="serif">Yurişlar varaği</h3>
@@ -189,7 +243,14 @@
 
             <div class="panel actions">
                 <button class="btn btn-ghost" id="btn-menu"><i class="bi bi-arrow-left"></i> Menyu</button>
+                <button class="btn btn-ghost" id="btn-draw" type="button"><i class="bi bi-hand-thumbs-up"></i> <span>Durang</span></button>
+                <button class="btn btn-ghost" id="btn-chat" type="button" aria-expanded="false"><i class="bi bi-chat-dots-fill"></i> Çat <span class="chat-dot hidden" id="chat-dot"></span></button>
                 <button class="btn btn-danger" id="btn-resign"><i class="bi bi-flag-fill"></i> Taslim</button>
+            </div>
+
+            <div class="panel chat-panel hidden" id="chat-panel">
+                <div class="chat-log" id="chat-log"><div class="chat-empty">Tayyor iboralardan birini tanlang 👇</div></div>
+                <div class="chat-phrases" id="chat-phrases"></div>
             </div>
 
             <div class="panel theme-box compact">
@@ -239,6 +300,56 @@
     </div>
 </div>
 
+<!-- ============== PARTIYA SOZLAMALARI (rang + vaqt) ============== -->
+<div id="setup-modal" class="modal-backdrop hidden">
+    <div class="modal-box setup-box" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <div class="modal-icon gold"><i class="bi bi-sliders"></i></div>
+        <h3 id="setup-title">Partiya sozlamalari</h3>
+        <p id="setup-sub">Qaysi rang bilan öynaysiz?</p>
+        <div class="color-pick" role="radiogroup" aria-label="Rang">
+            <button type="button" class="color-opt" data-color="white" role="radio"><span class="cp-piece w">♚&#xFE0E;</span><b>Oq</b><small>Birinçi yurasiz</small></button>
+            <button type="button" class="color-opt" data-color="random" role="radio"><span class="cp-piece r">?</span><b>Tasodifiy</b><small>Qur'a taşlanadi</small></button>
+            <button type="button" class="color-opt" data-color="black" role="radio"><span class="cp-piece b">♚&#xFE0E;</span><b>Qora</b><small>Raqib boşlaydi</small></button>
+        </div>
+        <div class="setup-label" id="setup-opp-note"></div>
+        <div class="setup-label"><i class="bi bi-alarm"></i> Vaqt nazorati</div>
+        <div class="tc-grid" id="tc-grid" role="radiogroup" aria-label="Vaqt nazorati"></div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="setup-cancel" type="button">Bekor</button>
+            <button class="btn btn-primary" id="setup-start" type="button"><i class="bi bi-play-fill"></i> Boşlaş</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============== DÖSTNI TAKLIF QILIŞ ============== -->
+<div id="invite-modal" class="modal-backdrop hidden">
+    <div class="modal-box invite-box" role="dialog" aria-modal="true" aria-labelledby="invite-title">
+        <div class="modal-icon gold"><i class="bi bi-person-plus-fill"></i></div>
+        <h3 id="invite-title">Döstni taklif qiliş</h3>
+        <p>Ismini yoki loginini yozing. Taklif qilingan öyinçiga LMS bildirişnomasi boradi.</p>
+        <input type="search" class="input input-left" id="invite-search" placeholder="Masalan: Aziz" autocomplete="off" aria-label="Öyinçi qidiriş">
+        <div class="invite-results" id="invite-results"></div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="invite-cancel" type="button">Yopiş</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============== KOD BILAN QÖŞILIŞ ============== -->
+<div id="join-modal" class="modal-backdrop hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="join-title">
+        <div class="modal-icon gold"><i class="bi bi-key-fill"></i></div>
+        <h3 id="join-title">Xonaga qöşiliş</h3>
+        <p id="join-sub">Döstingiz bergan kodni kiriting</p>
+        <input type="text" class="input code-input" id="join-code" maxlength="8" autocomplete="off" placeholder="ABC12" aria-label="Xona kodi">
+        <div class="join-error hidden" id="join-error"></div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="join-cancel" type="button">Bekor</button>
+            <button class="btn btn-primary" id="join-confirm" type="button"><i class="bi bi-box-arrow-in-right"></i> Qöşiliş</button>
+        </div>
+    </div>
+</div>
+
 <!-- ============== TASDIQLAŞ ============== -->
 <div id="confirm-modal" class="modal-backdrop hidden">
     <div class="modal-box">
@@ -276,6 +387,10 @@
             <div><b id="result-moves">0</b><span>Yurişlar</span></div>
         </div>
         <div id="submit-status" class="submit-status"><i class="bi bi-broadcast"></i> Natija LMS'ga yuborilmoqda...</div>
+        <div class="result-links" id="result-links">
+            <a class="btn btn-ghost" id="btn-result-replay" target="_top" href="#"><i class="bi bi-play-btn"></i> Qayta köriş</a>
+            <a class="btn btn-ghost" id="btn-result-pgn" target="_top" href="#"><i class="bi bi-download"></i> PGN</a>
+        </div>
         <div class="modal-actions">
             <button class="btn btn-ghost" id="btn-result-menu"><i class="bi bi-house-fill"></i> Menyu</button>
             <button class="btn btn-gold" id="btn-play-again"><i class="bi bi-arrow-clockwise"></i> Yana bir partiya</button>
@@ -284,7 +399,7 @@
 </div>
 
 <script src="engine.js?v=1"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 <script src="../_shared/gamify.js?v=1"></script>
 </body>
 </html>

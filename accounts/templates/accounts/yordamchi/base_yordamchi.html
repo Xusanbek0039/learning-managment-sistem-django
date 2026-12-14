@@ -480,6 +480,11 @@
         <a href="{% url 'yordamchi_dashboard' %}" class="yo-nav-link {% if request.resolver_match.url_name == 'yordamchi_dashboard' %}active{% endif %}">
             <i class="bi bi-speedometer2"></i> <span>Boşqaruv paneli</span>
         </a>
+        {% if ai_admin_allowed %}
+        <a href="{% url 'ai_boshqaruv:index' %}" class="yo-nav-link {% if request.resolver_match.namespace == 'ai_boshqaruv' %}active{% endif %}">
+            <i class="bi bi-robot"></i> <span>AI Boşqariş</span>
+        </a>
+        {% endif %}
         <a href="{% url 'home' %}" class="yo-nav-link">
             <i class="bi bi-house-fill"></i> <span>Boş sahifa</span>
         </a>
