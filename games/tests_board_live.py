@@ -236,6 +236,57 @@ class AiMatchTests(LiveBase):
         self.assertEqual(r.status_code, 409)
         self.assertEqual((r.json()['match']['winner'], r.json()['match']['end_reason']), ('black', 'timeout'))
 
+    def test_bot_clock_runs_out(self):
+        m = self.start('white', tc_base=60)
+        self.assertEqual((m['clock']['white'], m['clock']['black']), (60000, 60000))   # botning ham soati bor
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4))
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5))
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5, NF3))
+        BoardMatch.objects.filter(pk=m['id']).update(turn_started_at=timezone.now() - timedelta(seconds=120))
+        r = self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5, NF3, NF6))
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual((r.json()['match']['winner'], r.json()['match']['end_reason']), ('white', 'timeout'))
+        # Ğalaba qabul qilinadi (mat şart emas), lekin coin berilmaydi
+        body = {'result': 'win', 'score': 1, 'time_spent': 60,
+                'meta': {'mode': 'ai', 'difficulty': 'hard', 'color': 'white', 'match_id': m['id'],
+                         'end_reason': 'timeout', 'history': [[6, 4, 4, 4, ''], [1, 4, 3, 4, ''], [7, 6, 5, 5, '']]}}
+        r = self.api('result/', self.white, **body)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['coins_awarded'], 0)
+
+    def test_bot_clock_charged(self):
+        m = self.start('white', tc_base=60)
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4))
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5))
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5, NF3))
+        BoardMatch.objects.filter(pk=m['id']).update(turn_started_at=timezone.now() - timedelta(seconds=10))
+        r = self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5, NF3, NF6))
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertLess(r.json()['match']['clock']['black'], 51000)
+
+    def test_win_rejected_when_player_flagged(self):
+        m = self.start('white', tc_base=60)
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4))
+        self.api('ai/move/', self.white, match_id=m['id'], board=chess_after(E4, E5))
+        BoardMatch.objects.filter(pk=m['id']).update(turn_started_at=timezone.now() - timedelta(seconds=120))
+        body = {'result': 'win', 'score': 1, 'time_spent': 60,
+                'meta': {'mode': 'ai', 'difficulty': 'hard', 'color': 'white', 'match_id': m['id'],
+                         'history': [[6, 4, 4, 4, ''], [1, 4, 3, 4, '']]}}
+        self.assertEqual(self.api('result/', self.white, **body).status_code, 403)
+
+    def test_same_token_two_games_both_saved(self):
+        """Bitta sahifada (bitta token) ketma-ket ikki partiya — ikkinçisi "allaqaçon yuborilgan" bölmaydi."""
+        from games.external_api import issue_launch_token
+        token = issue_launch_token(self.white, self.chess)
+        for _ in range(2):
+            m = self.api('ai/start/', self.white, difficulty='easy', color='white').json()['match']
+            body = {'token': token, 'game': self.chess.slug, 'result': 'lose', 'score': 0, 'time_spent': 60,
+                    'meta': {'mode': 'ai', 'difficulty': 'easy', 'color': 'white', 'match_id': m['id']}}
+            r = self.post(API + 'result/', body)
+            self.assertEqual(r.status_code, 200, r.content)
+            # aynan şu partiyani qayta yuboriş — rad etiladi
+            self.assertEqual(self.post(API + 'result/', body).status_code, 409)
+
     def test_new_start_abandons_previous(self):
         first = self.start()
         self.start()

@@ -442,7 +442,7 @@
     function clockHtml(c, role) {
         if (!c.clock) return '';
         var p = c[role] || {};
-        if (p.bot) return '<span class="lv-clock" title="Botda soat yöq">∞</span>';
+        if (c.clock[role] == null) return '<span class="lv-clock">∞</span>';
         return '<span class="lv-clock' + (c.clock.running === role ? ' run' : '') +
             '" data-id="' + c.id + '" data-clock="' + role + '"></span>';
     }

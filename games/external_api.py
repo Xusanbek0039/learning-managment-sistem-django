@@ -61,13 +61,36 @@ MP_INACTIVITY_MINUTES = 5
 AI_INACTIVITY_MINUTES = 15
 
 # Bot (AI)ni yutganda beriladigan standart coin mukofoti (Game.config.ai_coin_rewards
-# bilan özgartiriladi). Faqat şaxmatda, kunlik limit bilan.
-DEFAULT_AI_COIN_REWARDS = {'easy': 5000, 'medium': 8000, 'hard': 10000}
+# bilan özgartiriladi). Faqat şaxmatda, har bir daraja uçun kuniga 1 marta.
+DEFAULT_AI_COIN_REWARDS = {'easy': 5000, 'medium': 7500, 'hard': 10000}
 
 # AI'ni yutganda coin uçun minimal partiya uzunligi (yarim-yurişlar). Haqiqiy AI
 # (eng past darajada ham 4 yarim-yuriş çuqurlikda hisoblaydi) bundan tez mat bölmaydi;
 # config.min_coin_plies orqali özgartiriladi.
 MIN_AI_COIN_PLIES = 30
+
+# Eski (migratsiya qilinmagan) config qiymatlari — bular uçrasa yangi standart işlatiladi
+_LEGACY_AI_COIN_REWARDS = (
+    {'easy': 25, 'medium': 35, 'hard': 50},
+    {'easy': 5000, 'medium': 8000, 'hard': 10000},
+)
+
+
+def _ai_coin_rewards(cfg):
+    """Bot uçun coin mukofotlari. Config'da eski qiymat qolgan bölsa (migrate qilinmagan baza) —
+    standart (5000 / 7500 / 10000) qaytariladi; admin özi qöygan boşqa qiymatlar hurmat qilinadi."""
+    rewards = cfg.get('ai_coin_rewards')
+    if not isinstance(rewards, dict) or not rewards or rewards in _LEGACY_AI_COIN_REWARDS:
+        return dict(DEFAULT_AI_COIN_REWARDS)
+    return rewards
+
+
+AI_LEVEL_NAMES = {'easy': 'Havaskor', 'medium': 'Usta', 'hard': 'Grossmeyster'}
+
+
+def _ai_coin_marker(difficulty):
+    """GameAttempt.typed_text içida "şu daraja uçun coin berilgan" belgisi."""
+    return json.dumps({'ai_coin': difficulty}, ensure_ascii=False)[1:-1]
 
 
 def _get_secret(game: Game) -> bytes:
@@ -235,6 +258,15 @@ def verify(request):
             competition_info = None
 
     cfg = game.config or {}
+    # Bugun qaysi darajalar uçun AI coin allaqaçon olingan (menyudagi xabar uçun)
+    ai_coin_today = []
+    if _is_chess_game(game):
+        from django.utils import timezone
+        texts = GameAttempt.objects.filter(
+            user_id=payload['uid'], game=game, created_at__date=timezone.localdate(),
+            typed_text__contains='"ai_coin": "').values_list('typed_text', flat=True)
+        ai_coin_today = [lvl for lvl in DEFAULT_AI_COIN_REWARDS
+                         if any(_ai_coin_marker(lvl) in t for t in texts)]
     return _cors_headers(JsonResponse({
         'ok': True,
         'user': {
@@ -250,8 +282,9 @@ def verify(request):
             'title': game.title,
             'min_wager': int(cfg.get('min_wager', 5)),
             'max_wager': int(cfg.get('max_wager', 5000)),
-            'ai_coin_rewards': cfg.get('ai_coin_rewards') or DEFAULT_AI_COIN_REWARDS,
-            'daily_ai_coin_limit': int(cfg.get('daily_ai_coin_limit', 3)),
+            'ai_coin_rewards': _ai_coin_rewards(cfg),
+            'ai_coin_once_per_day': True,       # har bir daraja uçun kuniga 1 marta
+            'ai_coin_today': ai_coin_today,
             'time_controls': [list(tc) for tc in TIME_CONTROLS],
             'chat_phrases': CHAT_PHRASES,
             'service_fee_percent': int(cfg.get('service_fee_percent', SERVICE_FEE_PERCENT)),
@@ -302,8 +335,15 @@ def submit_result(request):
     if not payload:
         return _cors_headers(JsonResponse({'ok': False, 'error': "Yaroqsiz yoki muddati ötgan token"}, status=403), request)
 
-    # Replay attack himoyasi: bitta nonce uçun faqat bitta natija
+    # Replay attack himoyasi: bitta nonce uçun faqat bitta natija.
+    # Bitta sahifada (bitta token bilan) bir neçta bot partiyasi öynaladi — har bir
+    # partiyaning öz server yozuvi (BoardMatch) bor, şuning uçun kalit "token + match".
     nonce = payload.get('nonce', '')
+    _meta0 = data.get('meta') if isinstance(data.get('meta'), dict) else {}
+    if nonce and _meta0.get('mode') == 'ai':
+        _own_match = _user_ai_match(_meta0.get('match_id'), payload.get('uid'), game)
+        if _own_match is not None:
+            nonce = f'{nonce}:m{_own_match.pk}'
     cache_key = f'{NONCE_CACHE_PREFIX}{nonce}'
     if cache.get(cache_key):
         return _cors_headers(JsonResponse({'ok': False, 'error': "Bu sessiya natijasi allaqaçon yuborilgan"}, status=409), request)
@@ -351,6 +391,7 @@ def submit_result(request):
     board_kind = {'chess': 'chess', 'checkers': 'checkers'}.get(str(cfg.get('engine', '')).lower())
     ai_coin_block = ''   # böş bölmasa — natija saqlanadi, lekin coin berilmaydi
     ai_match = None      # bot öyini yozuvi (BoardMatch mode='ai'), bölsa
+    bot_flagged = False  # server soatiga köra botning vaqti tugagan
     if board_kind:
         server_elapsed = time.time() - int(payload.get('iat') or 0)
         if server_elapsed < min_time:
@@ -373,12 +414,16 @@ def submit_result(request):
                 return _cors_headers(JsonResponse({
                     'ok': False, 'error': "Natija tasdiqlanmadi: rang mos kelmadi.",
                 }, status=403), request)
-            # ⏱ Server soatiga köra vaqti tugagan öyinçi "yutdim" deya olmaydi
+            # ⏱ Server soatiga köra vaqti tugagan öyinçi "yutdim" deya olmaydi.
+            # Botning vaqti tugagan bölsa — ğalaba (yoki material yetmasa durang) qabul qilinadi.
             check_flag(ai_match)
-            if result in ('win', 'draw') and ai_match.end_reason == 'timeout':
-                return _cors_headers(JsonResponse({
-                    'ok': False, 'error': "Vaqtingiz tugagan — natija mağlubiyat sifatida hisoblanadi.",
-                }, status=403), request)
+            if ai_match.end_reason == 'timeout' and result in ('win', 'draw'):
+                expected_tw = player_color if result == 'win' else 'draw'
+                if ai_match.winner != expected_tw:
+                    return _cors_headers(JsonResponse({
+                        'ok': False, 'error': "Vaqtingiz tugagan — natija mağlubiyat sifatida hisoblanadi.",
+                    }, status=403), request)
+                bot_flagged = True
         else:
             meta.pop('match_id', None)
         if result in ('win', 'draw'):
@@ -396,6 +441,15 @@ def submit_result(request):
                     return _cors_headers(JsonResponse({
                         'ok': False, 'error': "Durang tasdiqlanmadi: pozitsiya teng emas yoki partiya juda qisqa.",
                     }, status=403), request)
+            elif bot_flagged:
+                # Bot vaqti tugadi: partiya qonuniy bölişi kifoya (mat şart emas).
+                # Bot yurişlarini mijoz hisoblaydi — bunday ğalabaga coin berilmaydi.
+                if not replay or replay[0] is not None:
+                    return _cors_headers(JsonResponse({
+                        'ok': False, 'error': "Natija tasdiqlanmadi: partiya serverda qayta tekşirildi va mos kelmadi.",
+                    }, status=403), request)
+                if result == 'win':
+                    ai_coin_block = "Bot vaqti tugadi — ğalaba yozildi, lekin coin berilmaydi"
             elif not replay or replay[0] != expected:
                 logger.warning('submit_result: tasdiqlanmagan %s natija rad etildi (user=%s game=%s)',
                                result, payload.get('uid'), game.slug)
@@ -462,8 +516,8 @@ def submit_result(request):
         # öyinlarda (şaşka va h.k.) coin umuman berilmaydi.
         if result == 'win' and meta.get('mode') == 'ai' and engine == 'chess':
             difficulty = str(meta.get('difficulty', 'medium')).lower()
-            rewards = (cfg.get('ai_coin_rewards') or {})
-            coins_awarded = int(rewards.get(difficulty, DEFAULT_AI_COIN_REWARDS.get(difficulty, 0)))
+            rewards = _ai_coin_rewards(cfg)
+            coins_awarded = int(rewards.get(difficulty, DEFAULT_AI_COIN_REWARDS.get(difficulty, 0)) or 0)
 
             # Bloklangan (tölov qarzi bor) öquvçi öyin öynay oladi, lekin
             # coin işlab olmasin — coin marketda pul örnida işlatiladi.
@@ -474,22 +528,17 @@ def submit_result(request):
                 coins_awarded = 0
                 coin_reason = ai_coin_block
 
-            # Şaxmat uçun kunlik 3 ta öyin limiti
-            DAILY_AI_COIN_LIMIT = int(cfg.get('daily_ai_coin_limit', 3))
-            if engine == 'chess' and coins_awarded > 0:
+            # Har bir daraja (Havaskor / Usta / Grossmeyster) uçun kuniga faqat 1 marta
+            if difficulty not in DEFAULT_AI_COIN_REWARDS:
+                coins_awarded = 0
+            if coins_awarded > 0:
                 from django.utils import timezone
-                today = timezone.localdate()
-                # Bugungi AI ğalabalari soni
-                today_ai_wins = GameAttempt.objects.filter(
-                    user=user,
-                    game=game,
-                    accuracy=100.0,
-                    created_at__date=today,
-                    typed_text__contains='"mode": "ai"',
-                ).count()
-                if today_ai_wins >= DAILY_AI_COIN_LIMIT:
+                if GameAttempt.objects.filter(
+                        user=user, game=game, created_at__date=timezone.localdate(),
+                        typed_text__contains=_ai_coin_marker(difficulty)).exists():
                     coins_awarded = 0
-                    coin_reason = f"Kunlik {DAILY_AI_COIN_LIMIT} ta öyin limiti tugadi — coin berilmadi"
+                    level_name = AI_LEVEL_NAMES.get(difficulty, difficulty)
+                    coin_reason = f"Bugun {level_name} uçun coin allaqaçon olingan — ertaga yana yutsangiz beriladi"
 
             if coins_awarded > 0:
                 coin_reason = f"{game.title} ({difficulty}) ğolibi"
@@ -499,6 +548,8 @@ def submit_result(request):
 
         meta_payload = {
             'nonce': nonce,   # birinçi kalit — typed_text 4000 belgiga kesilganda ham saqlanadi
+            # ikkinçi kalit — kunlik coin cheklovi uçun (meta'dan oldin: kesilib ketmaydi)
+            'ai_coin': (difficulty if coins_awarded > 0 else ''),
             'result': result,
             'meta': meta,
             'source': 'external',

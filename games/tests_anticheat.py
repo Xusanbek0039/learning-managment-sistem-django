@@ -134,8 +134,8 @@ class AiResultTests(AntiCheatBase):
     SCHOLAR = [[6, 4, 4, 4, ''], [1, 4, 3, 4, ''], [7, 5, 4, 2, ''], [0, 1, 2, 2, ''],
                [7, 3, 3, 7, ''], [0, 6, 2, 5, ''], [3, 7, 1, 5, '']]
 
-    def submit(self, game, result, history=None, mode='ai'):
-        meta = {'mode': mode, 'difficulty': 'hard'}
+    def submit(self, game, result, history=None, mode='ai', difficulty='hard'):
+        meta = {'mode': mode, 'difficulty': difficulty}
         if history is not None:
             meta['history'] = history
         return self.post(RESULT_URL, {'token': issue_launch_token(self.white, game), 'game': game.slug,
@@ -169,6 +169,34 @@ class AiResultTests(AntiCheatBase):
         self.assertNotIn('history', attempt.typed_text)
         self.white.refresh_from_db()
         self.assertEqual(self.white.coins, 11000)
+
+    def _earlier_coin_win(self, difficulty):
+        GameAttempt.objects.create(user=self.white, game=self.chess, time_spent=60, wpm=0, accuracy=100.0, score=1,
+                                   typed_text=json.dumps({'nonce': 'old', 'ai_coin': difficulty, 'meta': {'mode': 'ai'}},
+                                                         ensure_ascii=False))
+
+    def test_coins_once_per_day_per_level(self):
+        self._earlier_coin_win('hard')            # bugun Grossmeysterni allaqaçon yutgan
+        resp = self.submit(self.chess, 'win', self.LONG_WIN)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()['coins_awarded'], 0)
+        self.assertIn('Grossmeyster', resp.json()['coin_reason'])
+
+    def test_other_level_still_pays_same_day(self):
+        self._earlier_coin_win('hard')
+        resp = self.submit(self.chess, 'win', self.LONG_WIN, difficulty='medium')
+        self.assertEqual(resp.json()['coins_awarded'], 7500)   # Usta: 7500, alohida kunlik hisob
+
+    def test_legacy_config_rewards_use_new_defaults(self):
+        """Migratsiya qilinmagan bazada config 25/35/50 bölsa ham — yangi mukofot (7500)."""
+        Game.objects.filter(pk=self.chess.pk).update(
+            config=dict(self.chess.config, ai_coin_rewards={'easy': 25, 'medium': 35, 'hard': 50}))
+        self.chess.refresh_from_db()
+        resp = self.submit(self.chess, 'win', self.LONG_WIN, difficulty='medium')
+        self.assertEqual(resp.json()['coins_awarded'], 7500)
+        verify = self.post('/api/v1/games/external/verify/', {'token': issue_launch_token(self.white, self.chess),
+                                                              'game': self.chess.slug}).json()
+        self.assertEqual(verify['game']['ai_coin_rewards'], {'easy': 5000, 'medium': 7500, 'hard': 10000})
 
     def test_scripted_short_mate_gets_no_coins(self):
         """N2 hujumi: AI yurişlarini ham mijoz yuboradi — bolalar mati bilan 50 coin olinardi."""

@@ -1551,7 +1551,7 @@ function endGame(winner) {
     if (result === 'win') playWin();
     else if (result === 'lose') playLose();
 
-    if (window.Gamify) Gamify.onResult(result, score, MODE === 'ai' ? 'ai' : 'mp');
+    if (window.Gamify) Gamify.onResult(result, score, MODE === 'ai' ? 'ai' : 'mp', { card: false });
 
     announce(result === 'win' ? 'Öyin tugadi: siz ğalaba qozondingiz!' : result === 'lose' ? 'Öyin tugadi: siz mağlub böldingiz' : 'Öyin tugadi: durang');
     showResult(result, score, elapsed);

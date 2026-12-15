@@ -25,7 +25,7 @@ from django.views.decorators.csrf import csrf_exempt
 from .board_live import (
     spectators_payload,
     add_chat, after_move_clock, append_move, charge_clock, finish_match, normalize_time_control,
-    refund_waiting, setup_clock,
+    refund_waiting, setup_clock, timeout_winner,
 )
 from .board_rules import validate_transition
 from .external_api import (
@@ -162,7 +162,7 @@ def ai_move(request):
 
     Bot öyinidagi navbatdagi yuriş (öyinçiniki ham, botniki ham — botni brauzer
     hisoblaydi). Server yurişni qoidalar böyiça tekşiradi, tarixga yozadi va öyinçi
-    soatini hisoblaydi. Natija/coin bu yerda berilmaydi.
+    va botning soatini hisoblaydi. Natija/coin bu yerda berilmaydi.
     """
     data, user, game, err = _prelude(request)
     if err:
@@ -177,9 +177,10 @@ def ai_move(request):
 
     now = timezone.now()
     mover = match.current_turn
-    if mover == role and charge_clock(match, role, now):
-        finish_match(match, match.ai_role, 'timeout', now=now)
-        return _err(request, "Vaqtingiz tugadi", 409, match=_serialize_match(match, role))
+    if charge_clock(match, mover, now):
+        finish_match(match, timeout_winner(match, mover), 'timeout', now=now)
+        msg = "Vaqtingiz tugadi" if mover == role else "Botning vaqti tugadi"
+        return _err(request, msg, 409, match=_serialize_match(match, role))
 
     kind = 'chess' if _is_chess_game(game) else 'checkers'
     prev = match.last_move if isinstance(match.last_move, dict) else {}

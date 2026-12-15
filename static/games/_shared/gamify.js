@@ -177,7 +177,10 @@
   }
 
   // ── Public API ──
-  async function onResult(outcome, score, baseMode) {
+  // opts.card === false — öyinning özida natija oynasi bor: ikkinçi "Ğalaba!" kartasi
+  // çiqmaydi, XP / yangi daraja / yutuqlar faqat qisqa xabar (toast) bölib körinadi.
+  async function onResult(outcome, score, baseMode, opts) {
+    const showCard = !(opts && opts.card === false);
     outcome = outcome === 'lose' ? 'loss' : outcome;
     score = Math.max(0, Math.min(1000, Math.round(score || 0)));
     const mode = baseMode === 'ai' ? 'ai' : (rankedOn ? 'ranked' : 'casual');
@@ -202,7 +205,11 @@
     }
     const promoted = rankFor(GX.xp).name !== beforeRank;
     saveLocal(); renderChip();
-    setTimeout(() => celebrate({ outcome, mode, xp, newly, leveled, promoted }), 200);
+    if (showCard) { setTimeout(() => celebrate({ outcome, mode, xp, newly, leveled, promoted }), 200); return; }
+    if (xp) toast('+' + xp + ' XP', 'bi-stars');
+    if (promoted) setTimeout(() => toast('Yangi rank: ' + rankFor(GX.xp).name + '!', rankFor(GX.xp).icon), 300);
+    if (leveled) setTimeout(() => toast('Yangi daraja: ' + GX.level + '!', 'bi-arrow-up-circle-fill'), 600);
+    (newly || []).forEach((code, i) => setTimeout(() => { const a = ACH_BY[code]; if (a) toast('Yutuq: ' + a.name, a.icon); }, 900 + i * 900));
   }
 
   window.Gamify = { onResult, openHub, refresh: () => { renderChip(); }, get profile() { return GX; } };

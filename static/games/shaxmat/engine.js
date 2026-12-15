@@ -459,7 +459,13 @@
     }
 
     // ---------- Transpozitsiya jadvali ----------
-    const TT_BITS = 19, TT_SIZE = 1 << TT_BITS, TT_MASK = TT_SIZE - 1;
+    // Jadval hajmi: worker URL'ida ?tt=NN bölsa (maslahatçi uçun kattaroq), aks holda 2^19
+    let TT_BITS = 19;
+    try {
+        const q = /[?&]tt=(\d+)/.exec((self.location && self.location.search) || '');
+        if (q) TT_BITS = Math.max(16, Math.min(23, +q[1]));
+    } catch (_) {}
+    const TT_SIZE = 1 << TT_BITS, TT_MASK = TT_SIZE - 1;
     const ttKey = new Int32Array(TT_SIZE), ttMove = new Int32Array(TT_SIZE), ttScore = new Int16Array(TT_SIZE);
     const ttDepth = new Int8Array(TT_SIZE), ttFlag = new Int8Array(TT_SIZE);
     const EXACT = 1, LOWER = 2, UPPER = 3;
@@ -488,6 +494,7 @@
             else if (mFlags(m) & F_CAP) {
                 const victim = (mFlags(m) & F_EP) ? PAWN : (board[mTo(m)] & 7);
                 s = 1000000 + MG_VAL[victim] * 16 - (board[mFrom(m)] & 7);
+                if (strong && badCapture(m)) s = -1000000 + MG_VAL[victim];   // tinç yurişlardan keyin
             } else if (mPromo(m) === QUEEN) s = 950000;
             else if (m === killers[ply * 2]) s = 900000;
             else if (m === killers[ply * 2 + 1]) s = 890000;
@@ -504,6 +511,79 @@
             const ts = SCORES[base + i]; SCORES[base + i] = SCORES[base + best]; SCORES[base + best] = ts;
         }
         return MOVES[base + i];
+    }
+
+    // ---------- "Kuçli" rejim (faqat maslahatçi: req.strong) ----------
+    // SEE (almaşinuv bahosi): yutqazadigan urişlar quiescence'da taşlanadi va tartibda oxirga suriladi;
+    // LMP (kam istiqbolli tinç yurişlarni sayoz çuqurlikda kesiş) va IIR (TT yuriş yöq bölsa çuqurlikni 1 ga kamaytiriş).
+    let strong = false;
+    const SEE_V = [0, 100, 320, 330, 500, 950, 20000];
+    const LMP_N = [0, 5, 8, 13, 20];
+    const SEE_REM = new Int16Array(40), SEE_REMP = new Int8Array(40), SEE_G = new Int32Array(40);
+
+    function leastAttacker(sq, col) {
+        const bit = col << 3;
+        if (col === WHITE) {
+            if (!((sq + 15) & 0x88) && board[sq + 15] === PAWN) return sq + 15;
+            if (!((sq + 17) & 0x88) && board[sq + 17] === PAWN) return sq + 17;
+        } else {
+            if (!((sq - 15) & 0x88) && board[sq - 15] === (PAWN | BLACK_BIT)) return sq - 15;
+            if (!((sq - 17) & 0x88) && board[sq - 17] === (PAWN | BLACK_BIT)) return sq - 17;
+        }
+        for (let i = 0; i < 8; i++) { const t = sq + N_OFF[i]; if (!(t & 0x88) && board[t] === (KNIGHT | bit)) return t; }
+        let best = -1, bt = 99;
+        for (let i = 0; i < 4; i++) {
+            const d = B_OFF[i]; let t = sq + d;
+            while (!(t & 0x88)) {
+                const p = board[t];
+                if (p) { if ((p & BLACK_BIT) === bit) { const ty = p & 7; if ((ty === BISHOP || ty === QUEEN) && ty < bt) { bt = ty; best = t; } } break; }
+                t += d;
+            }
+        }
+        if (bt === BISHOP) return best;
+        for (let i = 0; i < 4; i++) {
+            const d = R_OFF[i]; let t = sq + d;
+            while (!(t & 0x88)) {
+                const p = board[t];
+                if (p) { if ((p & BLACK_BIT) === bit) { const ty = p & 7; if ((ty === ROOK || ty === QUEEN) && ty < bt) { bt = ty; best = t; } } break; }
+                t += d;
+            }
+        }
+        if (best >= 0) return best;
+        for (let i = 0; i < 8; i++) { const t = sq + K_OFF[i]; if (!(t & 0x88) && board[t] === (KING | bit)) return t; }
+        return -1;
+    }
+
+    // Uriş m (navbatdagi tomon uçun) almaşinuvlar oxirida necha sentipeşka beradi
+    function see(m) {
+        const from = mFrom(m), to = mTo(m), flags = mFlags(m);
+        let nrem = 0, d = 0;
+        SEE_G[0] = (flags & F_EP) ? SEE_V[PAWN] : SEE_V[board[to] & 7];
+        if (flags & F_EP) {
+            const cs = side === WHITE ? to + 16 : to - 16;
+            SEE_REM[nrem] = cs; SEE_REMP[nrem++] = board[cs]; board[cs] = 0;
+        }
+        let aSq = from, aType = board[from] & 7, col = side;
+        for (;;) {
+            d++;
+            SEE_G[d] = SEE_V[aType] - SEE_G[d - 1];
+            if (Math.max(-SEE_G[d - 1], SEE_G[d]) < 0) break;
+            SEE_REM[nrem] = aSq; SEE_REMP[nrem++] = board[aSq]; board[aSq] = 0;
+            col ^= 1;
+            aSq = leastAttacker(to, col);
+            if (aSq < 0 || d >= 32) break;
+            aType = board[aSq] & 7;
+        }
+        while (--d) SEE_G[d - 1] = -Math.max(-SEE_G[d - 1], SEE_G[d]);
+        for (let i = nrem - 1; i >= 0; i--) board[SEE_REM[i]] = SEE_REMP[i];
+        return SEE_G[0];
+    }
+    // Yutqazadigan urişmi (arzon tekşiruv avval: qimmatroq figurani olsa — yutqazmaydi)
+    function badCapture(m) {
+        if (mPromo(m)) return false;
+        const att = board[mFrom(m)] & 7;
+        const vic = (mFlags(m) & F_EP) ? PAWN : (board[mTo(m)] & 7);
+        return SEE_V[att] > SEE_V[vic] && see(m) < 0;
     }
 
     function checkTime() {
@@ -525,6 +605,7 @@
             if (!mPromo(m)) {
                 const victim = (mFlags(m) & F_EP) ? PAWN : (board[mTo(m)] & 7);
                 if (stand + EG_VAL[victim] + 200 < alpha) continue;
+                if (strong && badCapture(m)) continue;
             }
             if (!make(m)) continue;
             const v = -quiesce(-beta, -alpha, ply + 1);
@@ -571,6 +652,9 @@
             }
         }
 
+        // IIR: TT yurişi yöq — bu tugun yangi, çuqurlikni bittaga kamaytiramiz
+        if (strong && !ttm && depth >= 4) depth--;
+
         const staticEval = check ? -MATE : evaluate();
         if (!pv && !check) {
             // Teskari futility: pozitsiya juda yaxşi — kesamiz
@@ -598,6 +682,8 @@
             legal++;
             const givesCheck = attacked(kingSq[side], side ^ 1);
             if (futile && quiet && legal > 1 && !givesCheck) { unmake(); continue; }
+            // LMP: sayoz çuqurlikda köp tinç yurişlar tekşirilgan bölsa — qolganlarini ötkazamiz
+            if (strong && !pv && !check && quiet && !givesCheck && depth <= 4 && legal > LMP_N[depth] && bestScore > -MATE_BOUND) { unmake(); continue; }
             let v;
             if (legal === 1) v = -search(depth - 1, -beta, -alpha, ply + 1, true);
             else {
@@ -639,6 +725,7 @@
     function think(opts) {
         const timeMs = opts.timeMs || 2000, maxDepth = opts.maxDepth || 64;
         noiseAmp = opts.noise || 0;
+        strong = !!opts.strong;
         noiseSeed = (Math.random() * 0x7fffffff) | 0;
         stopTime = Date.now() + timeMs; stopped = false; nodes = 0;
         killers.fill(0);
@@ -687,6 +774,7 @@
             if (iterBest && (!stopped || iterBest === best || iterScore > bestScore)) { best = iterBest; if (!stopped) bestScore = iterScore; }
             if (stopped) break;
             done = depth;
+            if (opts.onIter) opts.onIter({ move: best, score: bestScore, depth, nodes });
             if (Math.abs(bestScore) > MATE_BOUND && depth > 6) break; // mat topildi
             if (Date.now() > stopTime - timeMs * 0.45) break;           // keyingi çuqurlikka vaqt yetmaydi
         }
@@ -708,14 +796,16 @@
         return hashLo + ':' + hashHi;
     }
 
-    function bestMove(req) {
+    function bestMove(req, onIter) {
         loadFromApp(req.board, req.turn, req.ep);
         pushHistoryKeys(req.history);
         // Joriy pozitsiya ham tarixda bölsin
         H_LO[hsp] = hashLo; H_HI[hsp] = hashHi; hsp++;
         half = Math.min(req.halfmove || 0, 99);
-        const res = think({ timeMs: req.timeMs, maxDepth: req.maxDepth, noise: req.noise });
-        if (!res) return null;
+        const res = think({ timeMs: req.timeMs, maxDepth: req.maxDepth, noise: req.noise, strong: !!req.strong, onIter });
+        return res ? toApp(res) : null;
+    }
+    function toApp(res) {
         const f = mFrom(res.move), t = mTo(res.move), pr = mPromo(res.move);
         return {
             from: { r: f >> 4, c: f & 7 }, to: { r: t >> 4, c: t & 7 },
@@ -739,6 +829,21 @@
     const api = {
         bestMove, positionKey,
         // test uçun
+        _see: (uci) => { const n = generate(0, false); for (let i = 0; i < n; i++) { const m = MOVES[i]; const nm = (q) => String.fromCharCode(97 + (q & 7)) + (8 - (q >> 4)); if (nm(mFrom(m)) + nm(mTo(m)) === uci) return see(m); } return null; },
+        _play: (uci) => {
+            const n = generate(0, false);
+            const nm = (q) => String.fromCharCode(97 + (q & 7)) + (8 - (q >> 4));
+            for (let i = 0; i < n; i++) {
+                const m = MOVES[i];
+                if (nm(mFrom(m)) + nm(mTo(m)) + (mPromo(m) ? LETTER[mPromo(m)] : '') === uci && make(m)) return true;
+            }
+            return false;
+        },
+        _status: () => {
+            const n = generate(0, false); let legal = 0;
+            for (let i = 0; i < n; i++) { if (make(MOVES[i])) { legal++; unmake(); } }
+            return { legal, check: inCheck(), half, rep: isRepetition() };
+        },
         _loadFEN: loadFEN, _perft: (d) => perft(d), _think: (o) => {
             const r = think(o); if (!r) return null;
             const f = mFrom(r.move), t = mTo(r.move);
@@ -752,7 +857,11 @@
         self.onmessage = (e) => {
             const { id, req } = e.data || {};
             let result = null, error = null;
-            try { result = bestMove(req); } catch (err) { error = String(err && err.message || err); }
+            // req.progress — har bir tugallangan çuqurlikdan keyin oraliq natija yuboriladi
+            const onIter = req && req.progress
+                ? (r) => self.postMessage({ id, progress: toApp(r) })
+                : null;
+            try { result = bestMove(req, onIter); } catch (err) { error = String(err && err.message || err); }
             self.postMessage({ id, result, error });
         };
     } else {

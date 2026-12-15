@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=36">
 <link rel="stylesheet" href="../_shared/gamify.css?v=1">
 <script>
 (function(){try{var m=localStorage.getItem('shaxmat_mode');if(m!=='light'&&m!=='dark'){m=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-mode',m);}catch(e){document.documentElement.setAttribute('data-mode','dark');}})();
@@ -58,6 +58,7 @@
                     <span class="mode-icon"><i class="bi bi-cpu"></i></span>
                     <div><h2>AI bilan</h2><p>Kompyuter raqib — istalgan payt</p></div>
                 </div>
+                <div class="coin-banner hidden" id="coin-banner" role="note"></div>
                 <div class="choice-list">
                     <button class="choice diff-btn" data-mode="ai" data-diff="easy">
                         <span class="choice-ico easy"><i class="bi bi-emoji-smile"></i></span>
@@ -143,6 +144,10 @@
                     <button class="theme-swatch" data-theme="emerald" title="Yaşil" aria-label="Yaşil taxta"><i></i><i></i></button>
                     <button class="theme-swatch" data-theme="ocean" title="Kök" aria-label="Kök taxta"><i></i><i></i></button>
                     <button class="theme-swatch" data-theme="marble" title="Marmar" aria-label="Marmar taxta"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="neon" title="Neon" aria-label="Neon taxta (animatsiyali)"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="galaxy" title="Galaktika" aria-label="Galaktika taxta (animatsiyali)"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="ice" title="Qişki" aria-label="Qişki taxta (animatsiyali)"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="gold" title="Şohona" aria-label="Şohona taxta (animatsiyali)"><i></i><i></i></button>
                 </div>
             </div>
             <div id="gamify-slot"></div>
@@ -270,6 +275,10 @@
                     <button class="theme-swatch" data-theme="emerald" title="Yaşil" aria-label="Yaşil taxta"><i></i><i></i></button>
                     <button class="theme-swatch" data-theme="ocean" title="Kök" aria-label="Kök taxta"><i></i><i></i></button>
                     <button class="theme-swatch" data-theme="marble" title="Marmar" aria-label="Marmar taxta"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="neon" title="Neon" aria-label="Neon taxta (animatsiyali)"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="galaxy" title="Galaktika" aria-label="Galaktika taxta (animatsiyali)"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="ice" title="Qişki" aria-label="Qişki taxta (animatsiyali)"><i></i><i></i></button>
+                    <button class="theme-swatch" data-theme="gold" title="Şohona" aria-label="Şohona taxta (animatsiyali)"><i></i><i></i></button>
                 </div>
             </div>
         </aside>
@@ -407,8 +416,8 @@
     </div>
 </div>
 
-<script src="engine.js?v=1"></script>
-<script src="app.js?v=20"></script>
-<script src="../_shared/gamify.js?v=1"></script>
+<script src="engine.js?v=3"></script>
+<script src="app.js?v=29"></script>
+<script src="../_shared/gamify.js?v=2"></script>
 </body>
 </html>

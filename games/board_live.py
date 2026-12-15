@@ -58,14 +58,11 @@ def running_side(match):
     """Hozir qaysi tomonning soati yurmoqda (None — heç biri).
 
     Har bir tomonning birinçi yurişi bepul (soat ikkinçi yarim-yurişdan keyin
-    yura boşlaydi). Bot tomonining soati yöq — bot faqat öylaş vaqtida öynaydi.
+    yura boşlaydi). Bot öyinida botning ham soati bor — u ham vaqtga qarab öynaydi.
     """
     if match.status != 'active' or not match.time_base or match.turn_started_at is None:
         return None
-    role = match.current_turn
-    if match.mode == 'ai' and role == match.ai_role:
-        return None
-    return role
+    return match.current_turn
 
 
 def remaining_ms(match, role, now=None):
@@ -83,11 +80,8 @@ def clock_payload(match, now=None):
     if not match.time_base:
         return None
     now = now or timezone.now()
-    ai_role = match.ai_role
 
     def left(role):
-        if role == ai_role:
-            return None
         v = remaining_ms(match, role, now)
         return None if v is None else max(0, v)
 

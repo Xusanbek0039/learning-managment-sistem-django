@@ -34,7 +34,7 @@ let LMS_USER = null;
 
 // ============== TEMA TIZIMI ==============
 const THEME_KEY = 'shaxmat_theme';
-const THEMES = ['wood', 'walnut', 'emerald', 'ocean', 'marble'];
+const THEMES = ['wood', 'walnut', 'emerald', 'ocean', 'marble', 'neon', 'galaxy', 'ice', 'gold'];
 
 function applyTheme(theme) {
     if (!THEMES.includes(theme)) theme = 'wood';
@@ -623,6 +623,7 @@ function startGame(initialState = null) {
     moveHistory = [];
     capturedByWhite = [];
     capturedByBlack = [];
+    _capsPrev.white = _capsPrev.black = 0;
     enPassantTarget = null;
     resultSubmitted = false;
     _endPauseStarted = false;
@@ -814,17 +815,97 @@ function renderBoard() {
     }
 }
 
+// Yegan figuralar öyinçi kartoçkasida: asl rangida, turlari böyiça guruhlangan,
+// material farqi (+3) bilan. Yangi yeyilgan dona "new" belgisi oladi (uçib kelib tuşadi).
+const _capsPrev = { white: 0, black: 0 };
 function updateCapturedDisplay() {
-    // Yegan figuralar öyinçi kartoçkasida, material farqi (+3) bilan
     const order = 'qrbnp';
+    const NAMES = { q: 'vazir', r: 'ladya', b: 'fil', n: 'ot', p: 'piyoda' };
     const sum = (list) => list.reduce((a, p) => a + (VAL[p] || 0), 0);
     const diff = sum(capturedByWhite) - sum(capturedByBlack);   // oq nuqtai nazaridan
-    const html = (list, adv) => list.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b))
-        .map(p => pieceGlyph(p)).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '');
+    const render = (el, list, by, adv) => {
+        if (!el) return;
+        const grew = list.length > _capsPrev[by];
+        const newType = grew ? list[list.length - 1] : null;
+        _capsPrev[by] = list.length;
+        const victim = by === 'white' ? 'black' : 'white';
+        const sorted = list.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        let markNew = newType, html = '', prev = null;
+        sorted.forEach((p, i) => {
+            const isNew = markNew === p && sorted.lastIndexOf(p) === i;
+            if (isNew) markNew = null;
+            html += `<span class="cap-pc ${victim}${prev && prev !== p ? ' gap' : ''}${isNew ? ' new' : ''}">${pieceGlyph(p)}</span>`;
+            prev = p;
+        });
+        if (adv > 0) html += `<span class="adv">+${adv}</span>`;
+        el.innerHTML = html;
+        const counts = {};
+        list.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+        el.title = list.length ? 'Yegan: ' + order.split('').filter(p => counts[p]).map(p => `${counts[p]} ${NAMES[p]}`).join(', ') : '';
+    };
     const mineW = PLAYER_COLOR === 'white';
-    const selfEl = $('caps-self'), oppEl = $('caps-opp');
-    if (selfEl) selfEl.innerHTML = html(mineW ? capturedByWhite : capturedByBlack, mineW ? diff : -diff);
-    if (oppEl) oppEl.innerHTML = html(mineW ? capturedByBlack : capturedByWhite, mineW ? -diff : diff);
+    render($(mineW ? 'caps-self' : 'caps-opp'), capturedByWhite, 'white', diff);
+    render($(mineW ? 'caps-opp' : 'caps-self'), capturedByBlack, 'black', -diff);
+}
+
+// ---------- Yeyiş animatsiyasi ----------
+// Katakda zarb tölqini va uçqunlar, yeyilgan dona esa yeganning kartoçkasiga uçib boradi.
+function _reducedMotion() {
+    return document.documentElement.getAttribute('data-motion') === 'reduce' ||
+        (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function animateCapture(sq, type, victimColor, capturerColor) {
+    const tray = $(capturerColor === PLAYER_COLOR ? 'caps-self' : 'caps-opp');
+    const slot = tray && tray.querySelector('.cap-pc.new');
+    const reveal = () => { if (slot) { slot.classList.remove('new'); slot.classList.add('landed'); } };
+    const cell = document.querySelector(`#board .cell[data-r="${sq.r}"][data-c="${sq.c}"]`);
+    if (!cell || _reducedMotion() || !document.body.animate) { reveal(); return; }
+    const rc = cell.getBoundingClientRect();
+    const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, s = rc.width;
+
+    const fx = document.createElement('div');
+    fx.className = 'cap-fx';
+    fx.style.cssText = `left:${cx}px;top:${cy}px`;
+    document.body.appendChild(fx);
+
+    // Zarb tölqini
+    const ring = document.createElement('i');
+    ring.className = 'cap-ring';
+    ring.style.width = ring.style.height = s + 'px';
+    fx.appendChild(ring);
+    ring.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .9 },
+                  { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 0 }],
+                 { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    // Uçqunlar
+    for (let i = 0; i < 10; i++) {
+        const sp = document.createElement('i');
+        sp.className = 'cap-spark';
+        fx.appendChild(sp);
+        const ang = (i / 10) * Math.PI * 2 + Math.random() * .5, dist = s * (.45 + Math.random() * .35);
+        sp.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+                    { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.2)`, opacity: 0 }],
+                   { duration: 480 + Math.random() * 180, easing: 'cubic-bezier(.1,.7,.3,1)' });
+    }
+    // Yeyilgan dona — kartoçkaga uçadi
+    const ghost = document.createElement('span');
+    ghost.className = 'cap-ghost piece-wrap ' + victimColor;
+    ghost.textContent = pieceGlyph(type);
+    ghost.style.fontSize = (s * 0.78) + 'px';
+    ghost.style.setProperty('-webkit-text-stroke', `${Math.max(1, s * (victimColor === 'white' ? .028 : .02))}px ${victimColor === 'white' ? 'var(--pc-w-edge)' : 'var(--pc-b-edge)'}`);
+    fx.appendChild(ghost);
+    let dx = 0, dy = -s * 0.8;
+    if (slot) {
+        const tr = slot.getBoundingClientRect();
+        dx = tr.left + tr.width / 2 - cx; dy = tr.top + tr.height / 2 - cy;
+    }
+    const endScale = slot ? Math.max(.2, slot.getBoundingClientRect().height / (s * .78)) : .3;
+    const anim = ghost.animate([
+        { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1, filter: 'brightness(1)' },
+        { transform: 'translate(-50%,-62%) scale(1.25) rotate(-12deg)', opacity: 1, filter: 'brightness(1.6)', offset: .22 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${endScale}) rotate(8deg)`, opacity: slot ? .95 : 0, filter: 'brightness(1)' },
+    ], { duration: 720, easing: 'cubic-bezier(.5,0,.25,1)' });
+    anim.onfinish = () => { reveal(); fx.remove(); };
+    setTimeout(() => { if (fx.isConnected) { reveal(); fx.remove(); } }, 1500);   // zaxira
 }
 
 function updateTurnUI() {
@@ -1153,6 +1234,7 @@ async function applyMove(m) {
     const piece = board[m.from.r][m.from.c];
     const target = board[m.to.r][m.to.c];
     const captured = m.enPassant ? board[m.from.r][m.to.c] : target;
+    const capSq = m.enPassant ? { r: m.from.r, c: m.to.c } : m.to;
 
     if (captured) {
         if (piece.color === 'white') capturedByWhite.push(captured.type);
@@ -1175,6 +1257,7 @@ async function applyMove(m) {
     updateCapturedDisplay();
     renderBoard();
     updateTurnUI();
+    if (captured) animateCapture(capSq, captured.type, captured.color, piece.color);
 
     // Ovoz: şox > yutiş > oddiy yuriş
     if (isInCheck(board, currentTurn)) playCheck();
@@ -1532,7 +1615,7 @@ const _enginePending = new Map();
 function _initEngineWorker() {
     if (_engineWorker || !window.Worker) return;
     try {
-        _engineWorker = new Worker('engine.js?v=1');
+        _engineWorker = new Worker('engine.js?v=3');
         _engineWorker.onmessage = (e) => {
             const { id, result, error } = e.data || {};
             const cb = _enginePending.get(id);
@@ -1588,6 +1671,18 @@ function _engineSync(req, cb) {
     }, 30);
 }
 
+// Soatli öyinda bot ham vaqtini taqsimlaydi: qolgan vaqtning ~1/30 qismi + qöşimçaning 80%,
+// lekin darajasining odatiy vaqtidan oşmaydi. Tarmoq kecikişi uçun zaxira qoldiriladi.
+function botThinkMs(color, levelMs) {
+    const left = liveClockMs(color);
+    if (left == null) return levelMs;
+    const inc = (serverClock && serverClock.inc || 0) * 1000;
+    let t = left / 30 + inc * 0.8;
+    if (left < 10000) t = left / 50;              // vaqt juda kam — tez öynaydi
+    t = Math.min(levelMs, t, Math.max(0, left - 1500));
+    return Math.max(80, Math.round(t));
+}
+
 function aiMove() {
     if (resultSubmitted || _endPauseStarted) return;
     const color = PLAYER_COLOR === 'white' ? 'black' : 'white';
@@ -1600,8 +1695,9 @@ function aiMove() {
     const req = {
         board, turn: color, ep: enPassantTarget,
         history: positionKeys.slice(0, -1), halfmove: halfmoveClock(),
-        timeMs: lvl.timeMs, maxDepth: lvl.maxDepth, noise: lvl.noise,
+        timeMs: botThinkMs(color, lvl.timeMs), maxDepth: lvl.maxDepth, noise: lvl.noise,
     };
+    const clocked = liveClockMs(color) != null;
     _engineRequest(req, (res) => {
         // Öyin almaşgan / tugagan bölsa — javobni taşlab yuboramiz
         if (serial !== _gameSerial || resultSubmitted || _endPauseStarted) { setAiThinking(false); return; }
@@ -1618,7 +1714,9 @@ function aiMove() {
             if (chosen.promotion) chosen.promoTo = 'q';
         }
         // Juda tez javob insonga ğalati körinmasin — kamida ~0.4 s
-        const wait = Math.max(0, 400 - (Date.now() - startedAt));
+        // (soatli öyinda vaqt kam qolganda kutmaymiz)
+        const left = liveClockMs(color);
+        const wait = (clocked && left != null && left < 30000) ? 0 : Math.max(0, 400 - (Date.now() - startedAt));
         setTimeout(() => {
             setAiThinking(false);
             if (serial !== _gameSerial || resultSubmitted || _endPauseStarted) return;
@@ -1710,7 +1808,7 @@ function endGame(winner) {
     if (result === 'win') playWin();
     else if (result === 'lose') playLose();
 
-    if (window.Gamify) Gamify.onResult(result, score, MODE === 'ai' ? 'ai' : 'mp');
+    if (window.Gamify) Gamify.onResult(result, score, MODE === 'ai' ? 'ai' : 'mp', { card: false });
 
     announce(result === 'win' ? 'Öyin tugadi: siz ğalaba qozondingiz!' : result === 'lose' ? 'Öyin tugadi: siz mağlub böldingiz' : 'Öyin tugadi: durang');
     showResult(result, score, elapsed);
@@ -1798,8 +1896,11 @@ async function submitAiResult(result, score, time) {
         if (data.illegal) { showIllegalResult(data.error); return; }
         if (res.ok && data.ok) {
             $('submit-status').className = 'submit-status success';
-            const coinMsg = data.coins_awarded ? `  +${data.coins_awarded} coin 🎉` : '';
+            let coinMsg = data.coins_awarded ? `  +${Number(data.coins_awarded).toLocaleString('ru-RU')} coin 🎉` : '';
+            // Ğalaba, lekin coin yöq (bugun olingan, qisqa partiya...) — sababini körsatamiz
+            if (!data.coins_awarded && result === 'win' && data.coin_reason) coinMsg = ` · <span class="coin-note">${esc(data.coin_reason)}</span>`;
             if (data.coins_awarded && LMS_USER && LMS_USER.coins != null) LMS_USER.coins += data.coins_awarded;
+            if (data.coins_awarded && !AI_COIN_TODAY.includes(DIFFICULTY)) { AI_COIN_TODAY.push(DIFFICULTY); renderCoinInfo(); }
             $('submit-status').innerHTML = `<i class="bi bi-check-circle-fill"></i> Saqlandi (ID: ${data.attempt_id})${coinMsg}`;
             updateCompetitionReplay(data);
         } else {
@@ -2097,6 +2198,10 @@ async function pollMatchState() {
             updateCapturedDisplay();
             renderBoard();
             updateTurnUI();
+            if (hasNewMove && m.last_move && m.last_move.captured && m.last_move.to) {
+                const mover = m.last_move.color === 'black' ? 'black' : 'white';
+                animateCapture(m.last_move.to, m.last_move.captured, mover === 'white' ? 'black' : 'white', mover);
+            }
         }
         if (isEnded) {
             // Oldin taxta DOM yangilansin, keyin 30s pauza oynasi çiqsin
@@ -2156,8 +2261,21 @@ async function sendMpMove(winner = null, great = false) {
 }
 
 // ============== AX (faqat admin, coinsiz rejimlar) ==============
+// Shift+Tab — eng yaxşi yurişni körsatadi. Faqat BITTA yuriş körsatiladi: dvigatel uni
+// ketma-ket ikki çuqurlikda (kamida MIN_DEPTH) tasdiqlagaç strelka çiziladi va qulflanadi —
+// keyingi çuqurliklarda boşqa yurişga sakramaydi (faqat baho/çuqurlik yangilanadi).
 (function () {
-    let busy = false, shownAt = -1, svg = null;
+    const HINT_MS = 30000;   // Grossmeyster 6 s — maslahatçi 30 s gaça (va oldindan) öylaydi
+    const MIN_DEPTH = 14;    // bundan sayozroq natija körsatilmaydi (Grossmeyster bot ~12-15 çuqurlikda öynaydi)
+    const MAX_WAIT_MS = 4000; // bosilgandan keyin şunça kutib ham tasdiq bölmasa — eng çuqur natija
+    const NS = 'http://www.w3.org/2000/svg';
+    let busy = false, shownAt = -1;
+    let hw = null, hwKey = null, hwId = 0, hwDone = false, visible = false, sched = false;
+    // Barqarorlik: körsatilayotgan natija + almaştirişga nomzod
+    let stable = null, latest = null, finalDone = false;
+    let streak = 0, lastK = null, locked = false, waitTimer = null;
+    // Körinadigan qatlam
+    let ov = null, shownKey = null;
 
     function allowed() {
         if (!LMS_USER || !LMS_USER.ax) return false;
@@ -2167,89 +2285,245 @@ async function sendMpMove(winner = null, great = false) {
         return currentTurn === PLAYER_COLOR;
     }
 
-    function clear() {
-        if (svg) { svg.remove(); svg = null; }
-        shownAt = -1;
+    const keyOf = (r) => r.from.r + ',' + r.from.c + '>' + r.to.r + ',' + r.to.c;
+    const isMate = (r) => Math.abs(r.score || 0) > 29000;
+
+    function resetStable() {
+        stable = latest = lastK = null; streak = 0; finalDone = false; locked = false;
+        if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
     }
 
-    function cellCenter(boardEl, r, c) {
+    // Yangi natijani qabul qiladi: true — körinişni yangilaş kerak
+    function consider(r, final) {
+        latest = r;
+        if (final) finalDone = true;
+        const k = keyOf(r);
+        streak = k === lastK ? streak + 1 : 1;
+        lastK = k;
+        if (locked) {                        // strelka çizilgan — faqat şu yurişning bahosi yangilanadi
+            if (stable && k === keyOf(stable)) stable = r;
+            return true;
+        }
+        if (final || isMate(r) || (r.depth >= MIN_DEPTH && streak >= 2)) stable = r;
+        return true;
+    }
+
+    // ---------- Çiziş ----------
+    function fmtScore(sc) {
+        if (Math.abs(sc) > 29000) { const n = Math.ceil((30000 - Math.abs(sc)) / 2); return (sc > 0 ? 'M' : '-M') + n; }
+        return (sc >= 0 ? '+' : '') + (sc / 100).toFixed(1);
+    }
+    const sqName = (p) => 'abcdefgh'[p.c] + (8 - p.r);
+
+    function cellCenter(s, r, c) {
         const dr = PLAYER_COLOR === 'white' ? r : 7 - r;
         const dc = PLAYER_COLOR === 'white' ? c : 7 - c;
-        const s = boardEl.clientWidth / 8;
-        return { x: (dc + 0.5) * s, y: (dr + 0.5) * s, s };
+        return { x: (dc + 0.5) * s, y: (dr + 0.5) * s };
     }
 
-    function draw(res) {
-        clear();
+    function ensureOverlay() {
         const boardEl = $('board');
         const frame = boardEl && boardEl.parentElement;
-        if (!frame) return;
-        const a = cellCenter(boardEl, res.from.r, res.from.c);
-        const b = cellCenter(boardEl, res.to.r, res.to.c);
-        const ns = 'http://www.w3.org/2000/svg';
-        svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('width', boardEl.clientWidth);
-        svg.setAttribute('height', boardEl.clientHeight);
-        svg.style.cssText = `position:absolute;left:${boardEl.offsetLeft}px;top:${boardEl.offsetTop}px;pointer-events:none;z-index:20;opacity:.55`;
-        const w = a.s * 0.16;
-        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len, uy = dy / len, head = a.s * 0.38;
-        const ex = b.x - ux * head, ey = b.y - uy * head;
-        const line = document.createElementNS(ns, 'line');
-        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
-        line.setAttribute('x2', ex); line.setAttribute('y2', ey);
-        line.setAttribute('stroke', '#22c55e'); line.setAttribute('stroke-width', w);
-        line.setAttribute('stroke-linecap', 'round');
-        const px = -uy * head * 0.6, py = ux * head * 0.6;
-        const poly = document.createElementNS(ns, 'polygon');
-        poly.setAttribute('points', `${b.x},${b.y} ${ex + px},${ey + py} ${ex - px},${ey - py}`);
-        poly.setAttribute('fill', '#22c55e');
-        svg.appendChild(line); svg.appendChild(poly);
-
-        // Baho (öyinçi nuqtai nazaridan, yuriş qilayotgan tomon = öyinçi)
-        const sc = res.score || 0;
-        let txt;
-        if (Math.abs(sc) > 29000) {
-            const n = Math.ceil((30000 - Math.abs(sc)) / 2);
-            txt = (sc > 0 ? '#' : '-#') + n;
-        } else {
-            txt = (sc >= 0 ? '+' : '') + (sc / 100).toFixed(1);
+        if (!frame) return null;
+        if (!ov || !ov.root.isConnected) {
+            const root = document.createElement('div');
+            root.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;overflow:visible';
+            root.className = 'ax-ov';
+            root.innerHTML =
+                `<svg class="ax-svg" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible"><defs>
+                    <linearGradient id="axGrad" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#34d399" stop-opacity=".25"/><stop offset="1" stop-color="#10b981"/></linearGradient>
+                    <filter id="axGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                </defs></svg>
+                <div class="ax-badge" style="position:absolute;left:8px;top:8px"><span class="ax-dot"></span><b class="ax-ev">…</b><span class="ax-mv"></span><span class="ax-d"></span></div>`;
+            frame.appendChild(root);
+            ov = { root, svg: root.querySelector('svg'), grad: root.querySelector('#axGrad'),
+                   badge: root.querySelector('.ax-badge') };
+            shownKey = null;
+            requestAnimationFrame(() => root.classList.add('on'));
         }
-        const t = document.createElementNS(ns, 'text');
-        t.setAttribute('x', 4); t.setAttribute('y', a.s * 0.28);
-        t.setAttribute('fill', '#22c55e'); t.setAttribute('font-size', Math.max(10, a.s * 0.22));
-        t.setAttribute('font-family', 'monospace'); t.setAttribute('font-weight', '700');
-        t.textContent = txt;
-        svg.appendChild(t);
+        const W = boardEl.clientWidth, H = boardEl.clientHeight;
+        // Joylaşuv inline: style.css eski (keşdan) bölsa ham qatlam taxtani çözib yubormaydi
+        ov.root.style.cssText = `position:absolute;left:${boardEl.offsetLeft}px;top:${boardEl.offsetTop}px;` +
+            `width:${W}px;height:${H}px;pointer-events:none;z-index:20;overflow:visible`;
+        ov.svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        return { s: W / 8 };
+    }
 
-        frame.appendChild(svg);
+    function el(tag, attrs) {
+        const e = document.createElementNS(NS, tag);
+        for (const k in attrs) e.setAttribute(k, attrs[k]);
+        return e;
+    }
+
+    function buildArrow(res, s) {
+        const a = cellCenter(s, res.from.r, res.from.c), b = cellCenter(s, res.to.r, res.to.c);
+        const g = el('g', { class: 'ax-arrow' });
+        // Boşlanğiç katak va nişon
+        g.appendChild(el('rect', { class: 'ax-from', x: a.x - s / 2 + 2, y: a.y - s / 2 + 2, width: s - 4, height: s - 4, rx: s * 0.14 }));
+        g.appendChild(el('circle', { class: 'ax-target', cx: b.x, cy: b.y, r: s * 0.42 }));
+        // Yöl: ot uçun "L" şakli, qolganlari töğri
+        const adr = Math.abs(res.to.r - res.from.r), adc = Math.abs(res.to.c - res.from.c);
+        const pts = [a];
+        if ((adr === 1 && adc === 2) || (adr === 2 && adc === 1)) {
+            pts.push(Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? { x: a.x, y: b.y } : { x: b.x, y: a.y });
+        }
+        const last = pts[pts.length - 1];
+        const dx = b.x - last.x, dy = b.y - last.y, len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len, head = s * 0.4, w = s * 0.15;
+        const ex = b.x - ux * head * 0.85, ey = b.y - uy * head * 0.85;
+        const d = 'M' + pts.map(p => p.x + ' ' + p.y).join(' L') + ` L${ex} ${ey}`;
+        ov.grad.setAttribute('x1', a.x); ov.grad.setAttribute('y1', a.y);
+        ov.grad.setAttribute('x2', b.x); ov.grad.setAttribute('y2', b.y);
+        const path = el('path', { class: 'ax-shaft', d, 'stroke-width': w, stroke: 'url(#axGrad)', filter: 'url(#axGlow)' });
+        g.appendChild(path);
+        const px = -uy * head * 0.62, py = ux * head * 0.62;
+        const tip = { x: b.x - ux * s * 0.06, y: b.y - uy * s * 0.06 };
+        const bx = b.x - ux * head, by = b.y - uy * head;
+        g.appendChild(el('polygon', { class: 'ax-head', filter: 'url(#axGlow)',
+            points: `${tip.x},${tip.y} ${bx + px},${by + py} ${bx - px},${by - py}` }));
+        // Çiziladigan animatsiya uçun yöl uzunligi
+        let L = 0;
+        for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        L += Math.hypot(ex - last.x, ey - last.y);
+        path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+        return g;
+    }
+
+    function render() {
+        if (!visible) return;
+        const geo = ensureOverlay();
+        if (!geo) return;
+        const r = stable;
+        const searching = !finalDone && !(stable && isMate(stable) && stable.score > 0);
+        ov.badge.classList.toggle('busy', searching);
+        if (!r) {
+            ov.badge.querySelector('.ax-ev').textContent = 'Tahlil';
+            ov.badge.querySelector('.ax-mv').textContent = '';
+            ov.badge.querySelector('.ax-d').textContent = latest ? 'd' + latest.depth : '';
+            return;
+        }
+        const ev = ov.badge.querySelector('.ax-ev');
+        ev.textContent = fmtScore(r.score || 0);
+        ev.className = 'ax-ev ' + ((r.score || 0) >= 0 ? 'pos' : 'neg');
+        ov.badge.querySelector('.ax-mv').textContent = sqName(r.from) + '→' + sqName(r.to);
+        ov.badge.querySelector('.ax-d').textContent = 'd' + Math.max(r.depth || 0, latest ? latest.depth || 0 : 0);
+        const k = keyOf(r);
+        if (k !== shownKey) {
+            ov.svg.querySelectorAll('.ax-arrow:not(.out)').forEach(g => {
+                g.classList.add('out');
+                setTimeout(() => g.remove(), 320);
+            });
+            const g = buildArrow(r, geo.s);
+            ov.svg.appendChild(g);
+            g.getBoundingClientRect();         // animatsiya boşlanişi uçun
+            g.classList.add('in');
+            shownKey = k;
+            locked = true;                     // bitta yuriş — boşqasiga sakramaydi
+        }
         shownAt = moveHistory.length;
+    }
+
+    function hide(instant) {
+        visible = false;
+        shownAt = -1; shownKey = null; locked = false;
+        if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+        if (!ov) return;
+        const root = ov.root;
+        ov = null;
+        if (instant) { root.remove(); return; }
+        root.classList.remove('on');
+        setTimeout(() => root.remove(), 260);
+    }
+
+    // ---------- Fon tahlili (ponder) ----------
+    function posKey() { return _gameSerial + '|' + moveHistory.length + '|' + currentTurn; }
+
+    function stopHint() {
+        if (hw && !hwDone) { hw.terminate(); hw = null; }  // band workerni töxtatib bölmaydi — yangidan
+        hwKey = null; hwId++;
+        resetStable();
+    }
+
+    function onHint(e) {
+        const d = e.data || {};
+        if (d.id !== hwId) return;
+        const final = d.result !== undefined || !!d.error;
+        if (final) hwDone = true;
+        const r = d.result || d.progress;
+        if (hwKey !== posKey() || !allowed()) return;
+        if (!r) { if (final) { finalDone = true; render(); } return; }
+        if (consider(r, final)) render();
+    }
+
+    function startHint() {
+        const key = posKey();
+        if (hwKey === key) return;
+        stopHint();
+        if (!window.Worker) return;
+        if (!hw) {
+            try { hw = new Worker('engine.js?v=3&tt=21'); } catch (_) { hw = null; return; }
+            hw.onmessage = onHint;
+            hw.onerror = () => { if (hw) hw.terminate(); hw = null; hwKey = null; };
+        }
+        hwKey = key; hwDone = false;
+        hw.postMessage({ id: ++hwId, req: {
+            board, turn: PLAYER_COLOR, ep: enPassantTarget,
+            history: positionKeys.slice(0, -1), halfmove: halfmoveClock(),
+            timeMs: HINT_MS, maxDepth: 64, noise: 0, progress: true, strong: true,
+        } });
+    }
+
+    function sync() {
+        sched = false;
+        if (allowed()) startHint();
+        else { if (visible) hide(true); if (hwKey) stopHint(); }
     }
 
     // Yuriş qilinganda / taxta yangilanganda strelkani olib taşlaymiz
     const _render = renderBoard;
     renderBoard = function () {
         _render.apply(this, arguments);
-        if (svg && moveHistory.length !== shownAt) clear();
+        if (visible && moveHistory.length !== shownAt && shownAt !== -1) hide(true);
+        if (LMS_USER && LMS_USER.ax && !sched) { sched = true; setTimeout(sync, 0); }
     };
+    window.addEventListener('resize', () => { if (visible && ov) { shownKey = null; ov.svg.querySelectorAll('.ax-arrow').forEach(g => g.remove()); render(); } });
 
     document.addEventListener('keydown', (e) => {
         if (!(e.key === 'Tab' && e.shiftKey)) return;
         if (!allowed()) return;                 // ruxsat yöq — oddiy Shift+Tab işlayveradi
         e.preventDefault();
         e.stopPropagation();
-        if (svg) { clear(); return; }           // qayta bosilsa — yaşiriladi
+        if (visible) { hide(false); return; }   // qayta bosilsa — yaşiriladi
+        visible = true;
+        shownAt = moveHistory.length;
+        if (window.Worker) {
+            startHint();
+            render();                           // fonda topilgan barqaror yuriş — darhol
+            // Hali tasdiqlanmagan bölsa — ozgina kutib, eng sönggi natijani körsatamiz
+            const serial = _gameSerial, mc = moveHistory.length;
+            if (waitTimer) clearTimeout(waitTimer);
+            waitTimer = setTimeout(() => {
+                waitTimer = null;
+                if (!visible || stable || !latest || serial !== _gameSerial || mc !== moveHistory.length) return;
+                stable = latest;
+                render();
+            }, MAX_WAIT_MS);
+            return;
+        }
+        // Worker yöq (eski brauzer) — asosiy oqimda bir marta
+        render();
         if (busy) return;
         busy = true;
         const serial = _gameSerial, mc = moveHistory.length;
         _engineRequest({
             board, turn: PLAYER_COLOR, ep: enPassantTarget,
             history: positionKeys.slice(0, -1), halfmove: halfmoveClock(),
-            timeMs: 3000, maxDepth: 64, noise: 0,
+            timeMs: 8000, maxDepth: 64, noise: 0, strong: true,
         }, (res) => {
             busy = false;
-            if (!res || serial !== _gameSerial || mc !== moveHistory.length || !allowed()) return;
-            draw(res);
+            if (!res || serial !== _gameSerial || mc !== moveHistory.length || !allowed() || !visible) return;
+            consider(res, true);
+            render();
         });
     }, true);
 })();
@@ -2260,7 +2534,8 @@ async function sendMpMove(winner = null, great = false) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 let TIME_CONTROLS = [[0, 0], [60, 0], [180, 0], [180, 2], [300, 0], [300, 3], [600, 0], [600, 5], [900, 10], [1800, 0]];
 let CHAT_PHRASES = { gl: "Omad! 🍀", gg: "Yaxşi öyin! 🤝", hi: "Salom! 👋", thx: "Rahmat! 🙏", nice: "Ajoyib yuriş! 🔥", wow: "Zör! 😮" };
-let AI_REWARDS = { easy: 5000, medium: 8000, hard: 10000 };
+let AI_REWARDS = { easy: 5000, medium: 7500, hard: 10000 };
+let AI_COIN_ON = false, AI_COIN_TODAY = [];   // bugun coin olingan darajalar
 let TC = { base: 0, inc: 0 };
 let AI_MATCH_ID = null;
 let END_REASON = '';
@@ -2280,14 +2555,39 @@ function applyVerifyExtras(g) {
     if (Array.isArray(g.time_controls) && g.time_controls.length) TIME_CONTROLS = g.time_controls;
     if (g.chat_phrases && typeof g.chat_phrases === 'object') CHAT_PHRASES = g.chat_phrases;
     if (g.ai_coin_rewards && typeof g.ai_coin_rewards === 'object') AI_REWARDS = Object.assign({}, AI_REWARDS, g.ai_coin_rewards);
-    document.querySelectorAll('[data-reward]').forEach((el) => {
-        const n = AI_REWARDS[el.dataset.reward];
-        el.textContent = n ? `🪙 +${Number(n).toLocaleString('ru-RU')}` : '';
-        el.title = n ? `Ğalaba uçun ${n} coin` : '';
-    });
+    AI_COIN_ON = !!g.coin_enabled;
+    if (Array.isArray(g.ai_coin_today)) AI_COIN_TODAY = g.ai_coin_today.slice();
+    renderCoinInfo();
     if ($('link-history')) $('link-history').href = LMS_HOST + '/games/board/history/';
     if ($('link-live')) $('link-live').href = LMS_HOST + '/games/live/';
     renderChatPhrases();
+}
+
+// Bot bilan öyin uçun coin mukofoti haqida xabar (menyu) + har bir daraja tugmasidagi belgi
+function renderCoinInfo() {
+    const fmt = (n) => Number(n).toLocaleString('ru-RU');
+    const LV = [['easy', 'Havaskor'], ['medium', 'Usta'], ['hard', 'Grossmeyster']];
+    document.querySelectorAll('[data-reward]').forEach((el) => {
+        const lvl = el.dataset.reward, n = AI_COIN_ON ? AI_REWARDS[lvl] : 0;
+        const done = AI_COIN_TODAY.includes(lvl);
+        el.classList.toggle('done', !!n && done);
+        el.textContent = !n ? '' : (done ? '✓ olindi' : `🪙 +${fmt(n)}`);
+        el.title = !n ? '' : (done ? 'Bu daraja uçun bugungi coin olingan — ertaga yana yutsangiz beriladi'
+                                   : `Ğalaba uçun ${fmt(n)} coin (kuniga 1 marta)`);
+    });
+    const box = $('coin-banner');
+    if (!box) return;
+    const any = AI_COIN_ON && LV.some(([k]) => AI_REWARDS[k] > 0);
+    box.classList.toggle('hidden', !any);
+    if (!any) return;
+    const left = LV.filter(([k]) => AI_REWARDS[k] > 0 && !AI_COIN_TODAY.includes(k)).length;
+    box.innerHTML =
+        `<div class="cb-head"><span class="cb-coin">🪙</span><div><b>Botni yuting — coin oling!</b>` +
+        `<small>Har bir daraja uçun kuniga 1 marta · ${left ? `bugun yana ${left} ta imkoniyat` : 'bugungi barça coinlar olindi — ertaga qayting'}</small></div></div>` +
+        `<div class="cb-levels">` + LV.filter(([k]) => AI_REWARDS[k] > 0).map(([k, name]) => {
+            const done = AI_COIN_TODAY.includes(k);
+            return `<span class="cb-lv ${k}${done ? ' done' : ''}"><em>${name}</em><b>${done ? '✓ olindi' : fmt(AI_REWARDS[k])}</b></span>`;
+        }).join('') + `</div>`;
 }
 
 function tcLabel(base, inc) {
@@ -2375,8 +2675,8 @@ function resetLiveFeatures() {
         AI_MATCH_ID = null;
         if (TC.base) {
             // Server javobi kelguniça mahalliy boşlanğiç qiymat (birinçi yuriş bepul)
+            // Botning ham soati bor — ikkala tomon bir xil vaqt bilan boşlaydi
             serverClock = { base: TC.base, inc: TC.inc, white: TC.base * 1000, black: TC.base * 1000, running: null, label: tcLabel(TC.base, TC.inc) };
-            serverClock[OPP(PLAYER_COLOR)] = null;
             clockRecvAt = Date.now();
         }
     }
@@ -2443,11 +2743,17 @@ function checkLocalFlag(role) {
     const ms = liveClockMs(role);
     if (ms == null || ms > 0) return;
     if (MODE === 'ai') {
-        if (role !== PLAYER_COLOR || _localFlagged) return;
+        if (_localFlagged) return;
         _localFlagged = true;
         END_REASON = 'timeout';
-        announce('Vaqtingiz tugadi');
-        scheduleEndGameDisplay(OPP(PLAYER_COLOR), 30);
+        if (role === PLAYER_COLOR) {
+            announce('Vaqtingiz tugadi');
+            scheduleEndGameDisplay(OPP(PLAYER_COLOR), 30);
+        } else {
+            // Botning vaqti tugadi — ğalaba (raqibda mat uçun kuç yetmasa — durang)
+            announce('Botning vaqti tugadi');
+            scheduleEndGameDisplay(hasMatingMaterial(PLAYER_COLOR) ? PLAYER_COLOR : 'draw', 30);
+        }
         return;
     }
     // Multiplayer: hakam — server. Uni tekşirişga undaymiz (1.5 s da köpi bilan 1 marta).
@@ -2710,6 +3016,16 @@ function insufficientMaterial(b) {
     if (minors.length <= 1) return true;
     // Faqat fillar va hammasi bir xil rangli katakda — mat mumkin emas
     return minors.every(m => m.t === 'b') && minors.every(m => m.sq === minors[0].sq);
+}
+// Server (board_rules.has_mating_material) bilan bir xil: vaqt tugaganda ğalaba yoki durang
+function hasMatingMaterial(color) {
+    const pcs = [];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (p && p.color === color && p.type !== 'k') pcs.push(p.type);
+    }
+    if (!pcs.length) return false;
+    return pcs.some(t => t === 'p' || t === 'r' || t === 'q') || pcs.length >= 2;
 }
 function findPieceSquare(b, color, type) {
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
