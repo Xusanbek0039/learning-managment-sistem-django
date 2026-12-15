@@ -29,6 +29,8 @@ const URLS = {
 const LMS_HOST = API_BASE.replace(/\/api\/v1\/games\/external\/?$/, '');
 
 let LMS_USER = null;
+let IS_GUEST = false;   // havola orqali kirgan, login qilmagan mehmon (games/guest.py)
+const ROOM_FROM_URL = (params.get('room') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
 let SERVICE_FEE_PCT = 15;   // coin tikilganda ğoliblikdan uşlanadigan xizmat haqi (%)
 
 // ============== TEMA TIZIMI ==============
@@ -312,6 +314,11 @@ async function authenticate() {
             return showAuthError('<i class="bi bi-x-octagon-fill"></i> Autentifikatsiya xatosi: ' + (data.error || 'Noma\'lum'));
         }
         LMS_USER = data.user;
+        IS_GUEST = !!(LMS_USER && LMS_USER.guest);
+        if (IS_GUEST) {
+            document.body.classList.add('guest-mode');
+            if ($('btn-back')) $('btn-back').href = (window.RoomShare ? RoomShare.origin : '') + '/';
+        }
         if (data.game && data.game.service_fee_percent != null) SERVICE_FEE_PCT = data.game.service_fee_percent;
         applyRewardTags(data.game && data.game.ai_coin_rewards);
         // Coin tikiliş faqat şaxmatda yoqilgan — boşqa öyinlarda coin tugmasini yaşiramiz
@@ -334,6 +341,13 @@ async function authenticate() {
         } else {
             showScreen('menu');
             initThemePicker();
+            if (IS_GUEST) {
+                showGuestMenu();
+                const err = ROOM_FROM_URL ? await joinRoomByCode(ROOM_FROM_URL) : 'Xona kodi topilmadi';
+                if (err) showGuestMenu(err);
+            } else if (ROOM_FROM_URL) {
+                joinRoomByCode(ROOM_FROM_URL).then(err => { if (err) showToastMsg(err); });
+            }
         }
     } catch (e) {
         showAuthError('<i class="bi bi-wifi-off"></i> Tarmoq xatosi: ' + e.message);
@@ -396,6 +410,122 @@ $('btn-find-casual').onclick = async () => {
     const color = await askColor(false);
     if (color) findMultiplayerMatch('casual', 0, color);
 };
+// ============== DÖST BILAN: XONA (kod / havola) ==============
+let _roomPoll = null;
+function showToastMsg(msg) {
+    const el = document.createElement('div');
+    el.setAttribute('role', 'status');
+    el.textContent = msg;
+    el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9998;padding:10px 16px;border-radius:12px;background:rgba(15,23,42,.94);color:#fff;font-weight:600;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.35);max-width:92vw;transition:opacity .25s';
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2600);
+}
+function showGuestMenu(error) {
+    if (window.RoomShare) RoomShare.guestMenu(document.querySelector('#menu-screen .menu'), {
+        code: ROOM_FROM_URL, error, onRejoin: () => joinRoomByCode(ROOM_FROM_URL),
+    });
+}
+async function roomPost(body) {
+    const res = await fetch(URLS.mpRoom, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ token: TOKEN, game: GAME }, body)),
+    });
+    return res.json().catch(() => ({}));
+}
+function startMpFromMatch(m) {
+    MODE = 'mp';
+    MATCH_ID = m.id;
+    PLAYER_COLOR = m.your_role || PLAYER_COLOR;
+    MP_MODE = m.mode === 'coin' ? 'coin' : 'casual';
+    MP_WAGER = m.wager_coins || 0;
+    if (m.annulled) MP_ANNULLED = m.annulled;
+    const opp = PLAYER_COLOR === 'white' ? m.black_player : m.white_player;
+    OPPONENT = opp ? { name: opp.name, meta: opp.guest ? 'Mehmon' : '@' + opp.username } : { name: 'Raqib', meta: '' };
+    if (_roomPoll) { clearInterval(_roomPoll); _roomPoll = null; }
+    clearInterval(mmInterval);
+    startGame(m.board);
+}
+function waitForRoom(m, titleHtml, statusText) {
+    MODE = 'mp';
+    MATCH_ID = m.id;
+    PLAYER_COLOR = m.your_role || 'white';
+    MP_MODE = m.mode === 'coin' ? 'coin' : 'casual';
+    MP_WAGER = m.wager_coins || 0;
+    showScreen('mm');
+    $('mm-title').innerHTML = titleHtml;
+    $('mm-status').textContent = statusText;
+    $('mm-room').classList.toggle('hidden', !m.room_code);
+    $('mm-room-code').textContent = m.room_code || '—';
+    const shareable = m.room_code && !IS_GUEST && m.mode !== 'coin' && !(m.wager_coins > 0) && !m.invited_user;
+    if (window.RoomShare) RoomShare.render($('room-share'), shareable ? m.room_code : '', 'şaşka');
+    mmStart = Date.now();
+    clearInterval(mmInterval);
+    mmInterval = setInterval(() => { $('mm-timer').textContent = Math.floor((Date.now() - mmStart) / 1000) + 's'; }, 500);
+    if (_roomPoll) clearInterval(_roomPoll);
+    let busy = false;
+    _roomPoll = setInterval(async () => {
+        if (screens.mm.classList.contains('hidden') || !MATCH_ID) { clearInterval(_roomPoll); _roomPoll = null; return; }
+        if (busy) return;
+        busy = true;
+        try {
+            const res = await fetch(URLS.mpState, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: TOKEN, game: GAME, match_id: MATCH_ID }),
+            });
+            const data = await res.json();
+            if (data.ok && data.match.status === 'active') startMpFromMatch(data.match);
+            else if (data.ok && data.match.status !== 'waiting') {
+                clearInterval(_roomPoll); _roomPoll = null;
+                clearInterval(mmInterval);
+                MATCH_ID = null;
+                showScreen('menu');
+                showToastMsg('Xona yopildi');
+            }
+        } catch (_) {} finally { busy = false; }
+    }, 2500);
+}
+async function joinRoomByCode(code) {
+    try {
+        const data = await roomPost({ action: 'join', code });
+        if (!data.ok) return data.error || 'Xona topilmadi';
+        const m = data.match;
+        if (m.status === 'active') startMpFromMatch(m);
+        else waitForRoom(m, '<i class="bi bi-hourglass-split"></i> Xonada', 'Raqib kutilmoqda...');
+        return null;
+    } catch (_) { return 'Tarmoq xatosi'; }
+}
+if ($('btn-create-room')) $('btn-create-room').onclick = async () => {
+    const color = await askColor(false);
+    if (!color) return;
+    try {
+        const data = await roomPost({ action: 'create', mode: 'casual', wager: 0, color, tc_base: 0, tc_inc: 0 });
+        if (!data.ok) { showToastMsg(data.error || 'Xona oçilmadi'); return; }
+        const m = data.match;
+        waitForRoom(m, '<i class="bi bi-door-open-fill"></i> Xona oçildi',
+            `${m.your_role === 'white' ? 'Siz: oq' : 'Siz: qora'}. Havolani döstingizga yuboring yoki u kodni "Kod bilan qöşiliş" orqali kiritsin.`);
+    } catch (_) { showToastMsg('Tarmoq xatosi'); }
+};
+if ($('btn-join-room')) $('btn-join-room').onclick = () => {
+    const modal = $('join-modal'), input = $('join-code'), err = $('join-error');
+    input.value = ''; err.classList.add('hidden');
+    modal.classList.remove('hidden');
+    const close = () => { modal.classList.add('hidden'); $('join-confirm').onclick = $('join-cancel').onclick = modal.onclick = input.onkeydown = null; };
+    const go = async () => {
+        const code = input.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (code.length < 4) { input.focus(); return; }
+        $('join-confirm').disabled = true;
+        const e = await joinRoomByCode(code);
+        $('join-confirm').disabled = false;
+        if (e) { err.textContent = e; err.classList.remove('hidden'); return; }
+        close();
+    };
+    $('join-confirm').onclick = go;
+    input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    $('join-cancel').onclick = close;
+    modal.onclick = (e) => { if (e.target === modal) close(); };
+    setTimeout(() => input.focus(), 50);
+};
+
 $('btn-find-coin').onclick   = async () => {
     const w = await askWager();
     if (w == null) return;
@@ -1559,6 +1689,8 @@ function endGame(winner) {
     // Submit
     if (MODE === 'ai') {
         submitAiResult(result, score, elapsed);
+    } else if (IS_GUEST) {
+        if (window.RoomShare) RoomShare.guestResult($('submit-status'));
     } else {
         // Multiplayer: server already stored attempt via mp_move
         $('submit-status').className = 'submit-status success';
@@ -1755,7 +1887,7 @@ async function findMultiplayerMatch(mpMode = 'casual', wager = 0, colorPref = 'r
                 // Match ready!
                 clearInterval(mmInterval);
                 const opp = PLAYER_COLOR === 'white' ? m.black_player : m.white_player;
-                OPPONENT = { name: opp.name, meta: '@' + opp.username };
+                OPPONENT = { name: opp.name, meta: opp.guest ? 'Mehmon' : '@' + opp.username };
                 startGame(m.board);
             } else {
                 // Still waiting
@@ -1783,7 +1915,7 @@ async function findMultiplayerMatch(mpMode = 'casual', wager = 0, colorPref = 'r
                     clearInterval(mmPoll);
                     clearInterval(mmInterval);
                     const opp = PLAYER_COLOR === 'white' ? data.match.black_player : data.match.white_player;
-                    OPPONENT = { name: opp.name, meta: '@' + opp.username };
+                    OPPONENT = { name: opp.name, meta: opp.guest ? 'Mehmon' : '@' + opp.username };
                     startGame(data.match.board);
                 }
             } catch (e) {}
@@ -1795,6 +1927,7 @@ async function findMultiplayerMatch(mpMode = 'casual', wager = 0, colorPref = 'r
 
 function cancelMatchmaking() {
     clearInterval(mmInterval);
+    if (_roomPoll) { clearInterval(_roomPoll); _roomPoll = null; }
     if (MATCH_ID) {
         fetch(URLS.mpResign, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },

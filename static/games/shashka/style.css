@@ -501,3 +501,12 @@ body[data-theme="marble"] { --disc-w: #ffffff; --disc-w-2: #d6d2cc; --disc-b: #4
 .spec-item small { color: var(--muted); font-size: 11px; }
 .spec-empty { font-size: 13px; color: var(--muted); padding: 4px 6px 6px; }
 @media (prefers-reduced-motion: reduce) { .spec-live, .spec-pill.bump { animation: none; } }
+
+/* ───────── Döst bilan: xona kodi va havola ───────── */
+.mode-icon.friend, .choice-ico.friend { background: rgba(236, 72, 153, .12); color: #db2777; }
+.mode-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.mm-room { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: -4px 0 16px; }
+.mm-room > span { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 700; }
+.mm-room > b { font: 800 34px "JetBrains Mono", monospace; letter-spacing: .25em; color: var(--primary); }
+.code-input { letter-spacing: .3em; text-transform: uppercase; font-family: "JetBrains Mono", monospace; }
+.join-error { color: var(--danger); font-size: 13px; margin-bottom: 8px; }

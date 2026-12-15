@@ -113,7 +113,7 @@
                     </button>
                     <button class="choice" id="btn-create-room">
                         <span class="choice-ico casual"><i class="bi bi-door-open-fill"></i></span>
-                        <span class="choice-text"><b>Xona oçiş</b><small>Kodni döstingizga yuboring</small></span>
+                        <span class="choice-text"><b>Xona oçiş</b><small>Havolani yuboring — döstingiz loginsiz ham kiradi</small></span>
                         <i class="bi bi-chevron-right"></i>
                     </button>
                     <button class="choice" id="btn-join-room">
@@ -165,7 +165,8 @@
         <div id="mm-room" class="mm-room hidden">
             <span>Xona kodi</span>
             <b id="mm-room-code">—</b>
-            <button class="btn btn-ghost" id="btn-copy-code" type="button"><i class="bi bi-clipboard"></i> Nusxalaş</button>
+            <button class="btn btn-ghost" id="btn-copy-code" type="button"><i class="bi bi-clipboard"></i> Kodni nusxalaş</button>
+            <div id="room-share" class="hidden"></div>
         </div>
         <button class="btn btn-ghost" id="btn-cancel-mm"><i class="bi bi-x-lg"></i> Bekor qiliş</button>
     </div>
@@ -417,7 +418,8 @@
 </div>
 
 <script src="engine.js?v=3"></script>
-<script src="app.js?v=30"></script>
+<script src="../_shared/room-share.js?v=1"></script>
+<script src="app.js?v=31"></script>
 <script src="../_shared/gamify.js?v=2"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 from django.urls import path
+from . import guest_views
 from . import views
 from . import jumanji_views
 from . import teacher_views
@@ -53,6 +54,8 @@ urlpatterns = [
     path('teacher/competitions/<int:pk>/delete/', teacher_views.competition_delete, name='teacher_competition_delete'),
 
     # Game detail & launch — slug catchall (oxirda)
+    # Xona havolasi — loginsiz ham (mehmon ismini kiritib öynaydi): games/guest.py
+    path('<slug:slug>/r/<str:code>/', guest_views.board_room_link, name='board_room_link'),
     path('<slug:slug>/', views.game_detail, name='game_detail'),
     path('<slug:slug>/launch/', views.game_launch, name='game_launch'),
     path('<slug:slug>/play/', views.game_play, name='game_play'),

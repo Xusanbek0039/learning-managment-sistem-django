@@ -65,6 +65,15 @@
         transform: translateY(-2px);
     }
     #float-back i { font-size: 0.9rem; }
+
+    /* Öyin sahifasida pastki menyu (dock) va "ilovani örnatiş" banneri öyin maydonini
+       yopmasin: öyinning öz sarlavhasida "orqaga" tugmasi bor. */
+    .nr-dock, .itc-inst { display: none !important; }
+    @media (max-width: 900px) {
+        /* Telefon/planşet: suzuvçi tugma taxta va tugmalar ustiga tuşadi */
+        #float-back { display: none; }
+        #main-content { padding-bottom: 0 !important; }
+    }
 </style>
 {% endblock %}
 

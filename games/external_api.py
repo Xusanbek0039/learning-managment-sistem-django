@@ -223,6 +223,7 @@ def verify(request):
     # Foydalanuvçining joriy coin balansi (wager UI uçun)
     user_coins = 0
     user_ax = False
+    _role = None
     try:
         from accounts.models import CustomUser
         user_coins, _role, _su = CustomUser.objects.values_list(
@@ -276,6 +277,7 @@ def verify(request):
             'group': payload.get('grp', ''),
             'coins': user_coins,
             **({'ax': 1} if user_ax and _is_chess_game(game) else {}),
+            **({'guest': 1} if _role == 'guest' else {}),
         },
         'game': {
             'slug': game.slug,
@@ -334,6 +336,9 @@ def submit_result(request):
     payload = verify_launch_token(token, game)
     if not payload:
         return _cors_headers(JsonResponse({'ok': False, 'error': "Yaroqsiz yoki muddati ötgan token"}, status=403), request)
+    from .guest import GUEST_ROLE
+    if payload.get('role') == GUEST_ROLE:
+        return _cors_headers(JsonResponse({'ok': False, 'error': "Mehmon natijalari saqlanmaydi", 'guest': True}, status=403), request)
 
     # Replay attack himoyasi: bitta nonce uçun faqat bitta natija.
     # Bitta sahifada (bitta token bilan) bir neçta bot partiyasi öynaladi — har bir
@@ -731,6 +736,13 @@ def _mp_resolve_user_and_game(request, data):
         user = CustomUser.objects.get(pk=payload['uid'])
     except CustomUser.DoesNotExist:
         return None, None, _cors_headers(JsonResponse({'ok': False, 'error': "Foydalanuvçi topilmadi"}, status=404), request)
+    from .guest import GUEST_ALLOWED_ENDPOINTS, is_guest
+    if is_guest(user):
+        url_name = getattr(getattr(request, 'resolver_match', None), 'url_name', '') or ''
+        if url_name not in GUEST_ALLOWED_ENDPOINTS:
+            return None, None, _cors_headers(JsonResponse(
+                {'ok': False, 'error': "Mehmonlar uçun bu imkoniyat yöq. Ro'yxatdan öting.", 'guest': True},
+                status=403), request)
     return user, game, None
 
 
@@ -764,6 +776,9 @@ def _user_ai_match(match_id, user_id, game):
 def _player_json(user):
     if user is None:
         return None
+    from .guest import is_guest
+    if is_guest(user):
+        return {'id': user.pk, 'username': 'mehmon', 'name': user.first_name or 'Mehmon', 'guest': True}
     return {'id': user.pk, 'username': user.username, 'name': user.full_name or user.username}
 
 
@@ -1480,6 +1495,9 @@ def mp_room(request):
         return err
 
     action = str(data.get('action', '')).lower()
+    from .guest import is_guest
+    if is_guest(user) and action != 'join':
+        return _cors_headers(JsonResponse({'ok': False, 'error': "Mehmonlar faqat havola orqali xonaga qöşila oladi"}, status=403), request)
 
     if action == 'create':
         match, verr = create_room(user, game, data)
@@ -1580,6 +1598,9 @@ def join_room(user, game, code):
         if not role:
             return None, JsonResponse({'ok': False, 'error': "Xona tölgan"}, status=409)
 
+        from .guest import is_guest
+        if is_guest(user) and (match.mode == 'coin' or match.wager_coins > 0):
+            return None, JsonResponse({'ok': False, 'error': "Coin bilan öynaladigan xonaga faqat ro'yxatdan ötganlar kiradi"}, status=403)
         if match.mode == 'coin' and match.wager_coins > 0:
             user.refresh_from_db()
             if user.coins < match.wager_coins:
@@ -1648,7 +1669,10 @@ def _save_mp_attempts(match: BoardMatch):
             return 50.0
         return 100.0 if match.winner == role else 0.0
 
+    from .guest import is_guest
     for player, role in ((match.white_player, 'white'), (match.black_player, 'black')):
+        if is_guest(player):
+            continue   # mehmon natijasi reyting va tarixga kirmaydi
         meta = {
             'mode': 'multiplayer',
             'match_mode': match.mode,
@@ -1657,6 +1681,7 @@ def _save_mp_attempts(match: BoardMatch):
             'match_id': match.id,
             'role': role,
             'opponent': (match.black_player if role == 'white' else match.white_player).username,
+            'opponent_guest': is_guest(match.black_player if role == 'white' else match.white_player),
             'result': match.winner if match.winner in ('white', 'black', 'draw') else 'unknown',
             'won': match.winner == role,
             'pieces_left': w_count if role == 'white' else b_count,

@@ -14,6 +14,11 @@
 (function () {
   'use strict';
   const P = new URLSearchParams(location.search);
+  // Mehmon (loginsiz, xona havolasi orqali) — XP/daraja/reyting yöq: modul umuman işlamaydi
+  if (P.get('guest') === '1') {
+    window.Gamify = { onResult() {}, openHub() {}, refresh() {}, get profile() { return {}; } };
+    return;
+  }
   const TOKEN = P.get('token') || '', GAME = P.get('game') || '', API = P.get('api_base') || '';
   const U = { profile: API + '/gx/profile/', complete: API + '/gx/complete/', leader: API + '/gx/leaderboard/' };
   const $ = (s, r) => (r || document).querySelector(s);

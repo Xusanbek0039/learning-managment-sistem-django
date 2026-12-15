@@ -1,0 +1,75 @@
+{% load static %}<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="robots" content="noindex">
+<title>{% if game %}{{ game.title }} — {% endif %}Döst bilan öynaş | IT Creative</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+        min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+        font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #e2e8f0;
+        background: radial-gradient(90% 60% at 50% 0%, rgba(217, 162, 76, .22), transparent 70%), #0b1020;
+    }
+    .card { width: min(420px, 100%); padding: 26px 22px 22px; border-radius: 24px; text-align: center;
+        background: rgba(17, 24, 39, .86); border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); }
+    .board { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 18px; display: grid; place-items: center; font-size: 46px;
+        background: linear-gradient(135deg, #b58863 25%, #f0d9b5 25% 50%, #b58863 50% 75%, #f0d9b5 75%) 0 0 / 28px 28px;
+        box-shadow: 0 12px 30px -10px rgba(217, 162, 76, .7), inset 0 0 0 3px rgba(0, 0, 0, .25); text-shadow: 0 3px 8px rgba(0, 0, 0, .6); }
+    h1 { margin: 0 0 6px; font-size: 1.45rem; line-height: 1.25; color: #fff; }
+    .sub { margin: 0 0 18px; color: #94a3b8; }
+    .sub b { color: #fbbf24; }
+    .code { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 18px; padding: 6px 12px; border-radius: 99px;
+        background: rgba(255, 255, 255, .06); font: 600 13px ui-monospace, Consolas, monospace; letter-spacing: 2px; color: #cbd5e1; }
+    label { display: block; text-align: left; font-size: .85rem; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
+    input[type=text] { width: 100%; height: 54px; padding: 0 16px; border-radius: 14px; font-size: 1.05rem; color: #fff;
+        background: #0f172a; border: 1.5px solid rgba(255, 255, 255, .14); outline: none; transition: border-color .2s, box-shadow .2s; }
+    input[type=text]:focus { border-color: #d9a24c; box-shadow: 0 0 0 4px rgba(217, 162, 76, .2); }
+    .err { margin: 8px 0 0; text-align: left; color: #fca5a5; font-size: .86rem; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 54px; margin-top: 14px; border: 0; border-radius: 14px;
+        font-size: 1.05rem; font-weight: 800; cursor: pointer; text-decoration: none; color: #1c1408;
+        background: linear-gradient(100deg, #f5c66a, #d9a24c); box-shadow: 0 12px 26px -12px rgba(217, 162, 76, .9); }
+    .btn:active { transform: scale(.98); }
+    .btn.ghost { color: #e2e8f0; background: rgba(255, 255, 255, .07); box-shadow: none; font-weight: 700; }
+    .note { margin: 16px 0 0; font-size: .82rem; color: #64748b; }
+    .note a { color: #fbbf24; font-weight: 700; text-decoration: none; }
+    .alert { padding: 14px; border-radius: 14px; background: rgba(239, 68, 68, .1); border: 1px solid rgba(239, 68, 68, .3); color: #fecaca; margin-bottom: 6px; }
+    .perks { list-style: none; padding: 0; margin: 14px 0 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; color: #94a3b8; }
+    .perks i { color: #4ade80; }
+</style>
+</head>
+<body>
+<main class="card">
+    <div class="board" aria-hidden="true">{% if game and 'shashka' in game.slug %}⛂{% else %}♞{% endif %}</div>
+    {% if error %}
+        <h1>Xonaga kirib bölmadi</h1>
+        <div class="alert">{{ error }}</div>
+        <a class="btn ghost" href="{{ login_url|default:'/' }}"><i class="bi bi-box-arrow-in-right"></i> Akkauntga kiriş</a>
+        <p class="note">Akkauntingiz yöqmi? <a href="{{ register_url|default:'/register/' }}">Ro'yxatdan öting</a></p>
+    {% else %}
+        <h1>{% if host %}{{ host.first_name|default:host.username }} sizni {{ game.title|lower }} öynaşga taklif qildi{% else %}{{ game.title }}: döst bilan partiya{% endif %}</h1>
+        <p class="sub">Ro'yxatdan ötiş şart emas — faqat ismingizni yozing va <b>darhol öynang</b>.</p>
+        <span class="code"><i class="bi bi-key"></i> {{ code }}</span>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <label for="g-name">Ismingiz</label>
+            <input type="text" id="g-name" name="name" value="{{ name_value }}" maxlength="{{ name_max }}" required
+                   autocomplete="given-name" autocapitalize="words" enterkeyhint="go" placeholder="Masalan: Jasur" {% if not name_value %}autofocus{% endif %}>
+            {% if form_error %}<p class="err"><i class="bi bi-exclamation-circle"></i> {{ form_error }}</p>{% endif %}
+            <button class="btn" type="submit"><i class="bi bi-play-fill"></i> Öynaşni boşlaş</button>
+        </form>
+        <ul class="perks">
+            <li><i class="bi bi-check2"></i> Bepul</li>
+            <li><i class="bi bi-check2"></i> Telefonda qulay</li>
+            <li><i class="bi bi-check2"></i> Çat va durang</li>
+        </ul>
+        <p class="note">Akkauntingiz bormi? <a href="{{ login_url }}">Kiring</a> — natijalaringiz saqlanadi.</p>
+    {% endif %}
+</main>
+</body>
+</html>

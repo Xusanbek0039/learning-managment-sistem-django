@@ -95,6 +95,25 @@
                     </button>
                 </div>
             </article>
+
+            <article class="mode-card">
+                <div class="mode-head">
+                    <span class="mode-icon friend"><i class="bi bi-person-heart"></i></span>
+                    <div><h2>Döst bilan</h2><p>Havola yuboring yoki kod bilan kiring</p></div>
+                </div>
+                <div class="choice-list">
+                    <button class="choice" id="btn-create-room">
+                        <span class="choice-ico friend"><i class="bi bi-door-open-fill"></i></span>
+                        <span class="choice-text"><b>Xona oçiş</b><small>Havolani yuboring — döstingiz loginsiz ham kiradi</small></span>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                    <button class="choice" id="btn-join-room">
+                        <span class="choice-ico casual"><i class="bi bi-key-fill"></i></span>
+                        <span class="choice-text"><b>Kod bilan qöşiliş</b><small>Döstingiz bergan 5 belgili kod</small></span>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </article>
         </section>
 
         <section class="menu-bottom">
@@ -120,6 +139,11 @@
         <h2 id="mm-title">Raqib qidirilmoqda...</h2>
         <p id="mm-status">LMS öquvçilari orasidan boşqa öyinçini kutmoqdamiz</p>
         <div class="mm-timer" id="mm-timer">0s</div>
+        <div id="mm-room" class="mm-room hidden">
+            <span>Xona kodi</span>
+            <b id="mm-room-code">—</b>
+            <div id="room-share" class="hidden"></div>
+        </div>
         <button class="btn btn-ghost" id="btn-cancel-mm"><i class="bi bi-x-lg"></i> Bekor qiliş</button>
     </div>
 </div>
@@ -282,8 +306,22 @@
     </div>
 </div>
 
+<div id="join-modal" class="modal-backdrop hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="join-title">
+        <h3 id="join-title"><i class="bi bi-key-fill"></i> Xonaga qöşiliş</h3>
+        <p>Döstingiz bergan kodni kiriting</p>
+        <input type="text" class="input code-input" id="join-code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="ABC12" aria-label="Xona kodi">
+        <div class="join-error hidden" id="join-error"></div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="join-cancel" type="button">Bekor</button>
+            <button class="btn btn-primary" id="join-confirm" type="button"><i class="bi bi-box-arrow-in-right"></i> Qöşiliş</button>
+        </div>
+    </div>
+</div>
+
 <script src="engine.js?v=1"></script>
-<script src="app.js?v=38"></script>
+<script src="../_shared/room-share.js?v=1"></script>
+<script src="app.js?v=39"></script>
 <script src="../_shared/gamify.js?v=2"></script>
 </body>
 </html>

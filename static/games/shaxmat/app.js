@@ -31,6 +31,7 @@ const LMS_HOST = API_BASE.replace(/\/api\/v1\/games\/external\/?$/, '');
 const ROOM_FROM_URL = (params.get('room') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
 
 let LMS_USER = null;
+let IS_GUEST = false;   // havola orqali kirgan, login qilmagan mehmon (games/guest.py)
 
 // ============== TEMA TIZIMI ==============
 const THEME_KEY = 'shaxmat_theme';
@@ -416,6 +417,12 @@ async function authenticate() {
         const { res, data } = await verifyRequest();
         if (!res.ok || !data.ok) return showAuthError('<i class="bi bi-x-octagon-fill"></i> Auth xatosi: ' + (data.error || ''));
         LMS_USER = data.user;
+        IS_GUEST = !!(LMS_USER && LMS_USER.guest);
+        if (IS_GUEST) {
+            document.body.classList.add('guest-mode');
+            // "Orqaga" — xona havolasi sahifasi qaytadan öyinga yuboradi, şuning uçun boş sahifaga
+            if ($('btn-back')) $('btn-back').href = (window.RoomShare ? RoomShare.origin : '') + '/';
+        }
         if (data.game && data.game.service_fee_percent != null) SERVICE_FEE_PCT = data.game.service_fee_percent;
         applyVerifyExtras(data.game || {});
         renderUserHeader();
@@ -433,8 +440,13 @@ async function authenticate() {
         } else {
             showScreen('menu');
             initThemePicker();
-            onMenuShown();
-            if (ROOM_FROM_URL) joinRoomByCode(ROOM_FROM_URL);
+            if (IS_GUEST) {
+                const err = ROOM_FROM_URL ? await joinRoomByCode(ROOM_FROM_URL) : 'Xona kodi topilmadi';
+                if (err) showGuestMenu(err);
+            } else {
+                onMenuShown();
+                if (ROOM_FROM_URL) joinRoomByCode(ROOM_FROM_URL);
+            }
         }
     } catch (e) { showAuthError('<i class="bi bi-wifi-off"></i> Tarmoq xatosi: ' + e.message); }
 }
@@ -1816,7 +1828,9 @@ function endGame(winner) {
     showResult(result, score, elapsed);
 
     if (MODE === 'ai') submitAiResult(result, score, elapsed);
-    else {
+    else if (IS_GUEST) {
+        if (window.RoomShare) RoomShare.guestResult($('submit-status'));
+    } else {
         $('submit-status').className = 'submit-status success';
         let coinMsg = '';
         if (MP_MODE === 'coin' && MP_WAGER > 0) {
@@ -2498,6 +2512,61 @@ async function sendMpMove(winner = null, great = false) {
         if (!allowed()) return;                 // ruxsat yöq — oddiy Shift+Tab işlayveradi
         e.preventDefault();
         e.stopPropagation();
+        toggle();
+    }, true);
+
+    // ---------- Telefon: yaşirin imo-işoralar (Shift+Tab örniga) ----------
+    // 1) Taxtaga IKKI barmoq bilan bir marta tegiş (bosib, tez qöyib yuboriş).
+    // 2) Öz soatingizni (pastki öng taymer) 0.6 soniya bosib turiş.
+    // Ikkalasi ham faqat admin + ruxsat etilgan rejimda işlaydi, boşqalarga heç narsa qilmaydi.
+    (function touchGestures() {
+        const boardEl = $('board');
+        let two = null;   // {t, x, y}
+        if (boardEl) {
+            boardEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2 && allowed()) {
+                    const a = e.touches[0], b = e.touches[1];
+                    two = { t: Date.now(), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+                    e.preventDefault();         // ikki barmoq — figura sudralmasin, zoom bölmasin
+                } else if (e.touches.length > 2) two = null;
+            }, { passive: false });
+            boardEl.addEventListener('touchmove', (e) => {
+                if (!two || e.touches.length !== 2) return;
+                const a = e.touches[0], b = e.touches[1];
+                if (Math.hypot((a.clientX + b.clientX) / 2 - two.x, (a.clientY + b.clientY) / 2 - two.y) > 24) two = null;
+            }, { passive: true });
+            boardEl.addEventListener('touchend', (e) => {
+                if (!two || e.touches.length) return;   // ikkala barmoq ham kötarilganda
+                const quick = Date.now() - two.t < 450;
+                two = null;
+                if (quick && allowed()) { e.preventDefault(); toggle(); }
+            }, { passive: false });
+            boardEl.addEventListener('touchcancel', () => { two = null; });
+        }
+        const clock = $('clock-self');
+        if (clock) {
+            let lp = null, sx = 0, sy = 0;
+            const cancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
+            clock.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1 || !allowed()) return;
+                sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+                cancel();
+                lp = setTimeout(() => { lp = null; if (allowed()) toggle(); }, 600);
+            }, { passive: true });
+            clock.addEventListener('touchmove', (e) => {
+                const t = e.touches[0];
+                if (t && Math.hypot(t.clientX - sx, t.clientY - sy) > 12) cancel();
+            }, { passive: true });
+            clock.addEventListener('touchend', cancel);
+            clock.addEventListener('touchcancel', cancel);
+            clock.addEventListener('contextmenu', (e) => { if (LMS_USER && LMS_USER.ax) e.preventDefault(); });
+            clock.style.webkitTouchCallout = 'none';
+            clock.style.userSelect = 'none';
+        }
+    })();
+
+    function toggle() {
+        if (!allowed()) return;
         if (visible) { hide(false); return; }   // qayta bosilsa — yaşiriladi
         visible = true;
         shownAt = moveHistory.length;
@@ -2530,7 +2599,7 @@ async function sendMpMove(winner = null, great = false) {
             consider(res, true);
             render();
         });
-    }, true);
+    }
 })();
 
 // ============== JONLI IMKONIYATLAR ==============
@@ -2826,7 +2895,7 @@ function startMpFromMatch(m) {
     MP_MODE = m.mode === 'coin' ? 'coin' : 'casual';
     MP_WAGER = m.wager_coins || 0;
     const opp = PLAYER_COLOR === 'white' ? m.black_player : m.white_player;
-    OPPONENT = opp ? { name: opp.name, meta: '@' + opp.username } : { name: 'Raqib', meta: '' };
+    OPPONENT = opp ? { name: opp.name, meta: opp.guest ? 'Mehmon' : '@' + opp.username } : { name: 'Raqib', meta: '' };
     TC = m.time_control ? { base: m.time_control[0], inc: m.time_control[1] } : { base: 0, inc: 0 };
     if (_roomPoll) { clearInterval(_roomPoll); _roomPoll = null; }
     clearInterval(mmInterval);
@@ -3128,6 +3197,9 @@ function waitForRoom(m, titleHtml, statusText) {
     $('mm-status').textContent = statusText;
     $('mm-room').classList.toggle('hidden', !m.room_code);
     $('mm-room-code').textContent = m.room_code || '—';
+    // Havola faqat coinsiz, hammaga oçiq xonalar uçun (taklif qilingan döst bildirişnoma oladi)
+    const shareable = m.room_code && !IS_GUEST && m.mode !== 'coin' && !(m.wager_coins > 0) && !m.invited_user;
+    if (window.RoomShare) RoomShare.render($('room-share'), shareable ? m.room_code : '', 'şaxmat');
     mmStart = Date.now();
     clearInterval(mmInterval);
     mmInterval = setInterval(() => { $('mm-timer').textContent = Math.floor((Date.now() - mmStart) / 1000) + 's'; }, 500);
@@ -3161,7 +3233,7 @@ async function createRoom(setup, invitee = null) {
         const colorTxt = m.your_role === 'white' ? 'Siz: oq' : 'Siz: qora';
         const tcTxt = m.time_control ? ` · ${tcLabel(m.time_control[0], m.time_control[1])}` : '';
         if (invitee) waitForRoom(m, `<i class="bi bi-send-check-fill"></i> ${esc(invitee.name)}ga taklif yuborildi`, `${colorTxt}${tcTxt}. Döstingiz qabul qilişini kutyapmiz (taklif 15 daqiqa amal qiladi).`);
-        else waitForRoom(m, '<i class="bi bi-door-open-fill"></i> Xona oçildi', `${colorTxt}${tcTxt}. Kodni döstingizga yuboring — u "Kod bilan qöşiliş" orqali kiradi.`);
+        else waitForRoom(m, '<i class="bi bi-door-open-fill"></i> Xona oçildi', `${colorTxt}${tcTxt}. Havolani döstingizga yuboring yoki u kodni "Kod bilan qöşiliş" orqali kiritsin.`);
     } catch (_) { toast('Tarmoq xatosi', 'bi-wifi-off'); }
 }
 async function joinRoomByCode(code) {
@@ -3241,7 +3313,14 @@ if ($('btn-invite-friend')) $('btn-invite-friend').onclick = () => {
 };
 
 // Menyuda: menga kelgan takliflar (har 10 soniyada yangilanadi)
+function showGuestMenu(error) {
+    if (window.RoomShare) RoomShare.guestMenu(document.querySelector('#menu-screen .menu'), {
+        code: ROOM_FROM_URL, error,
+        onRejoin: () => joinRoomByCode(ROOM_FROM_URL),
+    });
+}
 function onMenuShown() {
+    if (IS_GUEST) { showGuestMenu(); return; }
     if (COMPETITION_ID || !LMS_USER) return;
     refreshInvites();
     if (_invitePoll) clearInterval(_invitePoll);
