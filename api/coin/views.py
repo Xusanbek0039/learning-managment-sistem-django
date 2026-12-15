@@ -18,6 +18,7 @@ from django.utils import timezone
 from api.permissions import CoinTransferRateThrottle, IsNotBlocked
 from coin.models import Product, ProductLike, ProductComment, ProductPurchase, CoinTransaction, ActivityLog, CoinTransfer
 from coin.pricing import get_product_price
+from coin.purchase_limit import limit_message, next_purchase_at
 from accounts.models import CustomUser, PremiumRequest, Message
 from telegram_bot.utils import notify_group, notify_user, notify_admins
 from .serializers import (
@@ -238,6 +239,13 @@ def purchase_product(request, pk):
     # xil balansni körib ikkisi ham ötib ketardi (double-spend) va zaxira
     # manfiyga tuşardi (oversell).
     with transaction.atomic():
+        # Bir vaqtda kelgan ikki sörov cheklovni aylanib ötmasligi uçun foydalanuvçi qatorini qulflaymiz
+        CustomUser.objects.select_for_update().filter(pk=request.user.pk).first()
+        # 🛒 30 kunda faqat 1 ta mahsulot
+        available_at = next_purchase_at(request.user)
+        if available_at:
+            return Response({'error': limit_message(available_at), 'next_purchase_at': available_at.isoformat()},
+                            status=status.HTTP_400_BAD_REQUEST)
         stock_taken = Product.objects.filter(pk=product.pk, stock__gt=0).update(
             stock=F('stock') - 1
         )

@@ -12,6 +12,7 @@
   {% for message in messages %}<div class="alert3 {{ message.tags }}" role="status"><i class="bi bi-info-circle"></i> {{ message }}</div>{% endfor %}
 
   <!-- ═══ HERO ═══ -->
+  {{ user|deco_bgfx }}
   <section class="hero3 glass {{ user|deco_banner }}" id="overview">{{ user|deco_banner_layer }}
     <div class="hero3-l">
       <div class="hero3-id">
@@ -21,13 +22,15 @@
         </div>
         <div>
           <div class="badges"><span class="bdg">{% if user.is_admin %}Administrator{% elif user.is_teacher %}Öqituvçi{% else %}{{ user.get_role_display }}{% endif %}</span>{% if user.is_premium %}<span class="bdg prem"><i class="bi bi-gem"></i> Premium</span>{% endif %}</div>
-          <h1><span class="split {{ user|deco_name }}">{{ user.full_name|default:user.username }}</span></h1>
+          <h1><span class="split {{ user|deco_name }}">{{ user.full_name|default:user.username }}</span>{{ user|deco_badge }}</h1>
+          {% with mk_title=user|deco_title %}{% if mk_title %}<div style="margin:4px 0 6px">{{ mk_title }}</div>{% endif %}{% endwith %}
           <p class="handle"><b>@{{ user.username }}</b> · {{ user.date_joined|date:"M Y" }} dan beri</p>
         </div>
       </div>
       <div class="hero3-act">
         <a class="btn3 acc" href="{% url 'profile_edit' %}" data-mag><i class="bi bi-pencil-square"></i> Profilni tahrirlaş</a>
         {% if user.is_premium %}<a class="btn3" href="{% url 'premium_customize' %}" data-mag><i class="bi bi-gem" style="color:#f59e0b"></i> Profilni bezaş</a>{% endif %}
+        <a class="btn3" href="{% url 'coin:market_list' %}#bezaklar" data-mag><i class="bi bi-stars" style="color:#a855f7"></i> Bezaklar dökoni</a>
         {% if user|can_wallpaper or user.is_premium %}<a class="btn3" href="{% url 'wallpaper_customize' %}" data-mag><i class="bi bi-image" style="color:#f59e0b"></i> Orqa fonni bezaş</a>
         <a class="btn3" href="{% url 'banner_customize' %}" data-mag><i class="bi bi-card-image" style="color:#f59e0b"></i> Banner rasmi</a>{% endif %}
         {% if user.is_premium %}<a class="btn3" href="{% url 'premium_settings' %}" data-mag><i class="bi bi-sliders" style="color:#f59e0b"></i> 3D shakl va xavfsizlik</a>{% endif %}

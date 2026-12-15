@@ -502,3 +502,22 @@ def admin_transfers(request):
         'date_from': date_from,
         'date_to': date_to,
     })
+
+
+# 🎨 Bezaklar: har bir bezakning CSS özgaruvçilari va zarracha sozlamalari (coin/deco_assets.py)
+def _deco_asset(kind, content_type):
+    from django.http import HttpResponse
+    from .deco_assets import assets
+    data = assets()
+    resp = HttpResponse(data[kind], content_type=content_type)
+    # URL'da ?v=<hash> bor — katalog özgarsa manzil ham özgaradi
+    resp['Cache-Control'] = 'public, max-age=86400'
+    return resp
+
+
+def deco_assets_css(request):
+    return _deco_asset('css', 'text/css; charset=utf-8')
+
+
+def deco_assets_js(request):
+    return _deco_asset('js', 'application/javascript; charset=utf-8')

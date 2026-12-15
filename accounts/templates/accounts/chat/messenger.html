@@ -2,7 +2,7 @@
 {% load static %}
 {% load custom_filters nav_prefs %}
 
-{% block title %}{% if initial_partner %}{{ initial_partner|premium_name }} bilan suhbat{% elif initial_group %}{{ initial_group.name }} — Guruh çati{% else %}Suhbatlar{% endif %} | IT Creative{% endblock %}
+{% block title %}{% if initial_partner %}{{ initial_partner|plain_name }} bilan suhbat{% elif initial_group %}{{ initial_group.name }} — Guruh çati{% else %}Suhbatlar{% endif %} | IT Creative{% endblock %}
 
 {% block extra_css %}{% include 'accounts/chat/_messenger_styles.html' %}{% endblock %}
 

@@ -569,7 +569,9 @@
                     {% endif %}
                 </div>
 
+                {{ student|deco_bgfx }}
                 <h3 class="fw-bold mb-1 {% if student.is_premium %}vp-premium-name{% endif %}">{{ student|premium_name }}</h3>
+                {% with mk_title=student|deco_title %}{% if mk_title %}<div class="mb-2">{{ mk_title }}</div>{% endif %}{% endwith %}
                 <p class="text-muted mb-3" style="font-size:0.95rem;">@{{ student.username }}</p>
 
                 {% if student.pk != request.user.pk %}

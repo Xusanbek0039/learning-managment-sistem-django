@@ -1,0 +1,296 @@
+/* 🎨 Marketdan sotib olinadigan bezaklar — umumiy effektlar.
+   Har bir bezakning öz ranglari /market/deco-assets.css da (.mk-k-<kalit> özgaruvçilari).
+   Klasslar accounts/premium_deco.py va coin/deco_assets.py dan keladi; market ham aynan şularni işlatadi. */
+
+/* ══════════ Avatar ramkasi ══════════ */
+.mk-fr {
+    --fa: mkFr;
+    box-shadow: 0 0 0 3px var(--c1), 0 0 0 6px color-mix(in srgb, var(--c2) 38%, transparent), 0 0 18px var(--g);
+    animation: var(--fa) var(--sp, 4s) var(--ft, ease-in-out) infinite alternate;
+}
+.ava.mk-fr, .vp-avatar.mk-fr, .vp-avatar-fallback.mk-fr { border-radius: 50%; }
+@keyframes mkFr {
+    50%  { box-shadow: 0 0 0 3px var(--c2), 0 0 0 6px color-mix(in srgb, var(--c3) 38%, transparent), 0 0 24px var(--g); }
+    100% { box-shadow: 0 0 0 3px var(--c3), 0 0 0 6px color-mix(in srgb, var(--c1) 38%, transparent), 0 0 18px var(--g); }
+}
+.mk-ff-pulse { --fa: mkFrPulse; }
+@keyframes mkFrPulse {
+    0%   { box-shadow: 0 0 0 3px var(--c1), 0 0 0 6px color-mix(in srgb, var(--c2) 30%, transparent), 0 0 12px var(--g); }
+    100% { box-shadow: 0 0 0 3px var(--c2), 0 0 0 9px color-mix(in srgb, var(--c3) 30%, transparent), 0 0 34px 4px var(--g); }
+}
+.mk-ff-flicker { --fa: mkFrFlick; --ft: steps(1); }
+@keyframes mkFrFlick {
+    0%, 100% { box-shadow: 0 0 0 3px var(--c1), 0 0 18px var(--g); }
+    30% { box-shadow: 0 0 0 3px var(--c2), 0 0 6px var(--g); }
+    34% { box-shadow: 0 0 0 3px var(--c1), 0 0 26px 3px var(--g); }
+    60% { box-shadow: 0 0 0 3px var(--c3), 0 0 10px var(--g); }
+    64% { box-shadow: 0 0 0 3px var(--c1), 0 0 22px var(--g); }
+}
+.mk-ff-hue { --fa: mkFrHue; }
+@keyframes mkFrHue {
+    0%   { box-shadow: 0 0 0 3px var(--c1), 0 0 20px var(--c1); }
+    33%  { box-shadow: 0 0 0 3px var(--c2), 0 0 20px var(--c2); }
+    66%  { box-shadow: 0 0 0 3px var(--c3), 0 0 20px var(--c3); }
+    100% { box-shadow: 0 0 0 3px var(--g), 0 0 22px var(--g); }
+}
+.mk-ff-suck { --fa: mkFrSuck; }
+@keyframes mkFrSuck {
+    0%   { box-shadow: 0 0 0 3px var(--c1), inset 0 0 14px var(--c2), 0 0 14px var(--g); }
+    100% { box-shadow: 0 0 0 4px var(--c3), inset 0 0 22px var(--c2), 0 0 36px 8px var(--g); }
+}
+.mk-ff-sparkle { --fa: mkFrSpark; }
+@keyframes mkFrSpark {
+    0%   { box-shadow: 0 0 0 3px var(--c1), 0 0 0 6px color-mix(in srgb, var(--c2) 40%, transparent), 0 0 14px var(--g); }
+    45%  { box-shadow: 0 0 0 3px var(--c2), 0 0 0 6px color-mix(in srgb, #fff 55%, transparent), 0 0 30px 3px #fff; }
+    100% { box-shadow: 0 0 0 3px var(--c3), 0 0 0 6px color-mix(in srgb, var(--c1) 40%, transparent), 0 0 20px var(--g); }
+}
+/* Ramka ustidagi belgi (toj, ajdar...) — rasm (img) bölmagan avatarlarda */
+.mk-top:not(img)::after {
+    content: var(--top); position: absolute; top: -.62em; right: -.28em; z-index: 5;
+    font-size: 18px; line-height: 1; pointer-events: none;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
+    animation: mkTop 2.2s ease-in-out infinite;
+}
+.ava.mk-top::after { font-size: 34px; }
+.mk-av-lg.mk-top::after { font-size: 30px; }
+@keyframes mkTop { 50% { transform: translateY(-4px) rotate(8deg); } }
+
+/* ══════════ Avatar animatsiyasi (ramka bilan birga işlaydi) ══════════ */
+.mk-an { animation: var(--aa) var(--ad, 2s) var(--at, ease-in-out) infinite; }
+.mk-fr.mk-an { animation: var(--fa) var(--sp, 4s) var(--ft, ease-in-out) infinite alternate, var(--aa) var(--ad, 2s) var(--at, ease-in-out) infinite; }
+.mk-aa-pulse  { --aa: mkAPulse;  --ad: 1.6s; }
+.mk-aa-bounce { --aa: mkABounce; --ad: 1.3s; --at: cubic-bezier(.3, 0, .4, 1); }
+.mk-aa-shake  { --aa: mkAShake;  --ad: 2.4s; }
+.mk-aa-blink  { --aa: mkABlink;  --ad: 2s; }
+.mk-aa-shadow { --aa: mkAShadow; --ad: 2.4s; --at: linear; }
+.mk-aa-jelly  { --aa: mkAJelly;  --ad: 2.2s; }
+.mk-aa-spin   { --aa: mkASpin;   --ad: 14s;  --at: linear; }
+.mk-aa-flip   { --aa: mkAFlip;   --ad: 3.6s; }
+.mk-aa-glitch { --aa: mkAGlitch; --ad: 2.2s; --at: steps(1); }
+.mk-aa-heart  { --aa: mkAHeart;  --ad: 1.4s; }
+.mk-aa-portal { --aa: mkAPortal; --ad: 2.4s; --at: linear; }
+.mk-aa-float  { --aa: mkAFloat;  --ad: 3.4s; }
+@keyframes mkAPulse  { 50% { transform: scale(1.08); } }
+@keyframes mkABounce { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12px); } 60% { transform: translateY(0); } 72% { transform: translateY(-4px); } }
+@keyframes mkAShake  { 0%, 34%, 100% { transform: rotate(0); } 6%, 18%, 30% { transform: rotate(-9deg); } 12%, 24% { transform: rotate(9deg); } }
+@keyframes mkABlink  { 50% { filter: brightness(1.25) drop-shadow(0 0 10px rgba(255, 255, 255, .9)); } }
+@keyframes mkAShadow {
+    0%, 100% { filter: drop-shadow(6px 0 8px #ec4899) drop-shadow(-6px 0 8px #22d3ee); }
+    25% { filter: drop-shadow(0 6px 8px #ec4899) drop-shadow(0 -6px 8px #22d3ee); }
+    50% { filter: drop-shadow(-6px 0 8px #ec4899) drop-shadow(6px 0 8px #22d3ee); }
+    75% { filter: drop-shadow(0 -6px 8px #ec4899) drop-shadow(0 6px 8px #22d3ee); }
+}
+@keyframes mkAJelly  { 0%, 60%, 100% { transform: scale(1, 1); } 15% { transform: scale(1.14, .88); } 30% { transform: scale(.9, 1.1); } 45% { transform: scale(1.05, .96); } }
+@keyframes mkASpin   { to { transform: rotate(360deg); } }
+@keyframes mkAFlip   { 0%, 55% { transform: perspective(400px) rotateY(0); } 100% { transform: perspective(400px) rotateY(360deg); } }
+@keyframes mkAGlitch { 0%, 100% { transform: none; filter: none; } 10% { transform: translate(-3px, 1px); filter: hue-rotate(90deg); } 12% { transform: translate(3px, -1px); filter: saturate(3); } 14% { transform: none; filter: none; } 60% { transform: translate(2px, 0); filter: hue-rotate(-90deg); } 62% { transform: none; filter: none; } }
+@keyframes mkAHeart  { 0%, 40%, 100% { transform: scale(1); } 10% { transform: scale(1.12); } 20% { transform: scale(1.02); } 30% { transform: scale(1.1); } }
+@keyframes mkAPortal {
+    0%   { filter: drop-shadow(0 0 10px #7c3aed) drop-shadow(0 0 4px #22d3ee); transform: rotate(0) scale(1); }
+    50%  { filter: drop-shadow(0 0 18px #22d3ee) drop-shadow(0 0 6px #a855f7); transform: rotate(6deg) scale(.94); }
+    100% { filter: drop-shadow(0 0 10px #7c3aed) drop-shadow(0 0 4px #22d3ee); transform: rotate(0) scale(1); }
+}
+@keyframes mkAFloat  { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9px) rotate(4deg); } }
+
+/* ══════════ Ism effekti ══════════ */
+.mk-nm { font-weight: 800; }
+.mk-nm.mk-g, .mk-nm.mk-g .w, .mk-nm.mk-g .ch {
+    background-image: var(--g); -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+}
+.mk-nm.mk-g .w, .mk-nm.mk-g .ch { background-size: inherit; animation: inherit; }
+.mk-na-shift, .mk-na-ice, .mk-na-wave, .mk-na-glow { background-size: 200% auto; animation: mkNShift 3s linear infinite; }
+@keyframes mkNShift { to { background-position: 200% center; } }
+.mk-na-ice { filter: drop-shadow(0 0 5px #7dd3fc); }
+.mk-na-fire { background-size: 100% 200%; animation: mkNFire .9s ease-in-out infinite alternate; }
+@keyframes mkNFire { from { filter: drop-shadow(0 0 2px #f97316); background-position: 0 0; } to { filter: drop-shadow(0 -3px 8px #ef4444); background-position: 0 100%; } }
+.mk-na-shine, .mk-na-legend { background-size: 250% auto; animation: mkNShine 2.4s linear infinite; }
+@keyframes mkNShine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.mk-na-legend { filter: drop-shadow(0 0 6px rgba(245, 158, 11, .75)); }
+.mk-na-holo { background-size: 300% auto; animation: mkNShift 3s linear infinite, mkNHolo 4s linear infinite; }
+@keyframes mkNHolo { 50% { filter: hue-rotate(90deg) drop-shadow(0 0 4px #c4b5fd); opacity: .85; } }
+.mk-na-glow { animation: mkNShift 3s linear infinite, mkNGlow 2s ease-in-out infinite; }
+@keyframes mkNGlow { 50% { filter: drop-shadow(0 0 8px #a855f7); } }
+.mk-na-neon { color: #0891b2; text-shadow: 0 0 4px #22d3ee, 0 0 10px #22d3ee, 0 0 20px #06b6d4; animation: mkNNeon 3s infinite; }
+[data-bs-theme="dark"] .mk-na-neon, .mk-dark .mk-na-neon { color: #a5f3fc; }
+@keyframes mkNNeon { 0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; } 20%, 24%, 55% { opacity: .4; text-shadow: none; } }
+.mk-na-glitch { animation: mkNGlitch 2.2s steps(1) infinite; }
+@keyframes mkNGlitch {
+    0%, 100% { text-shadow: none; transform: none; }
+    8%  { text-shadow: 2px 0 #f0f, -2px 0 #0ff; transform: translateX(1px); }
+    12% { text-shadow: -3px 0 #f0f, 3px 0 #0ff; transform: translateX(-1px); }
+    16% { text-shadow: none; transform: none; }
+    62% { text-shadow: 2px 1px #f0f, -2px -1px #0ff; }
+    66% { text-shadow: none; }
+}
+.mk-na-matrix { color: #16a34a; font-family: Consolas, "Courier New", monospace; text-shadow: 0 0 6px rgba(34, 197, 94, .7); animation: mkNNeon 4s infinite; }
+[data-bs-theme="dark"] .mk-na-matrix, .mk-dark .mk-na-matrix { color: #4ade80; }
+.mk-na-pixel { font-family: Consolas, "Courier New", monospace; letter-spacing: .5px; animation: mkNPixel 2s steps(1) infinite; }
+@keyframes mkNPixel { 0%, 100% { color: #22c55e; } 25% { color: #3b82f6; } 50% { color: #ef4444; } 75% { color: #a855f7; } }
+/* Harflarga bölingan ism (.split → .ch) — tölqin */
+.mk-nm.mk-na-wave .ch { display: inline-block; animation: mkNShift 3s linear infinite, mkNWave 1.4s ease-in-out infinite; }
+.mk-nm.mk-na-wave .ch:nth-child(2n) { animation-delay: 0s, .15s; } .mk-nm.mk-na-wave .ch:nth-child(3n) { animation-delay: 0s, .3s; }
+.mk-nm.mk-na-wave .ch:nth-child(4n) { animation-delay: 0s, .45s; } .mk-nm.mk-na-wave .ch:nth-child(5n) { animation-delay: 0s, .6s; }
+@keyframes mkNWave { 50% { transform: translateY(-5px); } }
+
+/* ══════════ Profil banneri ══════════ */
+.mk-bn {
+    --mk-scrim: rgba(255, 255, 255, .5);
+    background: linear-gradient(var(--mk-scrim), var(--mk-scrim)), var(--mkbg) !important;
+    background-size: cover !important;
+    position: relative; isolation: isolate;
+}
+[data-bs-theme="dark"] .mk-bn, .mk-dark .mk-bn { --mk-scrim: rgba(2, 6, 23, .32); }
+.mk-bn.mk-ba-shift, .mk-bn.mk-ba-nebula { background-size: 200% 200% !important; animation: mkBShift 9s ease infinite; }
+@keyframes mkBShift { 0%, 100% { background-position: 0 50%; } 50% { background-position: 100% 50%; } }
+/* Effekt qatlami (JS qöşadi): kontent tagida, fon ustida */
+.mk-bnl { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.mk-bl-waves::before, .mk-bl-waves::after {
+    content: ""; position: absolute; left: 0; width: 200%; height: 34px; bottom: -4px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 20 Q25 5 50 20 T100 20 T150 20 T200 20 V40 H0Z' fill='%23bae6fd'/%3E%3C/svg%3E") repeat-x;
+    background-size: 50% 100%; animation: mkBWave 6s linear infinite; opacity: .45;
+}
+.mk-bl-waves::after { bottom: -10px; opacity: .3; animation-duration: 9s; animation-direction: reverse; }
+@keyframes mkBWave { to { transform: translateX(-50%); } }
+.mk-bl-aurora::before {
+    content: ""; position: absolute; inset: -50%;
+    background: radial-gradient(closest-side, rgba(34, 197, 94, .75), transparent) 20% 50% / 50% 60% no-repeat,
+                radial-gradient(closest-side, rgba(59, 130, 246, .6), transparent) 60% 40% / 50% 60% no-repeat,
+                radial-gradient(closest-side, rgba(168, 85, 247, .65), transparent) 80% 60% / 40% 50% no-repeat;
+    filter: blur(10px); animation: mkBAurora 7s ease-in-out infinite alternate;
+}
+@keyframes mkBAurora { to { transform: translateX(15%) rotate(8deg) scaleY(1.25); } }
+.mk-bl-city::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 58%; background: #0b1120;
+    clip-path: polygon(0 40%,8% 40%,8% 10%,16% 10%,16% 55%,22% 55%,22% 25%,30% 25%,30% 60%,38% 60%,38% 0,44% 0,44% 45%,52% 45%,52% 20%,60% 20%,60% 50%,68% 50%,68% 15%,76% 15%,76% 40%,84% 40%,84% 5%,92% 5%,92% 35%,100% 35%,100% 100%,0 100%);
+}
+.mk-bl-city .mk-pt { z-index: 2; }
+.mk-bl-mountain::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62%;
+    background: linear-gradient(180deg, #64748b, #334155);
+    clip-path: polygon(0 100%, 0 70%, 12% 35%, 22% 60%, 36% 10%, 50% 55%, 62% 30%, 76% 65%, 88% 25%, 100% 55%, 100% 100%);
+    opacity: .75;
+}
+.mk-bl-mountain::before {
+    content: ""; position: absolute; top: 14%; right: 12%; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(#fff7d6, #fde047); box-shadow: 0 0 24px #fde047; animation: mkAPulse 4s ease-in-out infinite;
+}
+.mk-bl-storm::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: mkBFlash 5s steps(1) infinite; }
+@keyframes mkBFlash { 0%, 100% { opacity: 0; } 62% { opacity: .55; } 63% { opacity: 0; } 65% { opacity: .35; } 66% { opacity: 0; } }
+.mk-bl-volcano::after {
+    content: ""; position: absolute; left: 25%; right: 25%; bottom: -40%; height: 90%;
+    background: radial-gradient(closest-side, rgba(249, 115, 22, .9), transparent); animation: mkBVolc 1.4s ease-in-out infinite alternate;
+}
+@keyframes mkBVolc { to { opacity: .55; transform: scale(1.15); } }
+.mk-bl-nebula::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 60% 40%, rgba(236, 72, 153, .35), transparent 60%); animation: mkBHue 12s linear infinite; }
+@keyframes mkBHue { to { filter: hue-rotate(360deg); } }
+.mk-bl-galaxy::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent, rgba(168, 85, 247, .75), transparent 30%, rgba(59, 130, 246, .65), transparent 60%, rgba(236, 72, 153, .65), transparent 90%);
+    filter: blur(8px); animation: mkASpin 12s linear infinite;
+}
+.mk-bl-galaxy::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+    background: radial-gradient(#fff, rgba(253, 230, 138, .6) 40%, transparent 70%); animation: mkAPulse 3s ease-in-out infinite;
+}
+.mk-bnl .mk-btxt {
+    position: absolute; inset: 0; display: grid; place-items: center; z-index: 3;
+    font-weight: 900; font-size: 34px; letter-spacing: 6px; color: #fff; opacity: .9;
+    text-shadow: 0 0 16px rgba(250, 204, 21, .85);
+}
+
+/* ══════════ Zarrachalar (banner, profil foni, chat) ══════════ */
+.mk-pt { position: absolute; pointer-events: none; line-height: 1; z-index: 1; -webkit-text-fill-color: currentColor; }
+.mk-pt.met { width: 58px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0)); box-shadow: 0 0 6px #fff; }
+@keyframes mk-fall    { 0% { top: -15%; transform: translateX(0) rotate(0); } 50% { transform: translateX(10px) rotate(180deg); } 100% { top: 110%; transform: translateX(-6px) rotate(360deg); } }
+@keyframes mk-fall2   { 0% { top: -15%; } 100% { top: 110%; } }
+@keyframes mk-rise    { 0% { top: 105%; opacity: 0; transform: translateX(0); } 20% { opacity: 1; } 50% { transform: translateX(8px); } 100% { top: -15%; opacity: 0; transform: translateX(-6px); } }
+@keyframes mk-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes mk-drift   { 0% { left: -12%; transform: translateY(0) scaleX(1); } 25% { transform: translateY(-12px) scaleX(.6); } 50% { transform: translateY(6px) scaleX(1); } 75% { transform: translateY(-10px) scaleX(.6); } 100% { left: 110%; transform: translateY(0) scaleX(1); } }
+@keyframes mk-meteor  { 0% { transform: translate(0, 0) rotate(-35deg); opacity: 0; } 8% { opacity: 1; } 60%, 100% { transform: translate(-260px, 180px) rotate(-35deg); opacity: 0; } }
+/* Profil fon effekti — butun sahifa ustida, bosişlarga xalaqit bermaydi */
+.mk-pagefx-layer { position: fixed; inset: 0; z-index: 1040; pointer-events: none; overflow: hidden; opacity: .85; }
+
+/* ══════════ Nishon ══════════ */
+h1 .mk-bd, h2 .mk-bd, h3 .mk-bd { font-size: .62em; vertical-align: .12em; }
+.mk-bd { display: inline-block; margin-left: .3em; font-size: 1em; line-height: 1; vertical-align: -.08em; -webkit-text-fill-color: initial; }
+.mk-bda-spin    { animation: mkASpin 6s linear infinite; }
+.mk-bda-flick   { animation: mkBFlick 1.8s steps(1) infinite; filter: drop-shadow(0 0 5px #facc15); }
+@keyframes mkBFlick { 0%, 100% { opacity: 1; } 40% { opacity: .3; } 43% { opacity: 1; } 60% { opacity: .5; } 62% { opacity: 1; } }
+.mk-bda-pulse   { animation: mkAPulse 1.2s ease-in-out infinite; }
+.mk-bda-bob     { animation: mkBBob 2s ease-in-out infinite; }
+@keyframes mkBBob { 50% { transform: translateY(-4px); } }
+.mk-bda-wiggle  { animation: mkBWig 1.6s ease-in-out infinite; }
+@keyframes mkBWig { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+.mk-bda-launch  { animation: mkBLaunch 2.6s ease-in infinite; }
+@keyframes mkBLaunch { 0%, 40% { transform: translate(0, 0); opacity: 1; } 44% { transform: translate(-1px, 1px); } 48% { transform: translate(1px, -1px); } 90% { transform: translate(14px, -20px); opacity: 0; } 100% { transform: translate(0, 0); opacity: 0; } }
+.mk-bda-flame   { animation: mkBFlame .5s ease-in-out infinite alternate; transform-origin: bottom; filter: drop-shadow(0 0 5px #f97316); }
+@keyframes mkBFlame { to { transform: scaleY(1.18) scaleX(.9); } }
+.mk-bda-tilt    { animation: mkBTilt 3s ease-in-out infinite; }
+@keyframes mkBTilt { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+.mk-bda-glow    { animation: mkBGlow 1.8s ease-in-out infinite; }
+@keyframes mkBGlow { 50% { filter: drop-shadow(0 0 8px #facc15) brightness(1.2); transform: translateY(-2px); } }
+.mk-bda-spin3d  { animation: mkBSpin3d 2.4s linear infinite; filter: drop-shadow(0 0 5px #67e8f9); }
+@keyframes mkBSpin3d { to { transform: perspective(200px) rotateY(360deg); } }
+.mk-bda-dragon  { animation: mkAFloat 3s ease-in-out infinite, mkBGlowG 2s ease-in-out infinite; }
+@keyframes mkBGlowG { 50% { filter: drop-shadow(0 0 9px #10b981); } }
+.mk-bda-bloom   { animation: mkBBloom 2.5s ease-in-out infinite; }
+@keyframes mkBBloom { 0%, 100% { transform: scale(.85) rotate(-6deg); } 50% { transform: scale(1.15) rotate(6deg); filter: drop-shadow(0 0 6px #f472b6); } }
+
+/* ══════════ Unvon ══════════ */
+.mk-tt {
+    display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; letter-spacing: .3px;
+    white-space: nowrap; line-height: 1.5; background: var(--tb); color: var(--tf); border: 1px solid var(--tbd, transparent);
+    -webkit-text-fill-color: var(--tf);
+}
+.mk-ttm { font-family: Consolas, "Courier New", monospace; }
+.mk-tta-shift   { background-size: 200% auto; animation: mkBShift 2.2s ease infinite; }
+.mk-tta-shine   { background-size: 250% auto; animation: mkNShine 2.6s linear infinite; }
+.mk-tta-glow    { animation: mkTGlow 2s ease-in-out infinite; }
+@keyframes mkTGlow { 50% { box-shadow: 0 0 12px 2px color-mix(in srgb, var(--tbd) 75%, transparent); } }
+.mk-tta-rainbow { background-size: 200% auto; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); animation: mkNShift 3s linear infinite, mkTRainbow 2s ease-in-out infinite; }
+@keyframes mkTRainbow { 50% { box-shadow: 0 0 14px 2px rgba(168, 85, 247, .75); } }
+
+/* ══════════ Chat xabari ══════════ */
+.mz-row-msg .mz-bubble-wrap .mz-bubble.mk-ch, .mk-ch {
+    background: var(--cb); color: var(--cf); border: 1px solid var(--cbd, transparent);
+}
+.mz-row-msg .mz-bubble-wrap .mz-bubble.mk-ch .mz-msg-text, .mz-row-msg .mz-bubble-wrap .mz-bubble.mk-ch .mz-sender,
+.mz-row-msg .mz-bubble-wrap .mz-bubble.mk-ch .mz-meta-row, .mz-row-msg .mz-bubble-wrap .mz-bubble.mk-ch a { color: var(--cf); }
+.mk-ch.mk-chf-serif { font-family: Georgia, "Times New Roman", serif; box-shadow: 2px 3px 0 rgba(0, 0, 0, .25); }
+.mk-ch.mk-chf-mono  { font-family: Consolas, "Courier New", monospace; }
+.mk-ch.mk-cha-shift { background-size: 200% auto; animation: mkBShift 4s ease infinite; }
+.mk-ch.mk-cha-shine { background-size: 250% auto; animation: mkNShine 3s linear infinite; }
+.mk-ch.mk-cha-neon  { animation: mkCNeon 2s ease-in-out infinite; }
+@keyframes mkCNeon { 0%, 100% { box-shadow: 0 0 10px var(--cbd), inset 0 0 8px color-mix(in srgb, var(--cbd) 40%, transparent); } 50% { box-shadow: 0 0 18px #a855f7, inset 0 0 10px rgba(168, 85, 247, .5); border-color: #a855f7; } }
+.mk-ch.mk-cha-glass { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+/* ══════════ Sayt mavzusi (urğu ranglari) ══════════ */
+body.mk-th {
+    --bs-primary: var(--ta); --bs-primary-rgb: var(--ta-rgb);
+    --bs-link-color: var(--ta); --bs-link-color-rgb: var(--ta-rgb); --bs-link-hover-color: var(--ta2);
+}
+body.mk-th .btn-primary {
+    --bs-btn-bg: var(--ta); --bs-btn-border-color: var(--ta);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--ta) 82%, #000); --bs-btn-hover-border-color: color-mix(in srgb, var(--ta) 82%, #000);
+    --bs-btn-active-bg: color-mix(in srgb, var(--ta) 70%, #000); --bs-btn-active-border-color: color-mix(in srgb, var(--ta) 70%, #000);
+}
+body.mk-th .navbar, body.mk-th .sidebar { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ta) 55%, transparent); }
+body.mk-th ::selection { background: color-mix(in srgb, var(--ta) 35%, transparent); }
+body.mk-th .form-control:focus, body.mk-th .form-select:focus { border-color: var(--ta); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--ta) 25%, transparent); }
+body.mk-thc-cyber .navbar, body.mk-thc-cyber .sidebar { box-shadow: inset 0 -2px 0 var(--ta), 0 0 16px color-mix(in srgb, var(--ta2) 45%, transparent); }
+body.mk-thc-gold .btn-primary { background-image: linear-gradient(110deg, #b45309 30%, #fbbf24 50%, #b45309 70%); background-size: 250% auto; animation: mkNShine 3s linear infinite; }
+
+/* ══════════ Sichqoncha izi ══════════ */
+#mkTrail { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; overflow: hidden; }
+.mk-tr { position: absolute; pointer-events: none; line-height: 1; transform: translate(-50%, -50%); }
+@keyframes mk-tr-fade   { to { opacity: 0; transform: translate(-50%, -50%) scale(.3); } }
+@keyframes mk-tr-rise   { to { opacity: 0; transform: translate(-50%, -220%) scale(.5); } }
+@keyframes mk-tr-fall   { to { opacity: 0; transform: translate(-50%, 140%) rotate(120deg); } }
+@keyframes mk-tr-jitter { 33% { transform: translate(-20%, -80%); } 66% { transform: translate(-80%, -20%); } to { opacity: 0; transform: translate(-50%, -50%) scale(.2); } }
+@keyframes mk-tr-comet  { to { opacity: 0; transform: translate(-50%, -50%) scale(.15); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .mk-fr, .mk-an, .mk-nm, .mk-nm .ch, .mk-bn, .mk-bnl *, .mk-bnl::before, .mk-bnl::after, .mk-bd, .mk-tt, .mk-ch, .mk-top::after { animation: none !important; }
+    .mk-pagefx-layer, #mkTrail { display: none; }
+}

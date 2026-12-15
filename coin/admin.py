@@ -249,3 +249,29 @@ class PromoRedemptionAdmin(admin.ModelAdmin):
     list_display = ['promo', 'user', 'coins', 'balance_after', 'created_at']
     search_fields = ['promo__code', 'user__username']
     raw_id_fields = ['promo', 'user']
+
+
+# 🎨 Bezaklar
+from .models import DecoItem, UserDeco  # noqa: E402
+
+
+@admin.register(DecoItem)
+class DecoItemAdmin(admin.ModelAdmin):
+    list_display = ('name', 'key', 'slot', 'price', 'stock', 'sold', 'is_active')
+    list_filter = ('slot', 'is_active')
+    list_editable = ('price', 'is_active')
+    search_fields = ('name', 'key')
+    readonly_fields = ('sold', 'created_at')
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        from .deco_assets import invalidate
+        invalidate()
+
+
+@admin.register(UserDeco)
+class UserDecoAdmin(admin.ModelAdmin):
+    list_display = ('user', 'item', 'price_paid', 'is_equipped', 'acquired_at')
+    list_filter = ('item__slot', 'is_equipped')
+    search_fields = ('user__username', 'user__first_name', 'user__last_name', 'item__name')
+    raw_id_fields = ('user', 'item', 'via_bundle')

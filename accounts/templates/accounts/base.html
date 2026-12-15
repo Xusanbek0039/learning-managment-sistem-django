@@ -62,14 +62,15 @@
 
 
     {% block extra_css %}{% endblock %}
-    {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/premium_deco.css' %}">{% endif %}
+    {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/premium_deco.css' %}">
+    {% deco_assets_v as mkv %}<link rel="stylesheet" href="{% static 'css/market_deco.css' %}"><link rel="stylesheet" href="{% url 'coin:deco_assets_css' %}?v={{ mkv }}">{% endif %}
     {% if request.user.is_authenticated and request.user.is_premium %}
     <link rel="stylesheet" href="{% static 'css/premium-motion.css' %}">
     <script src="{% static 'js/premium-motion.js' %}" defer></script>
     {% endif %}
 </head>
 
-<body{% if request.user.is_authenticated and request.user.is_premium %} class="is-premium{% with theme=request.user|deco_theme %}{% if theme %} {{ theme }}{% endif %}{% endwith %}"{% endif %}>
+<body{% if request.user.is_authenticated %}{% with theme=request.user|deco_theme cur=request.user|deco_cursor %}{% if request.user.is_premium or theme %} class="{% if request.user.is_premium %}is-premium{% endif %}{% if theme %} {{ theme }}{% endif %}"{% endif %}{% if cur %} data-mk-cursor="{{ cur }}"{% endif %}{% endwith %}{% endif %}>
 {% include 'partials/_brand_intro.html' %}
 {% include 'partials/wallpaper/_layer.html' %}
 <a class="ds-skip-link" href="#main-content">Asosiy tarkibga ötiş</a>
@@ -2293,6 +2294,7 @@
     {% endif %}
 
 
+{% if request.user.is_authenticated %}{% deco_assets_v as mkv %}<script src="{% url 'coin:deco_assets_js' %}?v={{ mkv }}"></script><script src="{% static 'js/market_deco.js' %}" defer></script>{% endif %}
 </body>
 
 </html>

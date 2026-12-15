@@ -6,6 +6,7 @@
 {% block extra_css %}
 {% include 'coin/market/_market_ui.html' %}
 <link rel="stylesheet" href="{% static 'css/market_list.css' %}">
+<link rel="stylesheet" href="{% static 'css/deco_shop.css' %}">
 {% if request.user.is_premium %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
@@ -63,6 +64,7 @@
             <h1>Market</h1>
             <p>Öqişda yiğgan coinlaringizni foydali mahsulotlarga almaştiring.</p>
             <div class="mkx-links">
+                <a href="#bezaklar" class="mkx-btn pri"><i class="bi bi-stars"></i> Profil bezaklari <span style="font-size:.68rem;background:#fff;color:var(--mkt-accent);border-radius:6px;padding:1px 6px">YANGI</span></a>
                 <a href="{% url 'coin:my_purchases' %}" class="mkx-btn"><i class="bi bi-bag-check"></i> Mening xaridlarim</a>
                 <a href="{% url 'coin:coin_history' %}" class="mkx-btn"><i class="bi bi-clock-history"></i> Coin tarixi</a>
                 <a href="{% url 'coin:coin_transfer' %}" class="mkx-btn"><i class="bi bi-arrow-left-right"></i> Ötkazma</a>
@@ -80,6 +82,9 @@
         </aside>
     </header>
     {% endif %}
+
+    <!-- 🎨 BEZAKLAR DÖKONI -->
+    {% include 'coin/market/_deco_shop.html' %}
 
     <!-- STATISTIKA -->
     <section class="mkx-stats{% if prem %} rv{% else %} mkx-fade{% endif %}" id="mkStatsStrip" hidden>
@@ -135,6 +140,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/deco_shop.js' %}" defer></script>
 <script>
 (function(){
     const API = '/api/v1/coin';

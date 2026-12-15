@@ -220,6 +220,24 @@ def _serialize_reactions(msg, request):
     return [{'emoji': e, 'count': c, 'mine': e == mine} for e, c in agg.items()]
 
 
+def _chat_style(user_id, request):
+    """Yuboruvçining marketdan olingan çat uslubi (klasslar). Har sörovda foydalanuvçi böyiça bir marta."""
+    cache = getattr(request, '_mk_chat_styles', None)
+    if cache is None:
+        cache = {}
+        try:
+            request._mk_chat_styles = cache
+        except AttributeError:
+            pass
+    if user_id not in cache:
+        from coin.deco_assets import chat_classes
+        from coin.models import UserDeco
+        row = (UserDeco.objects.filter(user_id=user_id, is_equipped=True, item__slot='chat')
+               .select_related('item').first())
+        cache[user_id] = chat_classes(row.item) if row else ''
+    return cache[user_id]
+
+
 def _serialize_group_msg(msg, request):
     return {
         'id': msg.pk,
@@ -235,6 +253,7 @@ def _serialize_group_msg(msg, request):
         'is_forwarded': msg.is_forwarded,
         'forwarded_from': msg.forwarded_sender_name,
         'reactions': _serialize_reactions(msg, request),
+        'chat_style': _chat_style(msg.sender_id, request),
     }
 
 
@@ -255,6 +274,7 @@ def _serialize_dm(msg, request):
         'is_forwarded': msg.is_forwarded,
         'forwarded_from': msg.forwarded_sender_name,
         'reactions': _serialize_reactions(msg, request),
+        'chat_style': _chat_style(msg.sender_id, request),
     }
 
 

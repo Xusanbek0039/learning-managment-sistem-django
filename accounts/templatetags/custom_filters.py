@@ -198,15 +198,28 @@ def premium_name(user):
         return ""
     
     name = user.full_name if hasattr(user, 'full_name') else str(user)
+    from accounts.premium_deco import badge_html
+    badge = badge_html(user)  # marketdan olingan nishon (Premium şart emas)
 
     if hasattr(user, 'is_premium') and user.is_premium:
         # `format_html` ismni escape qiladi — ism foydalanuvçi kiritadigan maydon,
         # `mark_safe(f'{name} ...')` bölsa XSS oçilib qolar edi.
         return format_html(
-            '<span class="{}">{}</span> <i class="bi bi-patch-check-fill" style="color:#f59e0b;font-size:0.85em;" title="Premium"></i>',
-            deco_name(user), name,
+            '<span class="{}">{}</span> <i class="bi bi-patch-check-fill" style="color:#f59e0b;font-size:0.85em;" title="Premium"></i>{}',
+            deco_name(user), name, badge,
         )
+    name_cls = deco_name(user)
+    if name_cls or badge:
+        return format_html('<span class="{}">{}</span>{}', name_cls, name, badge)
     return name
+
+
+@register.filter
+def plain_name(user):
+    """<title> kabi HTML bölmagan joylar uçun: faqat ism."""
+    if user is None:
+        return ""
+    return (getattr(user, 'full_name', '') or getattr(user, 'username', '') or str(user))
 
 
 # 💎 Premium profil bezaklari (mantiq: accounts/premium_deco.py)
@@ -265,8 +278,43 @@ def can_wallpaper(user):
 @register.filter
 def deco_theme(user):
     from accounts.premium_bonus import is_active_premium
+    from accounts.premium_deco import theme_class
 
+    bought = theme_class(user)  # marketdan olingan mavzu ustun
+    if bought:
+        return bought
     return 'pd-gold-theme' if getattr(user, 'gold_theme', False) and is_active_premium(user) else ''
+
+
+# 🎨 Marketdan olingan bezaklar (mantiq: accounts/premium_deco.py)
+@register.simple_tag
+def deco_assets_v():
+    from coin.deco_assets import assets
+    return assets()['v']
+
+
+@register.filter
+def deco_badge(user):
+    from accounts.premium_deco import badge_html
+    return badge_html(user)
+
+
+@register.filter
+def deco_title(user):
+    from accounts.premium_deco import title_html
+    return title_html(user)
+
+
+@register.filter
+def deco_bgfx(user):
+    from accounts.premium_deco import bgfx_layer
+    return bgfx_layer(user)
+
+
+@register.filter
+def deco_cursor(user):
+    from accounts.premium_deco import cursor_key
+    return cursor_key(user)
 
 @register.filter
 def chr(value):

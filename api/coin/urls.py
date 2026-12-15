@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import review_views
+from . import deco_views
 
 urlpatterns = [
     # Xaridor fikrlari (yetkazilgandan keyin majburiy)
@@ -23,6 +24,11 @@ urlpatterns = [
     path('products/<int:pk>/like/', views.toggle_like, name='coin_toggle_like'),
     path('products/<int:pk>/purchase/', views.purchase_product, name='coin_purchase_product'),
     path('products/<int:pk>/comments/add/', views.add_comment, name='coin_add_comment'),
+
+    # 🎨 Bezaklar dökoni
+    path('decos/', deco_views.deco_catalog, name='coin_deco_catalog'),
+    path('decos/<slug:key>/buy/', deco_views.deco_buy, name='coin_deco_buy'),
+    path('decos/<slug:key>/equip/', deco_views.deco_equip, name='coin_deco_equip'),
 
     # Purchases
     path('my-purchases/', views.MyPurchasesView.as_view(), name='coin_my_purchases'),

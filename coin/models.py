@@ -455,3 +455,76 @@ class CoinPricePromoActivation(models.Model):
 
     def __str__(self):
         return f"{self.user} · {self.promo.code}"
+
+
+# =========================
+# 🎨 BEZAKLAR (raqamli mahsulotlar: ramka, ism effekti, banner, nishon...)
+# Katalog: coin/deco_catalog.py · Körinish: coin/deco_assets.py · Saytga ulaniş: accounts/premium_deco.py
+# =========================
+
+class DecoItem(models.Model):
+    SLOT_CHOICES = (
+        ('frame', "Avatar ramkasi"), ('name', "Ism effekti"), ('banner', "Profil banneri"),
+        ('badge', "Nishon"), ('title', "Unvon"), ('bgfx', "Profil fon effekti"),
+        ('anim', "Avatar animatsiyasi"), ('cursor', "Sichqoncha izi"), ('theme', "Sayt mavzusi"),
+        ('chat', "Chat uslubi"), ('bundle', "Töplam"),
+    )
+    RARITY_NAMES = {1: "Oddiy", 2: "Noyob", 3: "Epik", 4: "Afsonaviy"}
+
+    key = models.SlugField(max_length=40, unique=True, verbose_name="Kalit")
+    slot = models.CharField(max_length=10, choices=SLOT_CHOICES, verbose_name="Turi")
+    name = models.CharField(max_length=80, verbose_name="Nomi")
+    price = models.PositiveIntegerField(verbose_name="Narxi (coin)")
+    params = models.JSONField(default=dict, blank=True, verbose_name="Körinişi")
+    stock = models.PositiveIntegerField(null=True, blank=True, verbose_name="Cheklangan son",
+                                        help_text="Böş = cheklanmagan. Son yozilsa — cheklangan nashr.")
+    sold = models.PositiveIntegerField(default=0, verbose_name="Sotilgan")
+    available_from = models.DateTimeField(null=True, blank=True, verbose_name="Sotuv boşlanişi")
+    is_active = models.BooleanField(default=True, verbose_name="Faol")
+    sort_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'price']
+        verbose_name = "Bezak"
+        verbose_name_plural = "Bezaklar"
+
+    def __str__(self):
+        return f"{self.name} ({self.price} coin)"
+
+    @property
+    def rarity(self):
+        p = self.price
+        return 1 if p < 10000 else 2 if p < 20000 else 3 if p < 35000 else 4
+
+    @property
+    def is_limited(self):
+        return self.stock is not None
+
+    @property
+    def left(self):
+        return None if self.stock is None else max(0, self.stock - self.sold)
+
+    @property
+    def bundle_keys(self):
+        return list(self.params.get('refs') or []) if self.slot == 'bundle' else []
+
+
+class UserDeco(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='decos')
+    item = models.ForeignKey(DecoItem, on_delete=models.PROTECT, related_name='owners')
+    price_paid = models.PositiveIntegerField(default=0, verbose_name="Tölangan coin")
+    via_bundle = models.ForeignKey(DecoItem, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+', verbose_name="Töplam orqali")
+    is_equipped = models.BooleanField(default=False, verbose_name="Kiyilgan")
+    acquired_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-acquired_at']
+        verbose_name = "Foydalanuvçi bezagi"
+        verbose_name_plural = "Foydalanuvçi bezaklari"
+        constraints = [models.UniqueConstraint(fields=['user', 'item'], name='uniq_user_deco')]
+        indexes = [models.Index(fields=['user', 'is_equipped'])]
+
+    def __str__(self):
+        return f"{self.user} → {self.item.name}"

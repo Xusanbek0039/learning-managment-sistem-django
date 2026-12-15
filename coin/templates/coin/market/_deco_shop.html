@@ -1,0 +1,85 @@
+{% load static %}
+{# 🎨 Bezaklar dökoni. Mantiq: coin/deco_shop.py, API: api/coin/deco_views.py, JS: static/js/deco_shop.js #}
+<section class="dz" id="bezaklar"
+         data-name="{{ request.user.full_name|default:request.user.username }}"
+         data-initials="{{ request.user.get_initials }}"
+         data-photo="{% if request.user.photo %}{{ request.user.photo.url }}{% endif %}"
+         data-profile="{% url 'profile' %}">
+
+    <!-- HERO -->
+    <div class="dz-hero">
+        <div class="dz-hero-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="dz-hero-txt">
+            <span class="dz-kicker"><span class="dz-new">YANGI</span> Profil bezaklari dökoni</span>
+            <h2>Profilingizni <em>afsonaviy</em> qiling</h2>
+            <p>Animatsiyali ramkalar, jonli ism effektlari, harakatlanuvçi bannerlar, nishonlar, unvonlar va yana —
+               jami <b id="dsCount">200+</b> ta bezak. <b>Bir marta oling — abadiy sizniki.</b></p>
+            <div class="dz-hero-cta">
+                <a href="#dsShop" class="dz-btn dz-btn-pri"><i class="bi bi-stars"></i> Bezaklarni körish</a>
+                <button type="button" class="dz-btn dz-btn-ghost" id="dsRandom"><i class="bi bi-shuffle"></i> Tasodifiy sinab köriş</button>
+            </div>
+            <ul class="dz-usp">
+                <li><i class="bi bi-check2-circle"></i> Premium şart emas</li>
+                <li><i class="bi bi-check2-circle"></i> Xariddan keyin darhol kiyiladi</li>
+                <li><i class="bi bi-check2-circle"></i> Oylik limitga kirmaydi</li>
+                <li><i class="bi bi-gem"></i> Premium a’zolarga −5%</li>
+            </ul>
+        </div>
+        <div class="dz-hero-demo" aria-hidden="true">
+            <div class="dz-demo-glow"></div>
+            <div id="dsDemo"></div>
+            <div class="dz-demo-dots" id="dsDemoDots"></div>
+        </div>
+    </div>
+
+    <!-- IJTIMOIY ISBOT (faqat haqiqiy ma’lumotlar) -->
+    <div class="dz-proof" id="dsProof">
+        <div class="dz-proof-stat"><b id="dsStatItems">—</b><small>ta bezak</small></div>
+        <div class="dz-proof-stat"><b id="dsStatOwners">—</b><small>öquvçi bezatgan</small></div>
+        <div class="dz-proof-stat"><b id="dsStatToday">—</b><small>bugun sotildi</small></div>
+        <div class="dz-proof-feed" id="dsFeed" hidden><span class="dz-live"><i></i> Jonli</span><div class="dz-feed-track" id="dsFeedTrack"></div></div>
+    </div>
+
+    <!-- FILTRLAR -->
+    <div class="dz-bar" id="dsShop">
+        <div class="dz-tabs" id="dsTabs" role="tablist"></div>
+        <div class="dz-tools">
+            <label class="dz-search"><i class="bi bi-search"></i><input type="search" id="dsSearch" placeholder="Bezak qidiriş..." aria-label="Bezak qidiriş"></label>
+            <div class="dz-rar" id="dsRarity"></div>
+            <select id="dsSort" class="dz-select" aria-label="Saralaş">
+                <option value="pop">Eng ommabop</option>
+                <option value="rar">Eng nodirlari</option>
+                <option value="cheap">Arzonidan</option>
+                <option value="exp">Qimmatidan</option>
+            </select>
+            <label class="dz-toggle"><input type="checkbox" id="dsAfford"><span></span> Coinim yetadigan</label>
+        </div>
+    </div>
+
+    <div id="dsFeatured"></div>
+    <div class="dz-grid" id="dsGrid">
+        <div class="dz-skel"></div><div class="dz-skel"></div><div class="dz-skel"></div><div class="dz-skel"></div>
+    </div>
+    <div class="dz-more-wrap"><button type="button" class="dz-btn dz-btn-soft" id="dsMore" hidden>Yana körsatiş</button></div>
+
+    <!-- SINAB KÖRIŞ -->
+    <aside class="dz-try" id="dsTry" aria-label="Sinab köriş" hidden>
+        <div class="dz-try-head">
+            <b><i class="bi bi-eye"></i> Sinab köriş</b>
+            <button type="button" class="dz-x" id="dsTryClose" aria-label="Yopiş"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div id="dsTryCard"></div>
+        <div class="dz-try-list" id="dsTryList"></div>
+        <div class="dz-try-foot">
+            <div><small>Jami</small><b id="dsTryTotal">0</b></div>
+            <button type="button" class="dz-btn dz-btn-pri" id="dsTryBuy">Hammasini olish</button>
+        </div>
+    </aside>
+    <button type="button" class="dz-try-fab" id="dsTryFab" hidden><i class="bi bi-eye"></i> Sinab köriş <span id="dsTryN">0</span></button>
+
+    <!-- XARID OYNASI -->
+    <div class="dz-modal" id="dsModal" hidden role="dialog" aria-modal="true" aria-labelledby="dsMTitle">
+        <div class="dz-modal-box" id="dsModalBox"></div>
+    </div>
+    <div class="dz-toast" id="dsToast" role="status" aria-live="polite"></div>
+</section>

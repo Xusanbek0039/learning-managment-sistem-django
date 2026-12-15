@@ -63,6 +63,8 @@
     cursor: pointer; transition: all 0.25s; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
 }
 .dt-purchase-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(16, 185, 129, 0.3); }
+.dt-limit-note { margin: 12px 0 0; font-size: .85rem; color: var(--mkt-dim); display: flex; gap: 7px; align-items: flex-start; }
+.dt-limit-note.locked { color: #f59e0b; }
 .dt-purchase-btn:disabled { background: var(--mkt-border); color: var(--mkt-dim); cursor: not-allowed; transform: none; box-shadow: none; }
 
 /* Izohlar */
@@ -268,6 +270,9 @@
             const outOfStock = p.stock<=0;
             const payPrice = p.discounted_price;
             const canAfford = userCoins >= payPrice;
+            // 30 kunda 1 ta xarid cheklovi
+            const lockAt = p.next_purchase_at ? new Date(p.next_purchase_at) : null;
+            const lockTxt = lockAt ? lockAt.toLocaleDateString('ru-RU') + ' ' + lockAt.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}) : '';
             const priceMarkup = p.has_discount
                 ? `<del>${esc(p.coin_price)}</del> <strong class="dt-discounted-price">${esc(payPrice)}</strong> <small class="dt-discount-label">−${esc(p.discount_percent)}% Premium</small> coin`
                 : `${esc(p.coin_price)} coin`;
@@ -290,10 +295,13 @@
                     <button class="dt-like-btn ${p.is_liked?'liked':''}" id="dtLikeBtn" onclick="toggleLike()">
                         <i class="bi ${p.is_liked?'bi-heart-fill':'bi-heart'}"></i>
                     </button>
-                    <button class="dt-purchase-btn" id="dtBuyBtn" ${outOfStock||!canAfford?'disabled':''} onclick="openModal()">
-                        <i class="bi bi-cart-plus"></i> ${outOfStock?'Tugagan':!canAfford?'Coin yetarli emas':'Sotib oliş'}
+                    <button class="dt-purchase-btn" id="dtBuyBtn" ${outOfStock||!canAfford||lockAt?'disabled':''} onclick="openModal()">
+                        <i class="bi bi-${lockAt?'hourglass-split':'cart-plus'}"></i> ${outOfStock?'Tugagan':lockAt?'Oylik limit':!canAfford?'Coin yetarli emas':'Sotib oliş'}
                     </button>
-                </div>`;
+                </div>
+                <p class="dt-limit-note${lockAt?' locked':''}"><i class="bi bi-${lockAt?'calendar-x':'info-circle'}"></i>
+                    ${lockAt ? `Siz oxirgi 30 kun içida mahsulot olgansiz. Keyingi xarid: <b>${esc(lockTxt)}</b> dan keyin.`
+                             : 'Marketdan 30 kunda faqat <b>1 ta</b> mahsulot oliş mumkin.'}</p>`;
         } catch(e) {
             document.getElementById('dtInfo').innerHTML = '<p style="color:var(--mkt-dim)">Mahsulot topilmadi</p>';
         }

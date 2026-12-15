@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from coin.models import Product, ProductLike, ProductComment, ProductPurchase, CoinTransaction, ActivityLog, ProductReview
 from coin.pricing import get_product_price, has_product_discount
+from coin.purchase_limit import next_purchase_at
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -11,10 +12,22 @@ class ProductSerializer(serializers.ModelSerializer):
     has_discount = serializers.SerializerMethodField()
     discount_percent = serializers.SerializerMethodField()
     is_early_access = serializers.BooleanField(read_only=True)
+    next_purchase_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
-        fields = ['id', 'token', 'name', 'description', 'image', 'coin_price', 'discounted_price', 'has_discount', 'discount_percent', 'stock', 'is_active', 'premium_only', 'is_early_access', 'public_at', 'likes_count', 'comments_count', 'is_liked', 'created_at']
+        fields = ['id', 'token', 'name', 'description', 'image', 'coin_price', 'discounted_price', 'has_discount', 'discount_percent', 'stock', 'is_active', 'premium_only', 'is_early_access', 'public_at', 'likes_count', 'comments_count', 'is_liked', 'created_at', 'next_purchase_at']
+
+    def get_next_purchase_at(self, obj):
+        """30 kunlik cheklov: keyingi xarid vaqti (ISO) yoki None. Röyxatda bir marta hisoblanadi."""
+        user = self._user()
+        if not user:
+            return None
+        cache = self.context.setdefault('_next_purchase_at', {})
+        if user.pk not in cache:
+            at = next_purchase_at(user)
+            cache[user.pk] = at.isoformat() if at else None
+        return cache[user.pk]
 
     def _user(self):
         request = self.context.get('request')

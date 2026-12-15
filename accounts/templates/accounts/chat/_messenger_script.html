@@ -535,7 +535,7 @@ window.MZChat = (function(){
                 ? '<img class="mz-msg-ava" src="'+esc(m.sender.photo)+'">'
                 : '<div class="mz-msg-ava-fb '+avaCls('dm'+(m.sender.id||m.sender.name))+'">'+esc(m.sender.initials||'?')+'</div>';
         }
-        var bubble = '<div class="mz-bubble-wrap"><div class="mz-bubble">';
+        var bubble = '<div class="mz-bubble-wrap"><div class="mz-bubble'+(m.chat_style?' '+String(m.chat_style).replace(/[^\w\s-]/g,''):'')+'">';
         if(isGroup && !m.is_me && m.sender){
             bubble += '<div class="mz-sender">'+esc(m.sender.name)+'</div>';
         }

@@ -582,7 +582,8 @@ class SecurityHeadersMiddleware:
         try:
             from django.conf import settings as _dj
             _cookie = getattr(_dj, 'SESSION_COOKIE_NAME', 'sessionid')
-            _is_static = request.path.startswith(('/static/', '/media/'))
+            # /market/deco-assets.* — hamma uçun bir xil bezaklar CSS/JS'i (şaxsiy ma'lumot yöq, URL'da ?v=hash)
+            _is_static = request.path.startswith(('/static/', '/media/', '/market/deco-assets.'))
             _u = getattr(request, 'user', None)
             _is_auth = bool(_u is not None and _u.is_authenticated)
             _has_session = _cookie in request.COOKIES
@@ -632,6 +633,8 @@ class ProfileCompletionMiddleware:
         'verify_email',
         # Windows ilovasiga kirişni tasdiqlaş — profil eslatmasini ilovaning özi körsatadi.
         'desktop_login_approve',
+        # Bezaklar CSS/JS (base.html har sahifada yuklaydi) — yönaltiriş fayl örniga HTML qaytarardi.
+        'deco_assets_css', 'deco_assets_js',
     ]
 
     def __init__(self, get_response):
