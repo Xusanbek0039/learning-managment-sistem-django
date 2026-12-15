@@ -293,9 +293,13 @@
     function renderGrid() {
         var list = filtered(), grid = $('dsGrid');
         if (!list.length) {
-            grid.innerHTML = S.tab === 'mine'
+            var filtersOn = S.q || S.rar || S.afford || S.tab !== 'all';
+            grid.innerHTML = !S.items.length
+                ? '<div class="dz-empty"><i class="bi bi-hourglass-split"></i><h4>Bezaklar katalogi hali yuklanmagan</h4><p>Administrator serverda <code>python manage.py sync_deco_catalog</code> buyrugini işga tuşirişi kerak.</p></div>'
+                : S.tab === 'mine'
                 ? '<div class="dz-empty"><i class="bi bi-stars"></i><h4>Hali bezaklaringiz yöq</h4><p>Birinçi bezagingizni tanlang — profilingiz darhol özgaradi.</p></div>'
-                : '<div class="dz-empty"><i class="bi bi-search"></i><h4>Heç narsa topilmadi</h4><p>Filtrlarni özgartirib köring.</p></div>';
+                : '<div class="dz-empty"><i class="bi bi-search"></i><h4>Heç narsa topilmadi</h4><p>Filtrlarni özgartirib köring.</p>' +
+                  (filtersOn ? '<button type="button" class="dz-btn dz-btn-soft dz-btn-sm" data-reset>Filtrlarni tozalaş</button>' : '') + '</div>';
             $('dsMore').hidden = true; return;
         }
         grid.innerHTML = list.slice(0, S.shown).map(card).join('');
@@ -513,6 +517,7 @@
             return;
         }
         if ((t = e.target.closest('[data-rar]'))) { var r = +t.dataset.rar; S.rar = S.rar === r ? 0 : r; S.shown = PAGE; renderRarity(); renderFeatured(); renderGrid(); return; }
+        if (e.target.closest('[data-reset]')) { resetFilters(); renderAll(); return; }
         if ((t = e.target.closest('[data-untry]'))) { delete S.tryon[t.dataset.untry]; renderTry(); applyPageTry(); return; }
         if (e.target.closest('[data-close]') || e.target.id === 'dsModal') { closeModal(); return; }
         if (e.target.closest('[data-topup]')) {
@@ -552,10 +557,18 @@
     // Sahifadan çiqişda sinov mavzusi/kursori qolmasin (bfcache)
     window.addEventListener('pagehide', function () { S.tryon = {}; applyPageTry(); });
 
+    // Brauzer sahifani qayta yuklaganda forma qiymatlarini (qidiruv, belgilar) tiklab qöyadi —
+    // ekranda körinadigan holat bilan filtr holati har doim bir xil bölsin.
+    function resetFilters() {
+        S.tab = 'all'; S.q = ''; S.rar = 0; S.afford = false; S.sort = 'pop'; S.shown = PAGE;
+        $('dsSearch').value = ''; $('dsAfford').checked = false; $('dsSort').value = 'pop';
+    }
+
     var started = false;
     function start() {
       if (started) return; started = true;
       FX = window.MKFX || null;
+      resetFilters();
       api(API).then(function (d) {
         if (!d._ok) { $('dsGrid').innerHTML = '<div class="dz-empty"><i class="bi bi-exclamation-triangle"></i><h4>Bezaklarni yuklab bölmadi</h4></div>'; return; }
         load(d); renderAll(); renderProof(); startDemo();

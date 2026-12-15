@@ -41,6 +41,21 @@ def _short_name(u):
     return f"{first} {last[:1]}." if last else first
 
 
+def _ensure_catalog():
+    """Bazada bezak yöq bölsa (seed migratsiyasi serverda işlamagan/--fake bölgan) — katalogdan yozadi."""
+    if DecoItem.objects.exists():
+        return
+    from django.core.cache import cache
+    from coin.deco_sync import sync_catalog
+    if not cache.add('mk-deco-autoseed', 1, 120):   # bir vaqtda faqat bitta sörov yozsin
+        return
+    try:
+        sync_catalog(DecoItem)
+        da.invalidate()
+    finally:
+        cache.delete('mk-deco-autoseed')
+
+
 def _state(user):
     return {
         'owned': sorted(deco_shop.owned_keys(user)),
@@ -53,6 +68,7 @@ def _state(user):
 @permission_classes([IsAuthenticated, IsNotBlocked])
 def deco_catalog(request):
     user = request.user
+    _ensure_catalog()
     items = list(DecoItem.objects.filter(is_active=True))
     by_key = {i.key: i for i in items}
     owned = deco_shop.owned_keys(user)

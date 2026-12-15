@@ -34,6 +34,13 @@ class DecoShopTest(TestCase):
         self.assertIn('mk-fr', frame['cls'])
         self.assertEqual(frame['rarity'], 4)
 
+    def test_empty_catalog_is_seeded_on_first_request(self):
+        # Serverda seed migratsiyasi işlamagan holat (masalan, --fake)
+        DecoItem.objects.all().delete()
+        data = self.client.get(reverse('api:coin_deco_catalog')).json()
+        self.assertGreaterEqual(len(data['items']), 200)
+        self.assertEqual(self.buy('fr-ice').status_code, 201)
+
     # ── Sotib oliş ──
     def test_buy_charges_coins_and_equips(self):
         resp = self.buy('fr-ice')
