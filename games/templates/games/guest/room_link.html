@@ -66,7 +66,7 @@
         <ul class="perks">
             <li><i class="bi bi-check2"></i> Bepul</li>
             <li><i class="bi bi-check2"></i> Telefonda qulay</li>
-            <li><i class="bi bi-check2"></i> Çat va durang</li>
+            {% if 'shashka' not in game.slug %}<li><i class="bi bi-check2"></i> Çat va durang</li>{% endif %}
         </ul>
         <p class="note">Akkauntingiz bormi? <a href="{{ login_url }}">Kiring</a> — natijalaringiz saqlanadi.</p>
     {% endif %}

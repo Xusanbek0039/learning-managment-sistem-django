@@ -665,7 +665,7 @@ function startGame(initialState = null) {
             : `<i class="bi bi-controller"></i> Şunçaki`;
     }
     $('player-name').textContent = LMS_USER.name || LMS_USER.username;
-    $('player-meta').textContent = LMS_USER.group || (MODE === 'ai' ? 'Siz' : "Öquvçi");
+    $('player-meta').textContent = IS_GUEST ? 'Mehmon' : (LMS_USER.group || (MODE === 'ai' ? 'Siz' : "Öquvçi"));
     $('opp-name').textContent = OPPONENT.name;
     $('opp-meta').textContent = OPPONENT.meta || '';
     $('role-self').innerHTML = PLAYER_COLOR === 'white' ? '<i class="bi bi-square"></i>' : '<i class="bi bi-square-fill"></i>';

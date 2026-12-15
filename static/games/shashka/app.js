@@ -22,6 +22,7 @@ const URLS = {
     mpPing:  `${API_BASE}/mp/ping/`,
     mpMove:  `${API_BASE}/mp/move/`,
     mpResign:`${API_BASE}/mp/resign/`,
+    mpRoom:  `${API_BASE}/mp/room/`,
     aiStart: `${API_BASE}/ai/start/`,
     aiMove:  `${API_BASE}/ai/move/`,
     spectators: `${API_BASE}/board/spectators/`,
@@ -691,7 +692,7 @@ function startGame(initialState = null) {
 
     // You / Opponent display
     $('player-name').textContent = LMS_USER.name || LMS_USER.username;
-    $('player-meta').textContent = LMS_USER.group || (MODE === 'ai' ? 'Siz' : 'Öquvçi');
+    $('player-meta').textContent = IS_GUEST ? 'Mehmon' : (LMS_USER.group || (MODE === 'ai' ? 'Siz' : 'Öquvçi'));
     $('opp-name').textContent = OPPONENT.name;
     $('opp-meta').textContent = OPPONENT.meta || '';
     $('role-self').innerHTML = PLAYER_COLOR === 'white' ? '<i class="bi bi-circle"></i>' : '<i class="bi bi-circle-fill"></i>';

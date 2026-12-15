@@ -24,6 +24,7 @@
   .rs-box { width: 100%; margin: 12px 0 4px; display: flex; flex-direction: column; gap: 8px; }
   .rs-link { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, rgba(255,255,255,.06));
     border: 1px dashed var(--line-2, rgba(255,255,255,.18)); font: 600 13px/1.3 "JetBrains Mono", ui-monospace, monospace; text-align: left; cursor: pointer; }
+  .rs-box .rs-link span { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--text, #e2e8f0); }
   .rs-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
   .rs-link i { color: var(--gold, #d9a24c); font-size: 18px; flex: none; }
   .rs-btns { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
@@ -39,6 +40,8 @@
   .guest-card h2 { margin: 0 0 6px; font-size: 20px; }
   .guest-card p { margin: 0 0 14px; color: var(--muted, #94a3b8); font-size: 14px; }
   .guest-card .gc-err { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--danger-soft, rgba(239,68,68,.12)); color: var(--danger, #f87171); font-size: 13.5px; }
+  .guest-card a.btn, .guest-card a.btn:hover { color: var(--text, #e2e8f0); }
+  .guest-card .btn-gold { color: #2a170a; }
   .guest-card .btn { width: 100%; min-height: 50px; margin-top: 8px; text-decoration: none; }
   .guest-cta { display: block; margin-top: 8px; font-weight: 700; color: var(--gold, #d9a24c); }
   `;
