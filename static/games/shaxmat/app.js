@@ -1683,6 +1683,7 @@ function botThinkMs(color, levelMs) {
     return Math.max(80, Math.round(t));
 }
 
+let _lastBotDepth = 0;   // bot oxirgi yurişida yetgan çuqurlik
 function aiMove() {
     if (resultSubmitted || _endPauseStarted) return;
     const color = PLAYER_COLOR === 'white' ? 'black' : 'white';
@@ -1701,6 +1702,7 @@ function aiMove() {
     _engineRequest(req, (res) => {
         // Öyin almaşgan / tugagan bölsa — javobni taşlab yuboramiz
         if (serial !== _gameSerial || resultSubmitted || _endPauseStarted) { setAiThinking(false); return; }
+        if (res && res.depth) _lastBotDepth = res.depth;   // maslahatçi bundan çuqurroq öylaydi
         let chosen = null;
         if (res) {
             chosen = moves.find(m => m.from.r === res.from.r && m.from.c === res.from.c &&
@@ -2266,8 +2268,11 @@ async function sendMpMove(winner = null, great = false) {
 // keyingi çuqurliklarda boşqa yurişga sakramaydi (faqat baho/çuqurlik yangilanadi).
 (function () {
     const HINT_MS = 30000;   // Grossmeyster 6 s — maslahatçi 30 s gaça (va oldindan) öylaydi
-    const MIN_DEPTH = 14;    // bundan sayozroq natija körsatilmaydi (Grossmeyster bot ~12-15 çuqurlikda öynaydi)
-    const MAX_WAIT_MS = 4000; // bosilgandan keyin şunça kutib ham tasdiq bölmasa — eng çuqur natija
+    const MIN_DEPTH = 14;    // bundan sayozroq natija körsatilmaydi
+    const BOT_MARGIN = 2;    // bot yetgan çuqurlikdan kamida şunça çuqurroq bölişi şart
+    const MAX_WAIT_MS = 15000; // şunça kutib ham maqsadga yetmasa — eng çuqur natija körsatiladi
+    // Maslahat botdan kuçli bölişi uçun: botning oxirgi çuqurligi + BOT_MARGIN
+    const targetDepth = () => Math.max(MIN_DEPTH, MODE === 'ai' ? _lastBotDepth + BOT_MARGIN : 0);
     const NS = 'http://www.w3.org/2000/svg';
     let busy = false, shownAt = -1;
     let hw = null, hwKey = null, hwId = 0, hwDone = false, visible = false, sched = false;
@@ -2304,7 +2309,7 @@ async function sendMpMove(winner = null, great = false) {
             if (stable && k === keyOf(stable)) stable = r;
             return true;
         }
-        if (final || isMate(r) || (r.depth >= MIN_DEPTH && streak >= 2)) stable = r;
+        if (final || (isMate(r) && r.score > 0) || (r.depth >= targetDepth() && streak >= 2)) stable = r;
         return true;
     }
 
@@ -2399,7 +2404,7 @@ async function sendMpMove(winner = null, great = false) {
         if (!r) {
             ov.badge.querySelector('.ax-ev').textContent = 'Tahlil';
             ov.badge.querySelector('.ax-mv').textContent = '';
-            ov.badge.querySelector('.ax-d').textContent = latest ? 'd' + latest.depth : '';
+            ov.badge.querySelector('.ax-d').textContent = latest ? `d${latest.depth}/${targetDepth()}` : '';
             return;
         }
         const ev = ov.badge.querySelector('.ax-ev');
@@ -2499,7 +2504,7 @@ async function sendMpMove(winner = null, great = false) {
         if (window.Worker) {
             startHint();
             render();                           // fonda topilgan barqaror yuriş — darhol
-            // Hali tasdiqlanmagan bölsa — ozgina kutib, eng sönggi natijani körsatamiz
+            // Hali maqsadli çuqurlikka yetmagan bölsa — kutamiz (badge'da d12/17 kabi jarayon), juda uzoq bölsa eng sönggisi
             const serial = _gameSerial, mc = moveHistory.length;
             if (waitTimer) clearTimeout(waitTimer);
             waitTimer = setTimeout(() => {
